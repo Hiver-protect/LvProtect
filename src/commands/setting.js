@@ -226,6 +226,11 @@ function buildCategorySelectMenu(tab, config, vConf, isLockdown) {
                 .setDescription('Rôle attribué automatiquement après passage du captcha')
                 .setEmoji('✅'),
             new StringSelectMenuOptionBuilder()
+                .setLabel('Déployer le panneau de vérification dans un salon')
+                .setValue('opt_arr_send_verify_panel')
+                .setDescription('Envoie l\'embed avec bouton de vérification dans un salon')
+                .setEmoji('🛡️'),
+            new StringSelectMenuOptionBuilder()
                 .setLabel('Définir le salon de bienvenue')
                 .setValue('opt_arr_welcome_ch')
                 .setDescription('Salon où sont envoyés les messages d\'accueil')
@@ -559,6 +564,13 @@ module.exports = {
                         .setPlaceholder('🚪 Sélectionner le salon des départs...')
                         .setChannelTypes(ChannelType.GuildText)
                 ));
+            } else if (currentPicker === 'verify_panel') {
+                components.push(new ActionRowBuilder().addComponents(
+                    new ChannelSelectMenuBuilder()
+                        .setCustomId('picker_select_verify_panel')
+                        .setPlaceholder('🛡️ Sélectionner le salon où déployer la vérification...')
+                        .setChannelTypes(ChannelType.GuildText)
+                ));
             } else if (currentPicker === 'ticket') {
                 components.push(new ActionRowBuilder().addComponents(
                     new ChannelSelectMenuBuilder()
@@ -630,6 +642,8 @@ module.exports = {
                     await vEngine.saveConfig(guild.id, { enabled: !v.enabled });
                 } else if (choice === 'opt_arr_role') {
                     currentPicker = 'role';
+                } else if (choice === 'opt_arr_send_verify_panel') {
+                    currentPicker = 'verify_panel';
                 } else if (choice === 'opt_arr_welcome_ch') {
                     currentPicker = 'welcome';
                 } else if (choice === 'opt_arr_leave_ch') {
@@ -823,6 +837,14 @@ module.exports = {
             else if (id === 'picker_select_leave' && i.values?.length) {
                 const existing = welcomeConfig.get(guild.id) || {};
                 welcomeConfig.set(guild.id, { ...existing, leaveChannelId: i.values[0] });
+                currentPicker = null;
+            }
+            else if (id === 'picker_select_verify_panel' && i.values?.length) {
+                const targetCh = guild.channels.cache.get(i.values[0]);
+                if (targetCh && targetCh.isTextBased()) {
+                    await vEngine.sendVerificationPanel(targetCh);
+                    await i.followUp({ content: `✅ Portail de vérification déployé avec succès dans ${targetCh} !`, ephemeral: true }).catch(() => {});
+                }
                 currentPicker = null;
             }
             else if (id === 'picker_select_ticket' && i.values?.length) {

@@ -138,6 +138,33 @@ module.exports = {
     },
 
     /**
+     * Envoie le panneau interactif permanent de vérification dans un salon
+     */
+    async sendVerificationPanel(channel, customTitle = null, customDesc = null) {
+        const embed = new EmbedBuilder()
+            .setColor('#5865F2')
+            .setTitle(customTitle || '🛡️ Portail de Vérification / Verification Gateway')
+            .setDescription(customDesc || 
+                '👋 **Bienvenue sur le serveur !**\n\n' +
+                'Pour accéder à l\'ensemble des salons et participer à la communauté, veuillez cliquer sur le bouton ci-dessous pour valider votre compte.\n\n' +
+                '━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\n' +
+                '*Click the button below to verify your account and gain access to the server.*'
+            )
+            .setFooter({ text: 'Système de Sécurité & Protection • Verification Core' })
+            .setTimestamp();
+
+        const row = new ActionRowBuilder().addComponents(
+            new ButtonBuilder()
+                .setCustomId('verify_start_panel')
+                .setLabel('Se Vérifier / Verify')
+                .setStyle(ButtonStyle.Success)
+                .setEmoji('🛡️')
+        );
+
+        return await channel.send({ embeds: [embed], components: [row] });
+    },
+
+    /**
      * Gère le clic sur le bouton de vérification (Affiche le Modal)
      */
     async handleButton(interaction) {

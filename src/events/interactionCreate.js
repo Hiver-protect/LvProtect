@@ -131,6 +131,9 @@ async function handleButton(interaction, client) {
     }
 
     // --- GESTIONNAIRE DE VÉRIFICATION ---
+    if (id === 'verify_start_panel') {
+      return await vEngine.startVerification(interaction.member, interaction);
+    }
     if (id.startsWith('verify_btn_')) {
       return await vEngine.handleButton(interaction, client);
     }
