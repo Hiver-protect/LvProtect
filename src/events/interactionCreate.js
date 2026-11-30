@@ -138,6 +138,12 @@ async function handleButton(interaction, client) {
       return await vEngine.handleButton(interaction, client);
     }
 
+    // --- GESTIONNAIRE DASHBOARD STATUT ---
+    if (id === 'btn_status_refresh') {
+      const statusDashboard = require('../modules/statusDashboard');
+      return await statusDashboard.handleRefreshButton(interaction, client);
+    }
+
   } catch (error) {
     console.error("❌ Erreur lors du clic sur le bouton :", error);
     return safeReply(interaction, "❌ Impossible de traiter cette action pour le moment.");
