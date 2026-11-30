@@ -4,23 +4,50 @@ const path = require('path');
 const file = path.join(process.cwd(), 'welcome.json');
 
 function load() {
-    if (!fs.existsSync(file)) return {};
-    return JSON.parse(fs.readFileSync(file, 'utf-8'));
+    try {
+        if (!fs.existsSync(file)) {
+            fs.writeFileSync(file, '{}', 'utf-8');
+            return {};
+        }
+        return JSON.parse(fs.readFileSync(file, 'utf-8') || '{}');
+    } catch {
+        return {};
+    }
 }
 
 function save(data) {
-    fs.writeFileSync(file, JSON.stringify(data, null, 2));
+    try {
+        fs.writeFileSync(file, JSON.stringify(data, null, 2), 'utf-8');
+    } catch (e) {
+        console.error("Erreur save welcomeConfig:", e);
+    }
 }
 
 function get(guildId) {
     const data = load();
-    return data[guildId] || null;
+    return data[guildId] || {
+        channelId: null,
+        message: null,
+        enabled: true,
+        leaveChannelId: null,
+        leaveMessage: null,
+        leaveEnabled: true
+    };
 }
 
 function set(guildId, config) {
     const data = load();
-    data[guildId] = config;
+    data[guildId] = { ...(data[guildId] || {}), ...config };
     save(data);
+    return data[guildId];
 }
 
-module.exports = { get, set };
+function update(guildId, key, value) {
+    const data = load();
+    if (!data[guildId]) data[guildId] = {};
+    data[guildId][key] = value;
+    save(data);
+    return data[guildId];
+}
+
+module.exports = { get, set, update };

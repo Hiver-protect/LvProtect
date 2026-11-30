@@ -60,7 +60,9 @@ async function buildSettingsEmbed(guild, tab, client) {
     } else if (tab === 'arrivals') {
         const captchaText = vConf.enabled ? "Activé · Bouton interactif" : "Désactivé";
         const roleText = vConf.roleId ? `<@&${vConf.roleId}>` : "Non configuré";
-        const welcomeText = wConf?.channelId ? `<#${wConf.channelId}> · ${wConf.message ? 'Personnalisé' : 'Standard'}` : "Désactivé";
+        const welcomeText = wConf?.channelId && wConf.enabled !== false ? `<#${wConf.channelId}> · ${wConf.message ? 'Personnalisé' : 'Standard'}` : "Désactivé";
+        const leaveChannel = wConf?.leaveChannelId || (wConf?.leaveEnabled !== false ? wConf?.channelId : null);
+        const leaveText = leaveChannel && wConf?.leaveEnabled !== false ? `<#${leaveChannel}> · ${wConf.leaveMessage ? 'Personnalisé' : 'Standard'}` : "Désactivé";
         const minAgeDays = config.minAccountAgeDays || 0;
         const minAgeAction = config.minAgeAction === 'kick' ? 'Expulsion' : 'Sourdine 24h';
         const minAgeText = minAgeDays > 0 ? `${minAgeDays} jour(s) · Action: ${minAgeAction}` : "Désactivé · Aucun délai requis";
@@ -78,6 +80,8 @@ async function buildSettingsEmbed(guild, tab, client) {
             `│ ${autoText}\n\n` +
             `👋 **Message de bienvenue**\n` +
             `│ ${welcomeText}\n\n` +
+            `🚪 **Message de départ (Au revoir)**\n` +
+            `│ ${leaveText}\n\n` +
             `⏳ **Âge minimum du compte**\n` +
             `│ ${minAgeText}`
         );
@@ -226,6 +230,16 @@ function buildCategorySelectMenu(tab, config, vConf, isLockdown) {
                 .setValue('opt_arr_welcome_ch')
                 .setDescription('Salon où sont envoyés les messages d\'accueil')
                 .setEmoji('👋'),
+            new StringSelectMenuOptionBuilder()
+                .setLabel('Définir le salon des départs')
+                .setValue('opt_arr_leave_ch')
+                .setDescription('Salon où sont envoyés les messages d\'au revoir')
+                .setEmoji('🚪'),
+            new StringSelectMenuOptionBuilder()
+                .setLabel('Basculer les messages de départ (ON/OFF)')
+                .setValue('opt_arr_leave_toggle')
+                .setDescription('Activer ou désactiver les annonces de départ')
+                .setEmoji('📢'),
             new StringSelectMenuOptionBuilder()
                 .setLabel('Âge minimum : Désactivé (0 jour)')
                 .setValue('opt_arr_age_0')
@@ -538,6 +552,13 @@ module.exports = {
                         .setPlaceholder('👋 Sélectionner le salon de bienvenue...')
                         .setChannelTypes(ChannelType.GuildText)
                 ));
+            } else if (currentPicker === 'leave') {
+                components.push(new ActionRowBuilder().addComponents(
+                    new ChannelSelectMenuBuilder()
+                        .setCustomId('picker_select_leave')
+                        .setPlaceholder('🚪 Sélectionner le salon des départs...')
+                        .setChannelTypes(ChannelType.GuildText)
+                ));
             } else if (currentPicker === 'ticket') {
                 components.push(new ActionRowBuilder().addComponents(
                     new ChannelSelectMenuBuilder()
@@ -611,6 +632,11 @@ module.exports = {
                     currentPicker = 'role';
                 } else if (choice === 'opt_arr_welcome_ch') {
                     currentPicker = 'welcome';
+                } else if (choice === 'opt_arr_leave_ch') {
+                    currentPicker = 'leave';
+                } else if (choice === 'opt_arr_leave_toggle') {
+                    const existing = welcomeConfig.get(guild.id) || {};
+                    welcomeConfig.set(guild.id, { ...existing, leaveEnabled: existing.leaveEnabled === false ? true : false });
                 } else if (choice.startsWith('opt_arr_age_')) {
                     const val = parseInt(choice.replace('opt_arr_age_', ''), 10);
                     updateConfig(guild.id, 'minAccountAgeDays', isNaN(val) ? 0 : val);
@@ -794,6 +820,11 @@ module.exports = {
                 welcomeConfig.set(guild.id, { ...existing, channelId: i.values[0] });
                 currentPicker = null;
             }
+            else if (id === 'picker_select_leave' && i.values?.length) {
+                const existing = welcomeConfig.get(guild.id) || {};
+                welcomeConfig.set(guild.id, { ...existing, leaveChannelId: i.values[0] });
+                currentPicker = null;
+            }
             else if (id === 'picker_select_ticket' && i.values?.length) {
                 updateConfig(guild.id, 'ticketCategory', i.values[0]);
                 currentPicker = null;
@@ -819,6 +850,15 @@ module.exports = {
                     .setRequired(false)
                     .setMaxLength(500);
 
+                const leaveInput = new TextInputBuilder()
+                    .setCustomId('input_leave_text')
+                    .setLabel('Message de départ ({tag}, {server})')
+                    .setStyle(TextInputStyle.Paragraph)
+                    .setPlaceholder('Au revoir {tag} ! Bonne continuation.')
+                    .setValue(currentW.leaveMessage || '')
+                    .setRequired(false)
+                    .setMaxLength(500);
+
                 const raidThresholdInput = new TextInputBuilder()
                     .setCustomId('input_raid_threshold')
                     .setLabel('Seuil Anti-Raid (arrivées en 15s)')
@@ -830,6 +870,7 @@ module.exports = {
 
                 modal.addComponents(
                     new ActionRowBuilder().addComponents(welcomeInput),
+                    new ActionRowBuilder().addComponents(leaveInput),
                     new ActionRowBuilder().addComponents(raidThresholdInput)
                 );
 
@@ -838,12 +879,14 @@ module.exports = {
                 const modalSubmit = await i.awaitModalSubmit({ time: 120000 }).catch(() => null);
                 if (modalSubmit) {
                     const newMsg = modalSubmit.fields.getTextInputValue('input_welcome_text');
+                    const newLeave = modalSubmit.fields.getTextInputValue('input_leave_text');
                     const newRaid = parseInt(modalSubmit.fields.getTextInputValue('input_raid_threshold'), 10);
 
-                    if (newMsg) {
-                        const existingWelcome = welcomeConfig.get(guild.id) || {};
-                        welcomeConfig.set(guild.id, { ...existingWelcome, message: newMsg });
-                    }
+                    const existingWelcome = welcomeConfig.get(guild.id) || {};
+                    if (newMsg !== undefined) existingWelcome.message = newMsg;
+                    if (newLeave !== undefined) existingWelcome.leaveMessage = newLeave;
+                    welcomeConfig.set(guild.id, existingWelcome);
+
                     if (!isNaN(newRaid) && newRaid >= 2 && newRaid <= 50) {
                         updateConfig(guild.id, 'raidThreshold', newRaid);
                     }

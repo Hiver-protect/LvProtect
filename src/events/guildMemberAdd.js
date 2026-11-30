@@ -33,23 +33,38 @@ module.exports = {
                 console.error("Erreur attribution auto-roles:", aErr.message);
             }
 
-            // 3. Message de bienvenue personnalisé
+            // 3. Message de bienvenue professionnel & soigné
             const wConf = welcomeConfig.get(member.guild.id);
-            if (wConf && wConf.channelId) {
+            if (wConf && wConf.channelId && wConf.enabled !== false) {
                 const wChannel = member.guild.channels.cache.get(wConf.channelId);
                 if (wChannel && wChannel.isTextBased()) {
-                    const welcomeText = (wConf.message || "Bienvenue {user} sur **{server}** ! Nous sommes maintenant {count} membres.\n*Welcome {user} to **{server}**!*")
+                    const welcomeText = (wConf.message || 
+                        "👋 **Bienvenue {user} sur {server} !**\n" +
+                        "Nous sommes ravis de t'accueillir parmi nous. N'hésite pas à lire les règles et à explorer les salons.\n\n" +
+                        "*Welcome {user} to **{server}**! We are glad to have you with us.*"
+                    )
                         .replace(/{user}/g, `<@${member.id}>`)
+                        .replace(/{username}/g, member.user.username)
+                        .replace(/{tag}/g, member.user.tag)
                         .replace(/{server}/g, member.guild.name)
                         .replace(/{count}/g, member.guild.memberCount);
 
                     const welcomeEmbed = new EmbedBuilder()
-                        .setColor('#5865F2')
-                        .setTitle(`👋 Bienvenue sur ${member.guild.name} !`)
+                        .setColor(wConf.color || '#5865F2')
+                        .setTitle(`✨ Nouveau Membre • Welcome to ${member.guild.name} !`)
                         .setDescription(welcomeText)
-                        .setThumbnail(member.user.displayAvatarURL({ dynamic: true }))
-                        .setFooter({ text: `Membre #${member.guild.memberCount}` })
+                        .setThumbnail(member.user.displayAvatarURL({ dynamic: true, size: 256 }))
+                        .addFields(
+                            { name: "👤 Utilisateur", value: `${member.user.tag} (\`${member.id}\`)`, inline: true },
+                            { name: "📅 Création compte", value: `<t:${Math.floor(member.user.createdTimestamp / 1000)}:R>`, inline: true },
+                            { name: "📈 Compteur", value: `**#${member.guild.memberCount}** membres`, inline: true }
+                        )
+                        .setFooter({ text: `${member.guild.name} • Bienvenue`, iconURL: member.guild.iconURL({ dynamic: true }) })
                         .setTimestamp();
+
+                    if (wConf.image) {
+                        welcomeEmbed.setImage(wConf.image);
+                    }
 
                     await wChannel.send({ embeds: [welcomeEmbed] }).catch(() => {});
                 }
