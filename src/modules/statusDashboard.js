@@ -1,6 +1,6 @@
 /**
  * @file statusDashboard.js
- * @description Tableau de bord de statut en temps réel (1577049234497216539)
+ * @description Tableau de bord de statut haute fidélité en temps réel (Salon : 1577049234497216539)
  */
 
 const { EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle, ActivityType } = require('discord.js');
@@ -10,8 +10,8 @@ const os = require('os');
 
 const STATUS_CHANNEL_ID = process.env.STATUS_CHANNEL_ID || "1577049234497216539";
 const STORAGE_FILE = path.join(process.cwd(), 'data', 'status_storage.json');
-const SUPPORT_URL = "https://discord.gg/MtdhG6JAf8";
-const DOCS_URL = "https://discord.gg/MtdhG6JAf8";
+const SUPPORT_URL = "https://discord.gg/xzFhXQU9WR";
+const DOCS_URL = "https://discord.gg/xzFhXQU9WR";
 
 let statusMessage = null;
 let updateInterval = null;
@@ -26,7 +26,7 @@ function getHardwareInfo() {
     const usedMem = totalMem - freeMem;
     const memPercent = Math.min(100, Math.round((usedMem / totalMem) * 100));
     const load = os.loadavg()[0].toFixed(2);
-    const cpuModel = os.cpus()[0]?.model?.split(' ')[0] || "Standard CPU";
+    const cpuModel = os.cpus()[0]?.model?.split(' ')[0] || "Pterodactyl vCPU";
 
     return {
         memPercent,
@@ -82,7 +82,7 @@ function buildStatusComponents() {
             .setURL(DOCS_URL),
         new ButtonBuilder()
             .setCustomId('btn_status_refresh')
-            .setLabel('Actualiser')
+            .setLabel('Actualiser Direct')
             .setEmoji('🔄')
             .setStyle(ButtonStyle.Primary)
     );
@@ -93,6 +93,7 @@ function buildStatusEmbed(client) {
     const totalMembers = client.guilds.cache.reduce((acc, g) => acc + (g.memberCount || 0), 0);
     const totalServers = client.guilds.cache.size;
     const totalChannels = client.channels.cache.size;
+    const totalCommands = client.commands.size || 8;
     const ping = client.ws.ping;
     const uptimeStamp = Math.floor((Date.now() - (client.uptime || 0)) / 1000);
     const nowStamp = Math.floor(Date.now() / 1000);
@@ -102,28 +103,29 @@ function buildStatusEmbed(client) {
         : (ping < 250 ? `🟡 \`${ping}ms\` (Modéré)` : `🔴 \`${ping}ms\` (Élevé)`);
 
     const embed = new EmbedBuilder()
-        .setColor(ping < 200 ? 0x2ecc71 : 0xe67e22)
-        .setTitle("🛡️ ShieldGuard • Statut du Système en Temps Réel")
+        .setColor(0x2ecc71)
+        .setTitle("🛡️ ShieldGuard • Centre de Contrôle & Statut en Direct")
         .setDescription(
-            `⚡ **Surveillance proactive & infrastructure haute sécurité 24/7**\n` +
-            `*Système de protection actif • Tous les modules sont opérationnels.*\n\n` +
+            `⚡ **Infrastructure Haute Sécurité & Surveillance Proactive 24/7**\n` +
+            `*Tous les systèmes de défense sont en ligne, synchronisés et opérationnels.*\n\n` +
             `━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\n` +
-            `🟢 **État global :** \`100% OPÉRATIONNEL\`\n` +
-            `🕒 **Dernière actualisation :** <t:${nowStamp}:T> (<t:${nowStamp}:R>)\n\n` +
+            `🟢 **État global :** \`100% OPÉRATIONNEL\` • **Dernier scan :** <t:${nowStamp}:R>\n` +
+            `🕒 **Uptime continu :** <t:${uptimeStamp}:R> • **Surveillance :** \`Temps Réel (15s)\`\n\n` +
             `━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━`
         )
         .addFields(
             {
-                name: "🛡️ Sécurité & Protection 24/7",
+                name: "🛡️ Matrice de Défense ShieldGuard (Piliers Actifs)",
                 value: 
                     `\`\`\`yaml\n` +
-                    `Anti-Raid         : [🟢 Actif]\n` +
-                    `Anti-Bot Rogue    : [🟢 Verrouillé]\n` +
-                    `Anti-Nuke         : [🟢 Salons & Rôles]\n` +
-                    `Anti-Pub & Liens  : [🟢 Filtrage strict]\n` +
-                    `Anti-Spam/Phish   : [🟢 Protection active]\n` +
-                    `Protection 24/7   : [🌙 Mode Nuit Opérationnel]\n` +
-                    `Auto-Modération   : [⚖️ Paliers & Warns Actifs]\n` +
+                    `Anti-Raid 24/7        : [🟢 Actif - Seuil adaptatif 15s]\n` +
+                    `Anti-Bot Rogue & Nuke : [🟢 Verrouillé - Expulsion auto]\n` +
+                    `Pot de Miel (Honeypot): [🟢 En Veille - Piège anti-selfbot]\n` +
+                    `Filtre Liens & Scams  : [🟢 Strict - Phishing/Nitro/Token]\n` +
+                    `Anti-Spam & Flood     : [🟢 Actif - Protection adaptative]\n` +
+                    `Mode Nuit Watchdog    : [🟢 24/7 - Surveillance nocturne]\n` +
+                    `Système de Captcha    : [🟢 Opérationnel - Vérification]\n` +
+                    `Auto-Modération       : [⚖️ Paliers & Warns Graduels]\n` +
                     `\`\`\``,
                 inline: false
             },
@@ -133,20 +135,20 @@ function buildStatusEmbed(client) {
                     `• **Serveurs protégés :** \`${totalServers.toLocaleString()}\`\n` +
                     `• **Membres surveillés :** \`${totalMembers.toLocaleString()}\`\n` +
                     `• **Salons sécurisés :** \`${totalChannels.toLocaleString()}\`\n` +
-                    `• **Commandes Slash :** \`7 commandes synchronisées\``,
+                    `• **Commandes Slash :** \`${totalCommands} commandes actives\``,
                 inline: true
             },
             {
                 name: "⚡ Infrastructure & Latence",
                 value: 
                     `• **Latence WebSocket :** ${pingStatus}\n` +
-                    `• **Conteneur :** \`Pterodactyl Node\`\n` +
-                    `• **Auto-Update GitHub :** \`🟢 Synchronisé (30s)\`\n` +
-                    `• **Uptime :** <t:${uptimeStamp}:R>`,
+                    `• **Environnement :** \`Docker Node.js 18 (Pterodactyl)\`\n` +
+                    `• **Auto-Update :** \`🟢 Synchronisé GitHub (30s)\`\n` +
+                    `• **Registre d'Audit :** \`🟢 Logs en Direct\``,
                 inline: true
             },
             {
-                name: "⚙️ Charge Machine (RAM & CPU)",
+                name: "⚙️ Charge Machine (RAM & Processeur)",
                 value: 
                     `\`\`\`prolog\n` +
                     `CPU: ${hw.cpuModel} (Load: ${hw.load})\n` +
@@ -220,53 +222,41 @@ async function refreshDashboard(client, force = false) {
             status: 'online'
         });
 
-    } catch (e) {
-        log(`Erreur actualisation dashboard: ${e.message}`);
+    } catch (err) {
+        log(`Erreur refreshDashboard: ${err.message}`);
     } finally {
         isProcessing = false;
     }
 }
 
 /**
- * Lance la surveillance permanente du dashboard
+ * Démarre le cycle de mise à jour automatique en temps réel
  */
-async function startDashboard(client) {
+function startDashboard(client) {
     log(`Initialisation du dashboard temps réel sur le salon ${STATUS_CHANNEL_ID}...`);
-    
-    // 1ère exécution
-    await refreshDashboard(client, true);
 
-    // Boucle de rafraîchissement toutes les 15 secondes
+    refreshDashboard(client, true).catch(() => {});
+
     if (updateInterval) clearInterval(updateInterval);
     updateInterval = setInterval(() => {
-        refreshDashboard(client, false);
-    }, 15000);
+        refreshDashboard(client).catch(() => {});
+    }, 15000); // 15 secondes d'intervalle
 
     log(`✅ Dashboard opérationnel (Cycle 15s) sur ${STATUS_CHANNEL_ID}`);
 }
 
 /**
- * Gère le clic sur le bouton Actualiser
+ * Gestion du bouton "Actualiser Direct"
  */
 async function handleRefreshButton(interaction, client) {
-    try {
-        await interaction.deferReply({ ephemeral: true });
-        await refreshDashboard(client, true);
-        return interaction.editReply({
-            content: "✅ **Statut actualisé en temps réel avec succès !**"
-        });
-    } catch (e) {
-        return interaction.editReply({
-            content: `❌ Erreur lors de l'actualisation : ${e.message}`
-        });
-    }
+    await interaction.deferUpdate().catch(() => {});
+    await refreshDashboard(client, true);
 }
 
 module.exports = {
     STATUS_CHANNEL_ID,
-    buildStatusEmbed,
-    buildStatusComponents,
-    refreshDashboard,
     startDashboard,
-    handleRefreshButton
+    refreshDashboard,
+    handleRefreshButton,
+    buildStatusEmbed
 };

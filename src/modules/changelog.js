@@ -1,6 +1,6 @@
 /**
  * @file changelog.js
- * @description Gestionnaire et diffuseur de Changelog en temps réel (FR / EN)
+ * @description Diffuseur de Changelog haute sécurité bilingue FR / EN en temps réel (Salon : 1577049234497216538)
  */
 
 const { EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle } = require('discord.js');
@@ -12,7 +12,7 @@ const path = require('path');
 
 const CHANGELOG_CHANNEL_ID = process.env.CHANGELOG_CHANNEL_ID || "1577049234497216538";
 const STORE_PATH = path.join(process.cwd(), 'data', 'last_changelog.json');
-const SUPPORT_URL = "https://discord.gg/MtdhG6JAf8";
+const SUPPORT_URL = "https://discord.gg/xzFhXQU9WR";
 const GITHUB_URL = "https://github.com/Hiver-protect/LvProtect";
 
 /**
@@ -28,7 +28,7 @@ async function getLatestCommitDetails() {
         
         let recentCommits = [];
         try {
-            const { stdout: history } = await execAsync('git log -3 --pretty=format:"• `%h` %s"');
+            const { stdout: history } = await execAsync('git log -4 --pretty=format:"• `%h` %s"');
             recentCommits = history.trim().split('\n');
         } catch {}
 
@@ -42,15 +42,15 @@ async function getLatestCommitDetails() {
         };
     } catch (e) {
         return {
-            hash: "v3.6.2",
-            fullHash: "v3.6.2-" + Date.now(),
-            subject: "Mise à jour majeure du système de sécurité & changelog temps réel",
+            hash: "v3.7.0",
+            fullHash: "v3.7.0-" + Date.now(),
+            subject: "Mise à niveau majeure du système ShieldGuard & Pot de Miel",
             author: "ShieldGuard Core",
             date: new Date().toLocaleDateString('fr-FR'),
             history: [
-                "• `1a4a34a` Perfectionnement des 6 piliers : Anti-Raid 24/7, Auto-Mod, 1-Click Setup et logs complets",
-                "• `8530aca` Portail de vérification interactif permanent et sécurité de pointe",
-                "• `f64b8f7` Système de bienvenue et départ amélioré avec intégration /setting"
+                "• `6e2a3e9` Ajout du système complet de Pot de Miel (Honeypot) avec commande dédiée /honeypot",
+                "• `68dd9f7` Renommage officiel du bot en ShieldGuard dans l'ensemble du projet",
+                "• `c2238f6` Panel de setting HiverGuard conforme avec Embed 0xED4245 et 5 onglets dynamiques"
             ]
         };
     }
@@ -62,12 +62,12 @@ async function getLatestCommitDetails() {
 function getChangelogButtons() {
     return new ActionRowBuilder().addComponents(
         new ButtonBuilder()
-            .setLabel('Serveur Support / Support Server')
+            .setLabel('Serveur Support')
             .setEmoji('💬')
             .setStyle(ButtonStyle.Link)
             .setURL(SUPPORT_URL),
         new ButtonBuilder()
-            .setLabel('Dépôt GitHub / Repository')
+            .setLabel('Dépôt GitHub')
             .setEmoji('🐙')
             .setStyle(ButtonStyle.Link)
             .setURL(GITHUB_URL)
@@ -85,40 +85,40 @@ function buildChangelogEmbed(commitInfo, client) {
         : `• \`${commitInfo.hash}\` ${commitInfo.subject}`;
 
     const embed = new EmbedBuilder()
-        .setColor(0x5865F2)
+        .setColor(0xED4245)
         .setTitle("📢 Journal des Modifications • Real-Time Changelog")
         .setDescription(
             `⚡ **Une nouvelle mise à jour a été déployée en temps réel sur le bot !**\n` +
-            `*A new update has just been deployed live to the system!*\n\n` +
+            `*A new update has just been deployed live to ShieldGuard!*\n\n` +
             `━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\n` +
             `🇫🇷 **FRANÇAIS — NOUVEAUTÉS & AMÉLIORATIONS :**\n` +
             `• **Version / Commit :** \`${commitInfo.hash}\`\n` +
             `• **Mise à jour :** ${commitInfo.subject}\n` +
-            `• **Sécurité 24/7 :** Protection proactive Anti-Raid, Anti-Nuke et Mode Nuit automatique.\n` +
-            `• **Modération Auto :** Paliers d'avertissements et sanctions graduelles instantanées.\n` +
-            `• **Configuration Rapide :** Profil recommandé en 1 clic disponible dans **/setting**.\n` +
-            `• **Logs Complets :** Suivi en direct des messages modifiés, supprimés et ghostpings.\n\n` +
+            `• **🍯 Pot de Miel (Honeypot) :** Piège automatisé anti-selfbots et raiders avec sanctions directes (\`/honeypot\`).\n` +
+            `• **⚙️ Panel /setting :** Interface moderne, 5 onglets dynamiques, bordure rouge et réactivité instantanée.\n` +
+            `• **🛡️ Défense 24/7 :** Protection proactive Anti-Raid, Anti-Bot Rogue, Anti-Nuke et Mode Nuit.\n` +
+            `• **📊 Monitoring Direct :** Actualisation automatique du statut en direct sur le salon dédié.\n\n` +
             `━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\n` +
             `🇬🇧 **ENGLISH — UPDATES & HIGHLIGHTS :**\n` +
             `• **Version / Commit :** \`${commitInfo.hash}\`\n` +
-            `• **Latest Update :** ${commitInfo.subject}\n` +
-            `• **24/7 Security :** Proactive Anti-Raid, Anti-Nuke, and Night Mode watchdog.\n` +
-            `• **Auto Moderation :** Progressive warning tiers and instant automatic sanctions.\n` +
-            `• **Quick Setup :** 1-Click Recommended Configuration preset inside **/setting**.\n` +
-            `• **Audit Logs :** Real-time monitoring for edited, deleted messages and ghostpings.\n\n` +
+            `• **Release Note :** ${commitInfo.subject}\n` +
+            `• **🍯 Honeypot Trap :** Autonomous trap channel catching raiders & selfbots instantly (\`/honeypot\`).\n` +
+            `• **⚙️ /setting Dashboard :** Red accent border \`0xED4245\`, 5 active tabs, inline modifiers, zero spam.\n` +
+            `• **🛡️ 24/7 Security :** Multi-vector defense including Anti-Raid, Anti-Nuke, and Night Mode watchdog.\n` +
+            `• **📊 Live SOC Telemetry :** Continuous status reporting and automated metric updates.\n\n` +
             `━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\n` +
             `📋 **Historique récent / Recent Commits :**\n${historyText}`
         )
         .addFields(
-            { name: "🏷️ Version", value: `\`${commitInfo.hash}\``, inline: true },
+            { name: "🏷️ Commit", value: `\`${commitInfo.hash}\``, inline: true },
             { name: "👤 Développeur", value: `${commitInfo.author}`, inline: true },
             { name: "📅 Déploiement", value: `${commitInfo.date}`, inline: true },
-            { name: "⚡ Statut", value: "🟢 `En ligne • Live`", inline: true },
-            { name: "🛡️ Moteur", value: "🟢 `Opérationnel 24/7`", inline: true },
-            { name: "🔄 Synchronisation", value: "🟢 `GitHub Auto-Sync`", inline: true }
+            { name: "⚡ Statut Réseau", value: "🟢 `En ligne • Live`", inline: true },
+            { name: "🛡️ Bouclier Sécurité", value: "🟢 `100% Opérationnel`", inline: true },
+            { name: "🔄 Synchronisation", value: "🟢 `GitHub Pterodactyl`", inline: true }
         )
         .setFooter({ 
-            text: "Système de Sécurité & Protection • Security Core v3.6.2", 
+            text: "ShieldGuard Core Security • Sécurité Maximale 24/7", 
             iconURL: avatar 
         })
         .setTimestamp();
