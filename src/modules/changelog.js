@@ -45,7 +45,7 @@ async function getLatestCommitDetails() {
             hash: "v3.6.2",
             fullHash: "v3.6.2-" + Date.now(),
             subject: "Mise à jour majeure du système de sécurité & changelog temps réel",
-            author: "HiverGuard Core",
+            author: "ShieldGuard Core",
             date: new Date().toLocaleDateString('fr-FR'),
             history: [
                 "• `1a4a34a` Perfectionnement des 6 piliers : Anti-Raid 24/7, Auto-Mod, 1-Click Setup et logs complets",

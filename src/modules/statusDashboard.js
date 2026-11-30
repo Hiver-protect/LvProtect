@@ -103,7 +103,7 @@ function buildStatusEmbed(client) {
 
     const embed = new EmbedBuilder()
         .setColor(ping < 200 ? 0x2ecc71 : 0xe67e22)
-        .setTitle("🛡️ HiverGuard • Statut du Système en Temps Réel")
+        .setTitle("🛡️ ShieldGuard • Statut du Système en Temps Réel")
         .setDescription(
             `⚡ **Surveillance proactive & infrastructure haute sécurité 24/7**\n` +
             `*Système de protection actif • Tous les modules sont opérationnels.*\n\n` +
@@ -157,7 +157,7 @@ function buildStatusEmbed(client) {
             }
         )
         .setFooter({ 
-            text: `HiverGuard Core Security • Actualisation automatique en direct`, 
+            text: `ShieldGuard Core Security • Actualisation automatique en direct`, 
             iconURL: client.user.displayAvatarURL({ dynamic: true }) 
         })
         .setTimestamp();

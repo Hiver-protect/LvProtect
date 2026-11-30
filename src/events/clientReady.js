@@ -18,7 +18,7 @@ module.exports = {
 
         console.log(`\x1b[36m
 ┌──────────────────────────────────────────────────────────────┐
-│          🛡️  H I V E R G U A R D  •  S E C U R I T Y         │
+│          🛡️  S H I E L D G U A R D  •  S E C U R I T Y       │
 │             Système de Protection & Surveillance 24/7        │
 ├──────────────────────────────────────────────────────────────┤
 │  🤖 Connecté en tant que : \x1b[1m${client.user.tag}\x1b[0m\x1b[36m

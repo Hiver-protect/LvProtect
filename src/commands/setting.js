@@ -36,8 +36,8 @@ function buildTabEmbed(guild, activeTab, config, vConf, wConf, isLockdown) {
         embed
             .setTitle('⚙️ Configuration')
             .setDescription(
-                '**HiverGuard v1.0**\n\n' +
-                'Les réglages de HiverGuard pour ce serveur. Pour commencer, regardez **Arrivées** (captcha, anti-raid) et **Modération** (salon de logs, sanctions).\n' +
+                '**ShieldGuard v1.0**\n\n' +
+                'Les réglages de ShieldGuard pour ce serveur. Pour commencer, regardez **Arrivées** (captcha, anti-raid) et **Modération** (salon de logs, sanctions).\n' +
                 'Tout changement s\'applique immédiatement.'
             )
             .addFields(
@@ -57,7 +57,7 @@ function buildTabEmbed(guild, activeTab, config, vConf, wConf, isLockdown) {
         embed
             .setTitle('⚙️ Configuration - Arrivées')
             .setDescription(
-                '**HiverGuard v1.0**\n\n' +
+                '**ShieldGuard v1.0**\n\n' +
                 'Paramètres d\'accueil, de vérification par captcha et filtrage des nouveaux membres.\n' +
                 'Tout changement s\'applique immédiatement.'
             )
@@ -79,7 +79,7 @@ function buildTabEmbed(guild, activeTab, config, vConf, wConf, isLockdown) {
         embed
             .setTitle('⚙️ Configuration - Protection')
             .setDescription(
-                '**HiverGuard v1.0**\n\n' +
+                '**ShieldGuard v1.0**\n\n' +
                 'Boucliers de défense en temps réel contre les raids, spams, liens suspects et nukes.\n' +
                 'Tout changement s\'applique immédiatement.'
             )
@@ -101,7 +101,7 @@ function buildTabEmbed(guild, activeTab, config, vConf, wConf, isLockdown) {
         embed
             .setTitle('⚙️ Configuration - Modération')
             .setDescription(
-                '**HiverGuard v1.0**\n\n' +
+                '**ShieldGuard v1.0**\n\n' +
                 'Outils d\'audit, gestion du registre des logs, sanctions progressives et confinement d\'urgence.\n' +
                 'Tout changement s\'applique immédiatement.'
             )
@@ -118,7 +118,7 @@ function buildTabEmbed(guild, activeTab, config, vConf, wConf, isLockdown) {
         embed
             .setTitle('⚙️ Configuration - Utilitaires')
             .setDescription(
-                '**HiverGuard v1.0**\n\n' +
+                '**ShieldGuard v1.0**\n\n' +
                 'Modules annexes, gestion des tickets et raccourcis de configuration globale.\n' +
                 'Tout changement s\'applique immédiatement.'
             )
@@ -230,7 +230,7 @@ function buildRowBottom() {
 module.exports = {
     data: new SlashCommandBuilder()
         .setName('setting')
-        .setDescription('Panneau de configuration interactif de HiverGuard')
+        .setDescription('Panneau de configuration interactif de ShieldGuard')
         .setDefaultMemberPermissions(PermissionFlagsBits.Administrator),
 
     async execute(interaction, client) {
@@ -343,7 +343,7 @@ module.exports = {
 
                 const modal = new ModalBuilder()
                     .setCustomId('modal_personnaliser')
-                    .setTitle('✦ Personnalisation HiverGuard');
+                    .setTitle('✦ Personnalisation ShieldGuard');
 
                 const inputWelcome = new TextInputBuilder()
                     .setCustomId('modal_welcome')
@@ -402,7 +402,7 @@ module.exports = {
                     await submitted.reply({
                         content: '✅ Paramètres personnalisés sauvegardés avec succès !',
                         ephemeral: true
-                    }).catch(() => {});
+                    }).catch(() => { });
 
                     return await interaction.editReply(nextView).catch(() => {});
                 } catch {
@@ -423,7 +423,7 @@ module.exports = {
                 currentPicker = null;
             } else if (id === 'edit_perms') {
                 return await i.reply({
-                    content: '🔑 **Permissions HiverGuard :**\n• Seuls les administrateurs ont accès au panneau de commande.\n• Toutes les interactions sont gérées par les Slash Commands sécurisées de Discord.',
+                    content: '🔑 **Permissions ShieldGuard :**\n• Seuls les administrateurs ont accès au panneau de commande.\n• Toutes les interactions sont gérées par les Slash Commands sécurisées de Discord.',
                     ephemeral: true
                 }).catch(() => {});
             } else if (id === 'edit_fuseau') {
