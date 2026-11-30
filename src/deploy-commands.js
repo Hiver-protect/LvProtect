@@ -1,210 +1,144 @@
 const { REST, Routes } = require('discord.js');
-const crypto = require('crypto');
-const fs = require('fs');
-const path = require('path');
 
 let isDeploying = false;
 let queue = false;
 
-const CACHE_FILE = path.join(process.cwd(), "deployCache.json");
+function getCommandsList(client) {
+    const commands = [];
+    for (const cmd of client.commands.values()) {
+        try {
+            if (cmd?.data?.toJSON) {
+                const json = cmd.data.toJSON();
+                if (json.name && json.description) {
+                    commands.push(json);
+                }
+            }
+        } catch (e) {
+            console.log(`⚠️ Erreur commande ${cmd?.data?.name}:`, e.message);
+        }
+    }
+    commands.sort((a, b) => a.name.localeCompare(b.name));
+    return commands;
+}
 
 module.exports = {
-  name: 'deploy-commands',
-  description: 'Déploiement SLASH COMMANDS PRO MAX',
+    name: 'deploy-commands',
+    description: 'Déploiement en temps réel sans doublon',
 
-  async execute(client) {
-
-    if (isDeploying) {
-      console.log("⏳ Deploy déjà en cours → mise en file");
-      queue = true;
-      return;
-    }
-
-    isDeploying = true;
-
-    try {
-
-      // =========================
-      // 📦 BUILD COMMANDS SAFE
-      // =========================
-      const commands = [];
-
-      for (const cmd of client.commands.values()) {
+    /**
+     * Déploie instantanément les commandes sur un serveur spécifique (0 seconde de latence)
+     */
+    async deployToGuild(guildId, client) {
         try {
-          if (cmd?.data?.toJSON) {
-            const json = cmd.data.toJSON();
+            const CLIENT_ID = process.env.CLIENT_ID || client.application?.id;
+            const TOKEN = process.env.DISCORD_TOKEN;
+            if (!CLIENT_ID || !TOKEN || !guildId) return;
 
-            // 🔒 validation minimale
-            if (!json.name || !json.description) {
-              console.log(`⚠️ Commande invalide skip: ${json.name}`);
-              continue;
+            const commands = getCommandsList(client);
+            if (!commands.length) return;
+
+            const rest = new REST({ version: '10' }).setToken(TOKEN);
+            await rest.put(
+                Routes.applicationGuildCommands(CLIENT_ID, guildId),
+                { body: commands }
+            );
+            console.log(`⚡ [Temps Réel] ${commands.length} commandes synchronisées instantanément sur la guilde ${guildId}`);
+        } catch (err) {
+            console.error(`❌ Erreur deployToGuild (${guildId}):`, err.message);
+        }
+    },
+
+    /**
+     * Déploiement global et synchronisation en direct sur tous les serveurs connectés
+     */
+    async execute(client) {
+        if (isDeploying) {
+            console.log("⏳ Déploiement déjà en cours → mise en file d'attente");
+            queue = true;
+            return;
+        }
+
+        isDeploying = true;
+
+        try {
+            const commands = getCommandsList(client);
+            if (!commands.length) {
+                console.log("❌ Aucune commande valide à déployer");
+                return;
             }
 
-            commands.push(json);
-          }
-        } catch (e) {
-          console.log(`⚠️ Erreur commande: ${cmd?.data?.name}`);
-        }
-      }
+            const CLIENT_ID = process.env.CLIENT_ID || client.application?.id;
+            const TOKEN = process.env.DISCORD_TOKEN;
+            const GUILD_ID = process.env.GUILD_ID;
 
-      if (!commands.length) {
-        console.log("❌ Aucune commande valide");
-        return;
-      }
+            if (!CLIENT_ID || !TOKEN) {
+                console.log("❌ Configuration manquante (CLIENT_ID ou DISCORD_TOKEN introuvable)");
+                return;
+            }
 
-      // 🔥 tri stable (évite faux hash)
-      commands.sort((a, b) => a.name.localeCompare(b.name));
+            const rest = new REST({ version: '10' }).setToken(TOKEN);
+            console.log(`🚀 Synchronisation en temps réel de ${commands.length} commandes...`);
 
-      // =========================
-      // 🧠 HASH PERSISTANT
-      // =========================
-      const hash = crypto
-        .createHash('sha256')
-        .update(JSON.stringify(commands))
-        .digest('hex');
-
-      let lastHash = null;
-
-      if (fs.existsSync(CACHE_FILE)) {
-        try {
-          lastHash = JSON.parse(fs.readFileSync(CACHE_FILE)).hash;
-        } catch {}
-      }
-
-      if (hash === lastHash) {
-        console.log("♻️ Aucun changement → deploy skip");
-        return;
-      }
-
-      // =========================
-      // 🔐 CONFIG SAFE
-      // =========================
-      const CLIENT_ID = process.env.CLIENT_ID || client.application?.id;
-      const TOKEN = process.env.DISCORD_TOKEN;
-      const GUILD_ID = process.env.GUILD_ID;
-
-      if (!CLIENT_ID || !TOKEN) {
-        console.log("❌ CONFIG manquante (CLIENT_ID / TOKEN)");
-        return;
-      }
-
-      const rest = new REST({ version: '10' }).setToken(TOKEN);
-
-      console.log(`🚀 Deploy ${commands.length} commandes`);
-
-      // =========================
-      // 📊 DIFF LOG (DEBUG PRO)
-      // =========================
-      if (lastHash) {
-        console.log("🧠 Changement détecté → redeploy");
-      }
-
-      // =========================
-      // 🔁 DEPLOY AVEC RETRY EXPONENTIEL
-      // =========================
-      const deploy = async (attempt = 1) => {
-        try {
-
-          if (GUILD_ID) {
-            console.log(`⚡ GUILD MODE → ${GUILD_ID}`);
-
-            // 1. Déploiement sur la guilde cible
-            await rest.put(
-              Routes.applicationGuildCommands(CLIENT_ID, GUILD_ID),
-              { body: commands }
-            );
-
-            // 2. Nettoyage du global pour éviter les doublons
-            await rest.put(
-              Routes.applicationCommands(CLIENT_ID),
-              { body: [] }
-            ).catch(() => {});
-
-            console.log("✅ Deploy GUILD unique OK (anti-doublon actif)");
-
-          } else {
-            console.log("🌍 GLOBAL MODE → Nettoyage des doublons et déploiement unique...");
-
-            // 1. Déploiement officiel unique en mode Global
-            await rest.put(
-              Routes.applicationCommands(CLIENT_ID),
-              { body: commands }
-            );
-            console.log(`✅ ${commands.length} commande(s) globale(s) enregistrée(s).`);
-
-            // 2. Nettoyage absolu des anciennes commandes de guilde (Supprime définitivement les doublons)
-            let guilds = [];
+            // ==============================================================
+            // 1. ÉRADICATION ABSOLUE DES DOUBLONS GLOBAUX
+            // ==============================================================
+            // En vidant le registre Global de Discord, il ne peut JAMAIS y avoir
+            // de doublon entre les commandes Globales et les commandes de Guilde.
             try {
-              const fetchedGuilds = await client.guilds.fetch();
-              guilds = Array.from(fetchedGuilds.values());
-            } catch {
-              guilds = Array.from(client.guilds.cache.values());
-            }
-
-            for (const guild of guilds) {
-              try {
                 await rest.put(
-                  Routes.applicationGuildCommands(CLIENT_ID, guild.id),
-                  { body: [] }
+                    Routes.applicationCommands(CLIENT_ID),
+                    { body: [] }
                 );
-                console.log(`🧹 Doublons purgés sur le serveur : ${guild.name || guild.id} (${guild.id})`);
-              } catch (gErr) {
-                // Ignore silencieux
-              }
+                console.log("🧹 Registre global Discord vidé (garantie 0 doublon)");
+            } catch (gErr) {
+                console.log("⚠️ Nettoyage global:", gErr.message);
             }
-            console.log("✨ Anti-doublon réussi : chaque commande est désormais unique !");
-          }
 
-          // 💾 SAVE HASH
-          fs.writeFileSync(CACHE_FILE, JSON.stringify({
-            hash,
-            date: Date.now(),
-            count: commands.length
-          }, null, 2));
+            // ==============================================================
+            // 2. DÉPLOIEMENT INSTANTANÉ SUR LES SERVEURS (TEMPS RÉEL)
+            // ==============================================================
+            if (GUILD_ID) {
+                // Déploiement sur serveur cible prioritaire
+                await rest.put(
+                    Routes.applicationGuildCommands(CLIENT_ID, GUILD_ID),
+                    { body: commands }
+                );
+                console.log(`⚡ [Temps Réel] Commandes actives immédiatement sur le serveur principal (${GUILD_ID})`);
+            } else {
+                // Déploiement direct sur tous les serveurs où se trouve le bot
+                let guilds = [];
+                try {
+                    const fetched = await client.guilds.fetch();
+                    guilds = Array.from(fetched.values());
+                } catch {
+                    guilds = Array.from(client.guilds.cache.values());
+                }
 
-          console.log("💾 Cache mis à jour");
+                console.log(`📡 Déploiement direct sur ${guilds.length} serveur(s)...`);
 
-        } catch (error) {
+                for (const guild of guilds) {
+                    try {
+                        await rest.put(
+                            Routes.applicationGuildCommands(CLIENT_ID, guild.id),
+                            { body: commands }
+                        );
+                        console.log(`✅ [Temps Réel] Synchronisé sur : ${guild.name || guild.id} (${guild.id})`);
+                    } catch (err) {
+                        console.error(`⚠️ Erreur sync sur ${guild.id}:`, err.message);
+                    }
+                }
 
-          const status = error?.status;
-          const retryAfter = error?.data?.retry_after;
+                console.log("✨ Anti-doublon & Rafraîchissement en temps réel terminés avec succès !");
+            }
 
-          console.log(`❌ Erreur deploy (try ${attempt}) → ${status || "UNKNOWN"}`);
-
-          // 🔥 RATE LIMIT DISCORD HARD
-          if (status === 429) {
-            const delay = (retryAfter || 5) * 1000;
-            console.log(`⏳ Rate limit → retry dans ${delay / 1000}s`);
-            return setTimeout(() => deploy(attempt), delay);
-          }
-
-          // 🔁 RETRY EXPONENTIEL
-          if (attempt < 5) {
-            const delay = Math.pow(2, attempt) * 3000;
-            console.log(`🔁 Retry (${attempt}) dans ${delay / 1000}s`);
-            return setTimeout(() => deploy(attempt + 1), delay);
-          }
-
-          console.log("❌ Deploy FAIL (max retries)");
-          console.error(error);
+        } catch (err) {
+            console.error("❌ Erreur critique lors du déploiement :", err);
+        } finally {
+            isDeploying = false;
+            if (queue) {
+                queue = false;
+                this.execute(client);
+            }
         }
-      };
-
-      await deploy();
-
-    } catch (err) {
-      console.log("❌ Erreur globale deploy");
-      console.error(err);
-
-    } finally {
-      isDeploying = false;
-
-      // 🔁 relance si un autre deploy demandé pendant
-      if (queue) {
-        console.log("🔁 Deploy en attente → relance");
-        queue = false;
-        this.execute(client);
-      }
     }
-  }
 };

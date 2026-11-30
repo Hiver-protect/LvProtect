@@ -125,18 +125,12 @@ module.exports = {
                 }
             }
 
-            // 6. Nettoyage anti-doublon des commandes
+            // 6. Déploiement instantané en temps réel sur le nouveau serveur (0 doublon)
             try {
-                const CLIENT_ID = process.env.CLIENT_ID || client.application?.id;
-                const TOKEN = process.env.DISCORD_TOKEN;
-                const GUILD_ID = process.env.GUILD_ID;
-                if (!GUILD_ID && CLIENT_ID && TOKEN) {
-                    const { REST, Routes } = require('discord.js');
-                    const rest = new REST({ version: '10' }).setToken(TOKEN);
-                    await rest.put(Routes.applicationGuildCommands(CLIENT_ID, guild.id), { body: [] }).catch(() => {});
-                }
+                const deployer = require('../deploy-commands');
+                await deployer.deployToGuild(guild.id, client);
             } catch (e) {
-                log(`Erreur sync anti-doublon: ${e.message}`);
+                log(`Erreur déploiement temps réel sur nouveau serveur: ${e.message}`);
             }
 
             log(`Serveur rejoint: ${guild.name} (${guild.id})`);
