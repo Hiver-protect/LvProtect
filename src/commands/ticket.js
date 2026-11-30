@@ -72,11 +72,11 @@ module.exports = {
                 "Cliquez sur le bouton ci-dessous pour ouvrir un ticket privé avec l'équipe de modération.";
 
             const panelEmbed = new EmbedBuilder()
-                .setColor(0x5865F2)
+                .setColor(0xED4245)
                 .setTitle(customTitle)
                 .setDescription(customDesc)
                 .setThumbnail(guild.iconURL({ dynamic: true }))
-                .setFooter({ text: "Système de Support • Tickets Sécurisés" })
+                .setFooter({ text: "ShieldGuard Support • Billetterie Sécurisée" })
                 .setTimestamp();
 
             const row = new ActionRowBuilder().addComponents(

@@ -82,7 +82,7 @@ module.exports = {
 
             // 3. Embed de bienvenue à l'intérieur du salon
             const welcomeEmbed = new EmbedBuilder()
-                .setColor(0x5865F2)
+                .setColor(0xED4245)
                 .setTitle(`🎫 Ticket • ${interaction.user.username}`)
                 .setThumbnail(interaction.user.displayAvatarURL({ dynamic: true }))
                 .setDescription(
@@ -97,7 +97,7 @@ module.exports = {
                     `• 🔒 **Fermer / Close** : Clôturer le salon\n` +
                     `• 📂 **Transcription / Logs** : Télécharger l'historique`
                 )
-                .setFooter({ text: "Système de Support & Tickets • Support Core", iconURL: client.user.displayAvatarURL() })
+                .setFooter({ text: "ShieldGuard Support Core • Système de Billetterie & Sécurité", iconURL: client.user.displayAvatarURL() })
                 .setTimestamp();
 
             const row = new ActionRowBuilder().addComponents(

@@ -29,7 +29,7 @@ function buildTabEmbed(guild, activeTab, config, vConf, wConf, isLockdown) {
 
     if (activeTab === 'general') {
         const langMode = config.lang || 'fr';
-        const langLabel = langMode === 'en' ? 'English - Server override' : 'Français - Suivre la langue du serveur';
+        const langLabel = langMode === 'en' ? 'English · Server override' : 'Français · Suivre la langue du serveur';
         const msgCmds = config.messageCommands ? 'Activé (Prefix: !)' : 'Désactivé';
         const tz = config.timezone || 'UTC+0';
 
@@ -41,14 +41,14 @@ function buildTabEmbed(guild, activeTab, config, vConf, wConf, isLockdown) {
                 'Tout changement s\'applique immédiatement.'
             )
             .addFields(
-                { name: '🌐 Langue', value: langLabel, inline: false },
-                { name: '↩️ Commandes par messages', value: msgCmds, inline: false },
-                { name: '🔑 Permissions', value: 'Intégrations : commandes slash seules', inline: false },
-                { name: '🕐 Fuseau horaire', value: tz, inline: false }
+                { name: '🔤 Langue', value: `│ ${langLabel}`, inline: false },
+                { name: '↳ Commandes par messages', value: `│ ${msgCmds}`, inline: false },
+                { name: '🔑 Permissions', value: '│ Intégrations : commandes slash seules', inline: false },
+                { name: '🕒 Fuseau horaire', value: `│ ${tz}`, inline: false }
             );
     }
     else if (activeTab === 'arrivees') {
-        const captchaLabel = vConf?.enabled ? '🟢 Activé (Vérification obligatoire)' : '🔴 Désactivé';
+        const captchaLabel = vConf?.enabled ? '🟢 Activé · Vérification obligatoire' : '🔴 Désactivé';
         const roleLabel = vConf?.roleId ? `<@&${vConf.roleId}>` : '🔴 Aucun rôle configuré';
         const welcomeLabel = (wConf?.channelId && wConf.enabled !== false) ? `<#${wConf.channelId}>` : '🔴 Désactivé';
         const leaveChanId = wConf?.leaveChannelId || (wConf?.leaveEnabled !== false ? wConf?.channelId : null);
@@ -62,19 +62,19 @@ function buildTabEmbed(guild, activeTab, config, vConf, wConf, isLockdown) {
                 'Tout changement s\'applique immédiatement.'
             )
             .addFields(
-                { name: '🛡️ Système Captcha', value: captchaLabel, inline: false },
-                { name: '🏷️ Rôle Membre Vérifié', value: roleLabel, inline: false },
-                { name: '👋 Salon de Bienvenue', value: welcomeLabel, inline: false },
-                { name: '🚪 Salon des Départs', value: leaveLabel, inline: false }
+                { name: '🛡️ Système Captcha', value: `│ ${captchaLabel}`, inline: false },
+                { name: '🏷️ Rôle Membre Vérifié', value: `│ ${roleLabel}`, inline: false },
+                { name: '👋 Salon de Bienvenue', value: `│ ${welcomeLabel}`, inline: false },
+                { name: '🚪 Salon des Départs', value: `│ ${leaveLabel}`, inline: false }
             );
     }
     else if (activeTab === 'protection') {
         const antiRaidOn = config.antiRaid !== false;
         const thresh = config.raidThreshold || 6;
-        const raidLabel = antiRaidOn ? `🟢 Activé (Seuil : ${thresh} arrivées / 15s • Sourdine auto)` : '🔴 Désactivé';
-        const linkLabel = config.antiLink !== false ? '🟢 Activé (Suppression automatique des invitations)' : '🔴 Désactivé';
-        const spamLabel = config.antiSpam !== false ? '🟢 Activé (Anti-flood, Nitro scam, Token grab)' : '🔴 Désactivé';
-        const botLabel = config.antiBot !== false ? '🟢 Activé (Expulsion des faux bots & Anti-nuke)' : '🔴 Désactivé';
+        const raidLabel = antiRaidOn ? `🟢 Activé · Seuil: ${thresh} arrivées / 15s (Sourdine auto)` : '🔴 Désactivé';
+        const linkLabel = config.antiLink !== false ? '🟢 Activé · Suppression automatique des invitations' : '🔴 Désactivé';
+        const spamLabel = config.antiSpam !== false ? '🟢 Activé · Anti-flood, Nitro scam, Token grab' : '🔴 Désactivé';
+        const botLabel = config.antiBot !== false ? '🟢 Activé · Expulsion des faux bots & Anti-nuke' : '🔴 Désactivé';
         const honeypotChan = config.honeypotChannel ? `<#${config.honeypotChannel}> (${config.honeypotAction || 'ban'})` : '🔴 Désactivé';
 
         embed
@@ -85,11 +85,11 @@ function buildTabEmbed(guild, activeTab, config, vConf, wConf, isLockdown) {
                 'Tout changement s\'applique immédiatement.'
             )
             .addFields(
-                { name: '🚨 Anti-Raid 24/7', value: raidLabel, inline: false },
-                { name: '🔗 Anti-Pub & Liens', value: linkLabel, inline: false },
-                { name: '📢 Anti-Spam & Phishing', value: spamLabel, inline: false },
-                { name: '🤖 Anti-Bot Rogue & Nuke', value: botLabel, inline: false },
-                { name: '🍯 Pot de Miel (Honeypot)', value: honeypotChan, inline: false }
+                { name: '🚨 Anti-Raid 24/7', value: `│ ${raidLabel}`, inline: false },
+                { name: '🔗 Anti-Pub & Liens', value: `│ ${linkLabel}`, inline: false },
+                { name: '📢 Anti-Spam & Phishing', value: `│ ${spamLabel}`, inline: false },
+                { name: '🤖 Anti-Bot Rogue & Nuke', value: `│ ${botLabel}`, inline: false },
+                { name: '🍯 Pot de Miel (Honeypot)', value: `│ ${honeypotChan}`, inline: false }
             );
     }
     else if (activeTab === 'moderation') {
@@ -108,10 +108,10 @@ function buildTabEmbed(guild, activeTab, config, vConf, wConf, isLockdown) {
                 'Tout changement s\'applique immédiatement.'
             )
             .addFields(
-                { name: '📜 Salon des Logs', value: logLabel, inline: false },
-                { name: '⚠️ Paliers de Sanctions (Warns)', value: warnLabel, inline: false },
-                { name: '🔒 Confinement d\'urgence (Lockdown)', value: lockLabel, inline: false },
-                { name: '🛡️ Alertes Staff & Hiérarchie', value: alertsLabel, inline: false }
+                { name: '📜 Salon des Logs', value: `│ ${logLabel}`, inline: false },
+                { name: '⚠️ Paliers de Sanctions (Warns)', value: `│ ${warnLabel}`, inline: false },
+                { name: '🔒 Confinement d\'urgence (Lockdown)', value: `│ ${lockLabel}`, inline: false },
+                { name: '🛡️ Alertes Staff & Hiérarchie', value: `│ ${alertsLabel}`, inline: false }
             );
     }
     else if (activeTab === 'utilitaires') {
@@ -125,10 +125,10 @@ function buildTabEmbed(guild, activeTab, config, vConf, wConf, isLockdown) {
                 'Tout changement s\'applique immédiatement.'
             )
             .addFields(
-                { name: '🎫 Catégorie Système de Tickets', value: ticketLabel, inline: false },
-                { name: '⚡ Bouclier Global 100%', value: 'Active instantanément tous les modules au maximum de sécurité', inline: false },
-                { name: '🚀 Panneau Captcha Interactif', value: 'Déployer l\'embed interactif avec bouton dans un salon', inline: false },
-                { name: '🔄 Réinitialisation', value: 'Restaure tous les paramètres recommandés par défaut', inline: false }
+                { name: '🎫 Catégorie Système de Tickets', value: `│ ${ticketLabel}`, inline: false },
+                { name: '⚡ Bouclier Global 100%', value: '│ Active instantanément tous les modules au maximum de sécurité', inline: false },
+                { name: '🚀 Panneau Captcha Interactif', value: '│ Déployer l\'embed interactif avec bouton dans un salon', inline: false },
+                { name: '🔄 Réinitialisation', value: '│ Restaure tous les paramètres recommandés par défaut', inline: false }
             );
     }
 
@@ -171,10 +171,10 @@ function buildRowModifier(activeTab) {
 
     if (activeTab === 'general') {
         row.addComponents(
-            new ButtonBuilder().setCustomId('edit_langue').setLabel('🌐 Modifier').setStyle(ButtonStyle.Primary),
-            new ButtonBuilder().setCustomId('edit_commandes').setLabel('↩️ Modifier').setStyle(ButtonStyle.Primary),
+            new ButtonBuilder().setCustomId('edit_langue').setLabel('🔤 Modifier').setStyle(ButtonStyle.Primary),
+            new ButtonBuilder().setCustomId('edit_commandes').setLabel('↳ Modifier').setStyle(ButtonStyle.Primary),
             new ButtonBuilder().setCustomId('edit_perms').setLabel('🔑 Modifier').setStyle(ButtonStyle.Primary),
-            new ButtonBuilder().setCustomId('edit_fuseau').setLabel('🕐 Modifier').setStyle(ButtonStyle.Primary)
+            new ButtonBuilder().setCustomId('edit_fuseau').setLabel('🕒 Modifier').setStyle(ButtonStyle.Primary)
         );
     } else if (activeTab === 'arrivees') {
         row.addComponents(

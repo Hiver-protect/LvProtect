@@ -105,9 +105,9 @@ module.exports = {
                 `# \`${captcha}\`\n\n` +
                 `*(Ce code est sensible à la casse / Case-sensitive)*`
             )
-            .setColor('#5865F2')
+            .setColor(0xED4245)
             .setThumbnail(member.guild.iconURL({ dynamic: true }))
-            .setFooter({ text: 'Système de Sécurité & Vérification • Verification Core' })
+            .setFooter({ text: 'ShieldGuard Core Security • Vérification Sécurisée' })
             .setTimestamp();
 
         const row = new ActionRowBuilder().addComponents(
@@ -148,7 +148,7 @@ module.exports = {
      */
     async sendVerificationPanel(channel, customTitle = null, customDesc = null) {
         const embed = new EmbedBuilder()
-            .setColor('#5865F2')
+            .setColor(0xED4245)
             .setTitle(customTitle || '🛡️ Portail de Vérification / Verification Gateway')
             .setDescription(customDesc || 
                 '👋 **Bienvenue sur le serveur !**\n\n' +
@@ -156,7 +156,7 @@ module.exports = {
                 '━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\n' +
                 '*Click the button below to verify your account and gain access to the server.*'
             )
-            .setFooter({ text: 'Système de Sécurité & Protection • Verification Core' })
+            .setFooter({ text: 'ShieldGuard Core Security • Portail de Vérification' })
             .setTimestamp();
 
         const row = new ActionRowBuilder().addComponents(
