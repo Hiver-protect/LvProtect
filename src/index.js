@@ -44,7 +44,9 @@ const client = new Client({
         GatewayIntentBits.Guilds,
         GatewayIntentBits.GuildMembers,
         GatewayIntentBits.GuildMessages,
-        GatewayIntentBits.MessageContent
+        GatewayIntentBits.MessageContent,
+        GatewayIntentBits.GuildModeration,
+        GatewayIntentBits.GuildWebhooks
     ],
     partials: [Partials.Channel, Partials.Message],
     allowedMentions: { parse: [] }
@@ -169,10 +171,10 @@ function loadEvents() {
 // 🎮 STATUS
 // =========================
 const statusList = [
-    () => `🛡️ Protection active`,
-    () => `👥 ${client.guilds.cache.size} serveurs`,
-    () => `⚡ HiverGuard Online`,
-    () => `/help`
+    () => `🛡️ Protection v3.6.1`,
+    () => `👥 ${client.guilds.cache.size} serveurs sécurisés`,
+    () => `/setting • Configuration`,
+    () => `⚡ Sécurité en temps réel`
 ];
 
 let i = 0;
