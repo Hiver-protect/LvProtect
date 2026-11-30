@@ -1,0 +1,257 @@
+/**
+ * @file githubFeed.js
+ * @description Flux d'activité GitHub en temps réel (Salon : 1577049234497216540)
+ */
+
+const { EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle } = require('discord.js');
+const fs = require('fs');
+const path = require('path');
+const { exec } = require('child_process');
+const { promisify } = require('util');
+const execAsync = promisify(exec);
+
+const FEED_CHANNEL_ID = process.env.GITHUB_FEED_CHANNEL_ID || "1577049234497216540";
+const STORAGE_FILE = path.join(process.cwd(), 'data', 'last_github_feed.json');
+const REPO_OWNER = "Hiver-protect";
+const REPO_NAME = "LvProtect";
+const REPO_FULL = `${REPO_OWNER}/${REPO_NAME}`;
+const GITHUB_REPO_URL = `https://github.com/${REPO_FULL}`;
+const BRANCH = process.env.GITHUB_BRANCH || "main";
+
+let isChecking = false;
+
+const log = (m) => console.log(`\x1b[34m[GITHUB FEED]\x1b[0m ${m}`);
+
+function loadLastFeedData() {
+    try {
+        if (!fs.existsSync(STORAGE_FILE)) {
+            const dir = path.dirname(STORAGE_FILE);
+            if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+            return {};
+        }
+        return JSON.parse(fs.readFileSync(STORAGE_FILE, 'utf8') || '{}');
+    } catch {
+        return {};
+    }
+}
+
+function saveLastFeedData(data) {
+    try {
+        const dir = path.dirname(STORAGE_FILE);
+        if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+        fs.writeFileSync(STORAGE_FILE, JSON.stringify(data, null, 2), 'utf8');
+    } catch (e) {
+        log(`Erreur sauvegarde: ${e.message}`);
+    }
+}
+
+/**
+ * Récupère les métadonnées du dernier commit via GitHub API avec fallback Git local
+ */
+async function getLatestCommit() {
+    // 1. Essai via l'API GitHub publique (pour avoir avatars et statistiques complètes)
+    try {
+        const res = await fetch(`https://api.github.com/repos/${REPO_FULL}/commits?sha=${BRANCH}&per_page=1`, {
+            headers: {
+                'User-Agent': 'ShieldGuard-GitHub-Feed-Bot',
+                'Accept': 'application/vnd.github.v3+json'
+            }
+        });
+
+        if (res.ok) {
+            const commits = await res.json();
+            if (commits && commits.length > 0) {
+                const c = commits[0];
+                const fullSha = c.sha;
+                const shortSha = fullSha.substring(0, 7);
+                const authorName = c.commit?.author?.name || c.author?.login || "Développeur";
+                const authorLogin = c.author?.login || authorName;
+                const authorAvatar = c.author?.avatar_url || `https://github.com/${authorLogin}.png`;
+                const authorUrl = c.author?.html_url || `https://github.com/${authorLogin}`;
+                const rawMessage = c.commit?.message || "Mise à jour";
+                const messageParts = rawMessage.split('\n');
+                const title = messageParts[0];
+                const body = messageParts.slice(1).join('\n').trim();
+                const commitUrl = c.html_url || `${GITHUB_REPO_URL}/commit/${fullSha}`;
+                const commitDate = c.commit?.author?.date || new Date().toISOString();
+
+                // Récupération des fichiers modifiés
+                let files = [];
+                try {
+                    const detailRes = await fetch(`https://api.github.com/repos/${REPO_FULL}/commits/${fullSha}`, {
+                        headers: { 'User-Agent': 'ShieldGuard-GitHub-Feed-Bot' }
+                    });
+                    if (detailRes.ok) {
+                        const detail = await detailRes.json();
+                        files = (detail.files || []).map(f => `${f.status === 'added' ? '+' : (f.status === 'removed' ? '-' : '!')} ${f.filename}`);
+                    }
+                } catch {}
+
+                return {
+                    source: "api",
+                    fullSha,
+                    shortSha,
+                    authorName,
+                    authorLogin,
+                    authorAvatar,
+                    authorUrl,
+                    title,
+                    body,
+                    commitUrl,
+                    commitDate: Math.floor(new Date(commitDate).getTime() / 1000),
+                    files
+                };
+            }
+        }
+    } catch {}
+
+    // 2. Fallback Git local si l'API est inaccessible
+    try {
+        const { stdout: fullSha } = await execAsync('git rev-parse HEAD');
+        const { stdout: shortSha } = await execAsync('git rev-parse --short HEAD');
+        const { stdout: authorName } = await execAsync('git log -1 --pretty=format:%an');
+        const { stdout: rawMessage } = await execAsync('git log -1 --pretty=format:%B');
+        const { stdout: dateRaw } = await execAsync('git log -1 --pretty=format:%ct');
+        const { stdout: filesRaw } = await execAsync('git diff-tree --no-commit-id --name-only -r HEAD');
+
+        const messageParts = rawMessage.trim().split('\n');
+        const title = messageParts[0];
+        const body = messageParts.slice(1).join('\n').trim();
+        const files = filesRaw.trim().split('\n').filter(Boolean).map(f => `+ ${f}`);
+
+        return {
+            source: "local",
+            fullSha: fullSha.trim(),
+            shortSha: shortSha.trim(),
+            authorName: authorName.trim(),
+            authorLogin: authorName.trim(),
+            authorAvatar: `https://github.com/${authorName.trim()}.png`,
+            authorUrl: `https://github.com/${authorName.trim()}`,
+            title,
+            body,
+            commitUrl: `${GITHUB_REPO_URL}/commit/${fullSha.trim()}`,
+            commitDate: parseInt(dateRaw.trim(), 10) || Math.floor(Date.now() / 1000),
+            files
+        };
+    } catch (e) {
+        return null;
+    }
+}
+
+function buildFeedEmbed(commit) {
+    const filesDisplay = commit.files && commit.files.length > 0
+        ? commit.files.slice(0, 10).join('\n') + (commit.files.length > 10 ? `\n... et ${commit.files.length - 10} autre(s) fichier(s)` : '')
+        : '+ Codebase synchronisée';
+
+    const embed = new EmbedBuilder()
+        .setColor(0x24292e) // Couleur sombre GitHub officielle
+        .setAuthor({
+            name: `${commit.authorName} (${commit.authorLogin})`,
+            iconURL: commit.authorAvatar,
+            url: commit.authorUrl
+        })
+        .setTitle(`🐙 [${REPO_NAME}:${BRANCH}] 1 Nouveau Commit Déployé`)
+        .setURL(commit.commitUrl)
+        .setDescription(
+            `### [\`${commit.shortSha}\`](${commit.commitUrl}) — **${commit.title}**\n\n` +
+            (commit.body ? `> ${commit.body.slice(0, 300)}\n\n` : '') +
+            `━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\n` +
+            `📁 **Dépôt :** [${REPO_FULL}](${GITHUB_REPO_URL})\n` +
+            `🌿 **Branche :** \`${BRANCH}\`\n` +
+            `📅 **Horodatage :** <t:${commit.commitDate}:F> (<t:${commit.commitDate}:R>)\n\n` +
+            `**📦 Fichiers impactés (${commit.files.length || 1}) :**\n` +
+            `\`\`\`diff\n${filesDisplay}\n\`\`\``
+        )
+        .setFooter({ text: "ShieldGuard GitHub Real-Time Webhook • Pterodactyl Auto-Sync", iconURL: "https://github.githubassets.com/images/modules/logos_page/GitHub-Mark.png" })
+        .setTimestamp();
+
+    return embed;
+}
+
+function buildFeedButtons(commit) {
+    return new ActionRowBuilder().addComponents(
+        new ButtonBuilder()
+            .setLabel('Voir le Commit')
+            .setEmoji('🔗')
+            .setStyle(ButtonStyle.Link)
+            .setURL(commit.commitUrl),
+        new ButtonBuilder()
+            .setLabel('Dépôt GitHub')
+            .setEmoji('🐙')
+            .setStyle(ButtonStyle.Link)
+            .setURL(GITHUB_REPO_URL),
+        new ButtonBuilder()
+            .setLabel('Historique des Commits')
+            .setEmoji('📜')
+            .setStyle(ButtonStyle.Link)
+            .setURL(`${GITHUB_REPO_URL}/commits/${BRANCH}`)
+    );
+}
+
+/**
+ * Vérifie et publie le commit s'il est nouveau
+ */
+async function checkAndSendFeed(client, force = false) {
+    if (isChecking) return;
+    isChecking = true;
+
+    try {
+        const commit = await getLatestCommit();
+        if (!commit || !commit.fullSha) {
+            isChecking = false;
+            return;
+        }
+
+        const lastData = loadLastFeedData();
+        if (!force && lastData.lastSha === commit.fullSha) {
+            isChecking = false;
+            return;
+        }
+
+        const channel = await client.channels.fetch(FEED_CHANNEL_ID).catch(() => null);
+        if (!channel || !channel.isTextBased()) {
+            isChecking = false;
+            return;
+        }
+
+        const embed = buildFeedEmbed(commit);
+        const buttons = buildFeedButtons(commit);
+
+        await channel.send({ embeds: [embed], components: [buttons] });
+
+        saveLastFeedData({
+            lastSha: commit.fullSha,
+            shortSha: commit.shortSha,
+            title: commit.title,
+            publishedAt: new Date().toISOString()
+        });
+
+        log(`✨ Nouveau commit publié dans ${FEED_CHANNEL_ID} : [${commit.shortSha}] ${commit.title}`);
+
+    } catch (err) {
+        log(`Erreur checkAndSendFeed: ${err.message}`);
+    } finally {
+        isChecking = false;
+    }
+}
+
+/**
+ * Démarre le flux automatique en arrière-plan (Cycle 30s)
+ */
+function startGitHubFeed(client) {
+    log(`Initialisation du flux GitHub sur le salon ${FEED_CHANNEL_ID}...`);
+
+    checkAndSendFeed(client).catch(() => {});
+
+    setInterval(() => {
+        checkAndSendFeed(client).catch(() => {});
+    }, 30000); // Vérifie toutes les 30 secondes
+
+    log(`✅ Veille active GitHub Feed (30s) sur le salon ${FEED_CHANNEL_ID}`);
+}
+
+module.exports = {
+    FEED_CHANNEL_ID,
+    startGitHubFeed,
+    checkAndSendFeed
+};

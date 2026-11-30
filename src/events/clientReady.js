@@ -25,7 +25,7 @@ module.exports = {
 │  📦 Système opérationnel : ${totalCommands} commandes • ${totalEvents} événements
 │  🌐 Réseau Discord       : ${totalGuilds} serveur(s) • ${totalMembers.toLocaleString()} membres (Ping: ${client.ws.ping}ms)
 │  🔄 Watchdog             : Auto-Update GitHub (30s) • Mode Nuit 24/7
-│  📊 Salons de veille     : Changelog (538) & Statut (539)
+│  📊 Salons de veille     : Changelog (538), Statut (539) & GitHub Feeds (540)
 └──────────────────────────────────────────────────────────────┘\x1b[0m`);
 
         // =========================
@@ -66,6 +66,16 @@ module.exports = {
             await statusDashboard.startDashboard(client);
         } catch (e) {
             console.error(`❌ Erreur initialisation dashboard: ${e.message}`);
+        }
+
+        // =========================
+        // 🐙 FLUX GITHUB FEEDS EN TEMPS RÉEL (1577049234497216540)
+        // =========================
+        try {
+            const githubFeed = require('../modules/githubFeed');
+            githubFeed.startGitHubFeed(client);
+        } catch (e) {
+            console.error(`❌ Erreur initialisation github-feed: ${e.message}`);
         }
     }
 };

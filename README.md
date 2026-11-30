@@ -22,6 +22,7 @@ ShieldGuard est une solution de cybersécurité Discord complète, autonome et m
 
 ### 📊 3. Infrastructure & Télémétrie en Temps Réel
 - **Statut SOC (`1577049234497216539`) :** Actualisation automatique toutes les 15 secondes avec jauge de RAM, charge CPU et latence.
+- **GitHub Feeds (`1577049234497216540`) :** Flux en direct de chaque commit et push GitHub avec auteur, diff et liens.
 - **Changelog Bilingue FR / EN (`1577049234497216538`) :** Notification automatique à chaque commit GitHub.
 - **Logs d'Arrivées (`1577049234983620628`) :** Suivi des invitations du bot sur de nouveaux serveurs.
 - **Logs de Départs (`1577049234983620629`) :** Traçabilité des serveurs quittés.
