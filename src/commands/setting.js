@@ -502,7 +502,7 @@ module.exports = {
                     if (data[guild.id]) {
                         for (const ch of guild.channels.cache.values()) {
                             if (ch.type === ChannelType.GuildText) {
-                                await ch.permissionOverwrites.edit(guild.roles.everyone, { SendMessages: null }).catch(() => {});
+                                await ch.permissionOverwrites.edit(guild.roles.everyone, { SendMessages: null }).catch(() => { });
                             }
                         }
                         delete data[guild.id];
@@ -511,7 +511,7 @@ module.exports = {
                         data[guild.id] = {};
                         for (const ch of guild.channels.cache.values()) {
                             if (ch.type === ChannelType.GuildText) {
-                                await ch.permissionOverwrites.edit(guild.roles.everyone, { SendMessages: false }).catch(() => {});
+                                await ch.permissionOverwrites.edit(guild.roles.everyone, { SendMessages: false }).catch(() => { });
                             }
                         }
                         lockdownStore.save(data);
@@ -648,7 +648,7 @@ module.exports = {
             await i.update({
                 embeds: [updatedEmbed],
                 components: updatedComponents
-            }).catch(() => {});
+            }).catch(() => { });
         });
     }
 };

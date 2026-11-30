@@ -77,35 +77,23 @@ module.exports = {
             }
 
             const rest = new REST({ version: '10' }).setToken(TOKEN);
-            console.log(`🚀 Synchronisation en temps réel de ${commands.length} commandes...`);
 
-            // ==============================================================
-            // 1. ÉRADICATION ABSOLUE DES DOUBLONS GLOBAUX
-            // ==============================================================
-            // En vidant le registre Global de Discord, il ne peut JAMAIS y avoir
-            // de doublon entre les commandes Globales et les commandes de Guilde.
+            // 1. Éradication des commandes globales pour garantir 0 doublon
             try {
                 await rest.put(
                     Routes.applicationCommands(CLIENT_ID),
                     { body: [] }
                 );
-                console.log("🧹 Registre global Discord vidé (garantie 0 doublon)");
-            } catch (gErr) {
-                console.log("⚠️ Nettoyage global:", gErr.message);
-            }
+            } catch {}
 
-            // ==============================================================
-            // 2. DÉPLOIEMENT INSTANTANÉ SUR LES SERVEURS (TEMPS RÉEL)
-            // ==============================================================
+            // 2. Déploiement instantané sur les serveurs
             if (GUILD_ID) {
-                // Déploiement sur serveur cible prioritaire
                 await rest.put(
                     Routes.applicationGuildCommands(CLIENT_ID, GUILD_ID),
                     { body: commands }
                 );
-                console.log(`⚡ [Temps Réel] Commandes actives immédiatement sur le serveur principal (${GUILD_ID})`);
+                console.log(`⚡ [Commandes] ${commands.length} slash commands synchronisées sur le serveur principal (${GUILD_ID})`);
             } else {
-                // Déploiement direct sur tous les serveurs où se trouve le bot
                 let guilds = [];
                 try {
                     const fetched = await client.guilds.fetch();
@@ -114,21 +102,18 @@ module.exports = {
                     guilds = Array.from(client.guilds.cache.values());
                 }
 
-                console.log(`📡 Déploiement direct sur ${guilds.length} serveur(s)...`);
-
                 for (const guild of guilds) {
                     try {
                         await rest.put(
                             Routes.applicationGuildCommands(CLIENT_ID, guild.id),
                             { body: commands }
                         );
-                        console.log(`✅ [Temps Réel] Synchronisé sur : ${guild.name || guild.id} (${guild.id})`);
                     } catch (err) {
                         console.error(`⚠️ Erreur sync sur ${guild.id}:`, err.message);
                     }
                 }
 
-                console.log("✨ Anti-doublon & Rafraîchissement en temps réel terminés avec succès !");
+                console.log(`⚡ [Commandes] ${commands.length} slash commands synchronisées en temps réel sur ${guilds.length} serveur(s) (0 doublon)`);
             }
 
         } catch (err) {

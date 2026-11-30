@@ -19,4 +19,7 @@ status_storage.json
 deployCache.json
 welcome.json
 data/warns.json
+data/status_storage.json
+data/last_changelog.json
+
 

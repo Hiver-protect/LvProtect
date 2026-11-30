@@ -67,9 +67,13 @@ async function performUpdate(client) {
 
         log.ok('🚀 Redémarrage automatique du bot sur Pterodactyl...');
 
+        if (client && typeof client.destroy === 'function') {
+            try { client.destroy(); } catch {}
+        }
+
         setTimeout(() => {
             process.exit(0); // Le conteneur Pterodactyl redémarre instantanément
-        }, 1500);
+        }, 1000);
 
         return { success: true };
 

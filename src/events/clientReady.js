@@ -5,13 +5,28 @@ module.exports = {
     once: true,
 
     async execute(client) {
-        const log = (m) => console.log(`[🚀 BOT READY] ${m}`);
-
         // Présence Discord initiale
         client.user.setPresence({
             activities: [{ name: `/setting • Sécurité & Protection 🛡️`, type: ActivityType.Watching }],
             status: 'online'
         });
+
+        const totalMembers = client.guilds.cache.reduce((acc, g) => acc + (g.memberCount || 0), 0);
+        const totalGuilds = client.guilds.cache.size;
+        const totalCommands = client.commands.size;
+        const totalEvents = client._loadedEvents ? client._loadedEvents.size : 11;
+
+        console.log(`\x1b[36m
+┌──────────────────────────────────────────────────────────────┐
+│          🛡️  H I V E R G U A R D  •  S E C U R I T Y         │
+│             Système de Protection & Surveillance 24/7        │
+├──────────────────────────────────────────────────────────────┤
+│  🤖 Connecté en tant que : \x1b[1m${client.user.tag}\x1b[0m\x1b[36m
+│  📦 Système opérationnel : ${totalCommands} commandes • ${totalEvents} événements
+│  🌐 Réseau Discord       : ${totalGuilds} serveur(s) • ${totalMembers.toLocaleString()} membres (Ping: ${client.ws.ping}ms)
+│  🔄 Watchdog             : Auto-Update GitHub (30s) • Mode Nuit 24/7
+│  📊 Salons de veille     : Changelog (538) & Statut (539)
+└──────────────────────────────────────────────────────────────┘\x1b[0m`);
 
         // =========================
         // 🔄 AUTO-UPDATE EN ARRIÈRE-PLAN
@@ -20,7 +35,7 @@ module.exports = {
             const { startAutoUpdate } = require('../modules/auto-update');
             startAutoUpdate(client);
         } catch (e) {
-            log(`⚠️ Auto-update non disponible: ${e.message}`);
+            console.error(`⚠️ Auto-update non disponible: ${e.message}`);
         }
 
         // =========================
@@ -30,18 +45,17 @@ module.exports = {
             const changelog = require('../modules/changelog');
             await changelog.checkAndSendChangelog(client);
         } catch (e) {
-            log(`⚠️ Erreur envoi changelog: ${e.message}`);
+            console.error(`⚠️ Erreur envoi changelog: ${e.message}`);
         }
 
         // =========================
         // 🚀 AUTO-DEPLOY SLASH COMMANDS
         // =========================
-        log("Initialisation et déploiement automatique des slash commands...");
         try {
             const deployer = require('../deploy-commands');
             await deployer.execute(client);
         } catch (e) {
-            log(`❌ Erreur auto-déploiement : ${e.message}`);
+            console.error(`❌ Erreur auto-déploiement : ${e.message}`);
         }
 
         // =========================
@@ -51,7 +65,7 @@ module.exports = {
             const statusDashboard = require('../modules/statusDashboard');
             await statusDashboard.startDashboard(client);
         } catch (e) {
-            log(`❌ Erreur initialisation dashboard: ${e.message}`);
+            console.error(`❌ Erreur initialisation dashboard: ${e.message}`);
         }
     }
 };

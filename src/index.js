@@ -81,71 +81,44 @@ client._intervals = new Set();
 // 📂 COMMANDS LOADER
 // =========================
 function loadCommands() {
-
     const dir = path.join(__dirname, 'commands');
     if (!fs.existsSync(dir)) return log.err("commands/ introuvable");
 
     client.commands.clear();
-
     const files = fs.readdirSync(dir).filter(f => f.endsWith('.js'));
 
     for (const file of files) {
-
         const filePath = path.join(dir, file);
-
         try {
-
             clearRequire(filePath);
             const cmd = require(filePath);
-
-            if (!cmd?.data?.name || typeof cmd.execute !== "function") {
-                log.warn(`Commande invalide: ${file}`);
-                continue;
-            }
-
+            if (!cmd?.data?.name || typeof cmd.execute !== "function") continue;
             client.commands.set(cmd.data.name, cmd);
-            log.ok(`Commande: ${cmd.data.name}`);
-
         } catch (err) {
             log.err(`Commande crash: ${file}`, err);
         }
     }
 
-    log.info(`${client.commands.size} commandes chargées`);
+    log.ok(`${client.commands.size} commandes slash prêtes`);
 }
 
 // =========================
 // ⚡ EVENTS LOADER (ANTI DUPLICATE)
 // =========================
 function loadEvents() {
-
     const dir = path.join(__dirname, 'events');
     if (!fs.existsSync(dir)) return log.err("events/ introuvable");
 
     const files = fs.readdirSync(dir).filter(f => f.endsWith('.js'));
 
     for (const file of files) {
-
         const filePath = path.join(dir, file);
-
         try {
-
             clearRequire(filePath);
             const event = require(filePath);
+            if (!event.name || typeof event.execute !== "function") continue;
 
-            if (!event.name || typeof event.execute !== "function") {
-                log.warn(`Event invalide: ${file}`);
-                continue;
-            }
-
-            // =========================
-            // 🚫 ANTI DUPLICATE EVENT
-            // =========================
-            if (client._loadedEvents.has(event.name)) {
-                log.warn(`Event ignoré (doublon): ${event.name}`);
-                continue;
-            }
-
+            if (client._loadedEvents.has(event.name)) continue;
             client._loadedEvents.add(event.name);
 
             const handler = async (...args) => {
@@ -159,80 +132,13 @@ function loadEvents() {
             if (event.once) client.once(event.name, handler);
             else client.on(event.name, handler);
 
-            log.ok(`Event: ${event.name}`);
-
         } catch (err) {
             log.err(`Event load fail: ${file}`, err);
         }
     }
+
+    log.ok(`${client._loadedEvents.size} événements système enregistrés`);
 }
-
-// =========================
-// 🎮 STATUS
-// =========================
-const statusList = [
-    () => `🛡️ Protection v3.6.1`,
-    () => `👥 ${client.guilds.cache.size} serveurs sécurisés`,
-    () => `/setting • Configuration`,
-    () => `⚡ Sécurité en temps réel`
-];
-
-let i = 0;
-let lastPresence = "";
-
-// =========================
-// 🔥 READY (SAFE)
-// =========================
-client.once(Events.ClientReady, async () => {
-
-    if (client._readyExecuted) {
-        return log.warn("READY ignoré (doublon détecté)");
-    }
-
-    client._readyExecuted = true;
-
-    log.ok(`Connecté en tant que ${client.user.tag}`);
-
-    // =========================
-    // 🎮 STATUS LOOP SAFE
-    // =========================
-    const statusInterval = setInterval(() => {
-
-        if (!client.user) return;
-
-        const text = statusList[i]();
-
-        if (text !== lastPresence) {
-            client.user.setPresence({
-                activities: [{ name: text, type: ActivityType.Watching }],
-                status: "online"
-            });
-
-            lastPresence = text;
-        }
-
-        i = (i + 1) % statusList.length;
-
-    }, 60000);
-
-    client._intervals.add(statusInterval);
-
-    // =========================
-    // 📊 LIVE LOG LOOP SAFE
-    // =========================
-    const logInterval = setInterval(() => {
-
-        log.info(
-            `LIVE | ${client.guilds.cache.size} guilds | ${client.users.cache.size} users | ping ${client.ws.ping}ms`
-        );
-
-    }, 60000);
-
-    client._intervals.add(logInterval);
-
-    log.ok(`Serveurs: ${client.guilds.cache.size}`);
-    log.ok(`Users: ${client.users.cache.size}`);
-});
 
 // =========================
 // 🧠 ANTI CRASH
