@@ -140,6 +140,12 @@ async function handleButton(interaction, client) {
       return await statusDashboard.handleRefreshButton(interaction, client);
     }
 
+    // --- GESTIONNAIRE BOT INFO (1577049234497216536) ---
+    if (id === 'btn_botinfo_refresh') {
+      const botInfo = require('../modules/botInfo');
+      return await botInfo.handleRefreshButton(interaction, client);
+    }
+
     // --- GESTIONNAIRE AUDIT DE SÉCURITÉ ---
     if (id === 'btn_audit_refresh') {
       const securityCmd = require('../commands/security');

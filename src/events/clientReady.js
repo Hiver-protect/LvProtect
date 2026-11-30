@@ -25,7 +25,7 @@ module.exports = {
 │  📦 Système opérationnel : ${totalCommands} commandes • ${totalEvents} événements
 │  🌐 Réseau Discord       : ${totalGuilds} serveur(s) • ${totalMembers.toLocaleString()} membres (Ping: ${client.ws.ping}ms)
 │  🔄 Watchdog             : Auto-Update GitHub (30s) • Mode Nuit 24/7
-│  📊 Salons de veille     : Changelog (538), Statut (539) & GitHub Feeds (540)
+│  📊 Salons de veille     : Infos (536), Changelog (538), Statut (539) & GitHub (540)
 └──────────────────────────────────────────────────────────────┘\x1b[0m`);
 
         // =========================
@@ -76,6 +76,16 @@ module.exports = {
             githubFeed.startGitHubFeed(client);
         } catch (e) {
             console.error(`❌ Erreur initialisation github-feed: ${e.message}`);
+        }
+
+        // =========================
+        // ℹ️ INFOS DU BOT & INVITATION (1577049234497216536)
+        // =========================
+        try {
+            const botInfo = require('../modules/botInfo');
+            await botInfo.publishBotInfo(client);
+        } catch (e) {
+            console.error(`❌ Erreur publication bot-info: ${e.message}`);
         }
     }
 };
