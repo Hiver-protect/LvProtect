@@ -13,48 +13,88 @@ const { getLanguage } = require('../modules/i18n');
 module.exports = {
     data: new SlashCommandBuilder()
         .setName('ticket')
-        .setDescription('Système de support et gestion des tickets / Ticket system')
+        .setDescription('Système complet de billetterie et assistance utilisateurs')
+        .setDescriptionLocalizations({
+            'en-US': 'Complete support ticketing and customer assistance system',
+            'en-GB': 'Complete support ticketing and customer assistance system'
+        })
         .setDefaultMemberPermissions(PermissionFlagsBits.ManageChannels)
         
         // --- 1. PANEL ---
         .addSubcommand(sub =>
             sub.setName('panel')
-                .setDescription('Envoyer le panneau interactif d\'ouverture de tickets')
+                .setDescription('Déployer le panneau interactif d\'ouverture de tickets')
+                .setDescriptionLocalizations({
+                    'en-US': 'Deploy interactive ticket creation panel',
+                    'en-GB': 'Deploy interactive ticket creation panel'
+                })
                 .addChannelOption(opt => 
                     opt.setName('salon')
                         .setDescription('Salon où afficher le panneau (salon actuel par défaut)')
+                        .setDescriptionLocalizations({
+                            'en-US': 'Channel where to send the panel (default: current)',
+                            'en-GB': 'Channel where to send the panel (default: current)'
+                        })
                         .addChannelTypes(ChannelType.GuildText)
                         .setRequired(false))
                 .addStringOption(opt => 
                     opt.setName('titre')
                         .setDescription('Titre personnalisé du panneau de support')
+                        .setDescriptionLocalizations({
+                            'en-US': 'Custom title for the support panel',
+                            'en-GB': 'Custom title for the support panel'
+                        })
                         .setRequired(false))
                 .addStringOption(opt => 
                     opt.setName('description')
-                        .setDescription('Texte explicatif du panneau')
+                        .setDescription('Texte explicatif affiché sur le panneau')
+                        .setDescriptionLocalizations({
+                            'en-US': 'Custom descriptive text shown on the panel',
+                            'en-GB': 'Custom descriptive text shown on the panel'
+                        })
                         .setRequired(false)))
 
         // --- 2. CLOSE ---
         .addSubcommand(sub =>
             sub.setName('close')
-                .setDescription('Fermer le ticket actuel avec confirmation'))
+                .setDescription('Fermer le ticket actuel avec confirmation et transcription')
+                .setDescriptionLocalizations({
+                    'en-US': 'Close current ticket with confirmation and transcript',
+                    'en-GB': 'Close current ticket with confirmation and transcript'
+                }))
 
         // --- 3. ADD ---
         .addSubcommand(sub =>
             sub.setName('add')
-                .setDescription('Ajouter un membre dans le ticket actuel')
+                .setDescription('Ajouter un membre dans le salon privé du ticket')
+                .setDescriptionLocalizations({
+                    'en-US': 'Add a member to the private ticket channel',
+                    'en-GB': 'Add a member to the private ticket channel'
+                })
                 .addUserOption(opt => 
                     opt.setName('membre')
                         .setDescription('Membre à inviter dans le ticket')
+                        .setDescriptionLocalizations({
+                            'en-US': 'Member to grant access to the ticket',
+                            'en-GB': 'Member to grant access to the ticket'
+                        })
                         .setRequired(true)))
 
         // --- 4. REMOVE ---
         .addSubcommand(sub =>
             sub.setName('remove')
-                .setDescription('Retirer un membre du ticket actuel')
+                .setDescription('Retirer un membre du salon privé du ticket')
+                .setDescriptionLocalizations({
+                    'en-US': 'Remove a member from the private ticket channel',
+                    'en-GB': 'Remove a member from the private ticket channel'
+                })
                 .addUserOption(opt => 
                     opt.setName('membre')
                         .setDescription('Membre à retirer du ticket')
+                        .setDescriptionLocalizations({
+                            'en-US': 'Member to revoke access from',
+                            'en-GB': 'Member to revoke access from'
+                        })
                         .setRequired(true))),
 
     async execute(interaction, client) {

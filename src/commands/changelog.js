@@ -5,13 +5,25 @@ const { getLanguage } = require('../modules/i18n');
 module.exports = {
     data: new SlashCommandBuilder()
         .setName('changelog')
-        .setDescription('Afficher ou diffuser les dernières nouveautés du bot / View or broadcast updates')
+        .setDescription('Consulter ou diffuser le journal officiel des mises à jour')
+        .setDescriptionLocalizations({
+            'en-US': 'View or broadcast official bot changelog updates',
+            'en-GB': 'View or broadcast official bot changelog updates'
+        })
         .addSubcommand(sub =>
             sub.setName('afficher')
-                .setDescription('Afficher le journal des modifications en direct / Display changelog'))
+                .setDescription('Afficher le journal des dernières nouveautés déployées')
+                .setDescriptionLocalizations({
+                    'en-US': 'Display the latest deployed updates and release notes',
+                    'en-GB': 'Display the latest deployed updates and release notes'
+                }))
         .addSubcommand(sub =>
             sub.setName('publier')
-                .setDescription('Diffuser le changelog en direct dans le salon officiel / Broadcast to official channel')),
+                .setDescription('Diffuser le changelog officiel dans le salon de veille')
+                .setDescriptionLocalizations({
+                    'en-US': 'Broadcast official changelog to dedicated updates channel',
+                    'en-GB': 'Broadcast official changelog to dedicated updates channel'
+                })),
 
     async execute(interaction, client) {
         const sub = interaction.options.getSubcommand();

@@ -27,13 +27,15 @@ function getHardwareInfo() {
     const memPercent = Math.min(100, Math.round((usedMem / totalMem) * 100));
     const load = os.loadavg()[0].toFixed(2);
     const cpuModel = os.cpus()[0]?.model?.split(' ')[0] || "Pterodactyl vCPU";
+    const botHeapMB = Math.round(process.memoryUsage().heapUsed / 1024 / 1024);
 
     return {
         memPercent,
         memUsedMB: Math.round(usedMem / 1024 / 1024),
         memTotalGB: (totalMem / 1024 / 1024 / 1024).toFixed(1),
         load,
-        cpuModel
+        cpuModel,
+        botHeapMB
     };
 }
 
@@ -149,12 +151,12 @@ function buildStatusEmbed(client) {
                 inline: true
             },
             {
-                name: "⚙️ Charge Machine (RAM & Processeur)",
+                name: "⚙️ Charge Machine & Processus (RAM & CPU)",
                 value: 
                     `\`\`\`prolog\n` +
-                    `CPU: ${hw.cpuModel} (Load: ${hw.load})\n` +
-                    `RAM: ${hw.memUsedMB} MB / ${hw.memTotalGB} GB\n` +
-                    `${createProgressBar(hw.memPercent)}\n` +
+                    `Bot Process : ${hw.botHeapMB} MB (Heap RAM) • Node.js ${process.version}\n` +
+                    `Host System : ${hw.memUsedMB} MB / ${hw.memTotalGB} GB (${hw.cpuModel})\n` +
+                    `CPU Load    : [${hw.load}] • System RAM: ${createProgressBar(hw.memPercent)}\n` +
                     `\`\`\``,
                 inline: false
             }

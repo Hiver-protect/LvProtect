@@ -10,45 +10,77 @@ const { getLanguage } = require('../modules/i18n');
 module.exports = {
     data: new SlashCommandBuilder()
         .setName('autoroles')
-        .setDescription('Gérer les rôles automatiques attribués à l\'arrivée / Auto-roles on join')
+        .setDescription('Attribution automatique de rôles lors de l\'arrivée de nouveaux membres')
+        .setDescriptionLocalizations({
+            'en-US': 'Automated role assignment when new members join',
+            'en-GB': 'Automated role assignment when new members join'
+        })
         .setDefaultMemberPermissions(PermissionFlagsBits.ManageRoles)
         
         // --- 1. ADD ---
         .addSubcommand(sub =>
             sub.setName('add')
-                .setDescription('Ajouter un rôle automatique à l\'arrivée / Add auto-role')
+                .setDescription('Ajouter un rôle attribué automatiquement à l\'arrivée')
+                .setDescriptionLocalizations({
+                    'en-US': 'Add an automatic role given upon arrival',
+                    'en-GB': 'Add an automatic role given upon arrival'
+                })
                 .addRoleOption(opt => 
                     opt.setName('role')
-                        .setDescription('Rôle à attribuer automatiquement / Role to assign')
+                        .setDescription('Rôle à attribuer automatiquement')
+                        .setDescriptionLocalizations({
+                            'en-US': 'Role to assign automatically',
+                            'en-GB': 'Role to assign automatically'
+                        })
                         .setRequired(true))
                 .addStringOption(opt => 
                     opt.setName('cible')
-                        .setDescription('Qui recevra ce rôle à l\'arrivée / Target')
+                        .setDescription('Qui recevra ce rôle à l\'arrivée')
+                        .setDescriptionLocalizations({
+                            'en-US': 'Who will receive this role on arrival',
+                            'en-GB': 'Who will receive this role on arrival'
+                        })
                         .setRequired(false)
                         .addChoices(
-                            { name: 'Membres (Humains seuls / Humans)', value: 'members' },
-                            { name: 'Bots uniquement / Bots only', value: 'bots' },
-                            { name: 'Tous (Membres & Bots / Both)', value: 'both' }
+                            { name: 'Membres (Humains seuls)', value: 'members' },
+                            { name: 'Bots uniquement', value: 'bots' },
+                            { name: 'Tous (Membres & Bots)', value: 'both' }
                         )))
 
         // --- 2. REMOVE ---
         .addSubcommand(sub =>
             sub.setName('remove')
-                .setDescription('Retirer un rôle de la liste automatique / Remove auto-role')
+                .setDescription('Retirer un rôle de la liste des attributions automatiques')
+                .setDescriptionLocalizations({
+                    'en-US': 'Remove a role from automatic arrival list',
+                    'en-GB': 'Remove a role from automatic arrival list'
+                })
                 .addRoleOption(opt => 
                     opt.setName('role')
-                        .setDescription('Rôle à retirer des autoroles / Role to remove')
+                        .setDescription('Rôle à retirer des autoroles')
+                        .setDescriptionLocalizations({
+                            'en-US': 'Role to remove from autoroles',
+                            'en-GB': 'Role to remove from autoroles'
+                        })
                         .setRequired(true)))
 
         // --- 3. LIST ---
         .addSubcommand(sub =>
             sub.setName('list')
-                .setDescription('Afficher la liste des rôles automatiques configurés / List auto-roles'))
+                .setDescription('Afficher tous les rôles automatiques actuellement configurés')
+                .setDescriptionLocalizations({
+                    'en-US': 'Display all currently configured auto-roles',
+                    'en-GB': 'Display all currently configured auto-roles'
+                }))
 
         // --- 4. CLEAR ---
         .addSubcommand(sub =>
             sub.setName('clear')
-                .setDescription('Effacer tous les rôles automatiques du serveur / Clear all auto-roles')),
+                .setDescription('Effacer tous les rôles automatiques du serveur')
+                .setDescriptionLocalizations({
+                    'en-US': 'Clear all auto-roles on this server',
+                    'en-GB': 'Clear all auto-roles on this server'
+                })),
 
     async execute(interaction, client) {
         const sub = interaction.options.getSubcommand();

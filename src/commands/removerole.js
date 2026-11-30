@@ -9,19 +9,35 @@ const { getLanguage } = require('../modules/i18n');
 module.exports = {
     data: new SlashCommandBuilder()
         .setName('removerole')
-        .setDescription('Retirer un rôle à un membre du serveur / Remove role from member')
+        .setDescription('Retirer un rôle à un membre avec traçabilité dans les logs')
+        .setDescriptionLocalizations({
+            'en-US': 'Remove a role from a member with audit log tracking',
+            'en-GB': 'Remove a role from a member with audit log tracking'
+        })
         .setDefaultMemberPermissions(PermissionFlagsBits.ManageRoles)
         .addUserOption(opt => 
             opt.setName('membre')
-                .setDescription('Membre auquel retirer le rôle / Target member')
+                .setDescription('Membre auquel retirer le rôle')
+                .setDescriptionLocalizations({
+                    'en-US': 'Member to remove the role from',
+                    'en-GB': 'Member to remove the role from'
+                })
                 .setRequired(true))
         .addRoleOption(opt => 
             opt.setName('role')
-                .setDescription('Rôle à retirer / Role to remove')
+                .setDescription('Rôle à retirer au membre')
+                .setDescriptionLocalizations({
+                    'en-US': 'Role to remove from the member',
+                    'en-GB': 'Role to remove from the member'
+                })
                 .setRequired(true))
         .addStringOption(opt => 
             opt.setName('raison')
-                .setDescription('Raison du retrait du rôle / Reason')
+                .setDescription('Raison du retrait du rôle')
+                .setDescriptionLocalizations({
+                    'en-US': 'Reason for removing the role',
+                    'en-GB': 'Reason for removing the role'
+                })
                 .setRequired(false)),
 
     async execute(interaction, client) {

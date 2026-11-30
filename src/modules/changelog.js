@@ -94,6 +94,8 @@ function buildChangelogEmbed(commitInfo, client) {
             `🇫🇷 **FRANÇAIS — NOUVEAUTÉS & AMÉLIORATIONS :**\n` +
             `• **Version / Commit :** \`${commitInfo.hash}\`\n` +
             `• **Mise à jour :** ${commitInfo.subject}\n` +
+            `• **🛡️ Audit de Sécurité :** Commande \`/security\` pour évaluer le serveur (Score /100, Grade S/A/B/C/F) et armer le Full Shield 100%.\n` +
+            `• **🌐 Système Multilangue :** Commande \`/language\` et adaptation bilingue FR/EN instantanée sur l'intégralité du bot.\n` +
             `• **🍯 Pot de Miel (Honeypot) :** Piège automatisé anti-selfbots et raiders avec sanctions directes (\`/honeypot\`).\n` +
             `• **⚙️ Panel /setting :** Interface moderne, 5 onglets dynamiques, bordure rouge et réactivité instantanée.\n` +
             `• **🛡️ Défense 24/7 :** Protection proactive Anti-Raid, Anti-Bot Rogue, Anti-Nuke et Mode Nuit.\n` +
@@ -102,6 +104,8 @@ function buildChangelogEmbed(commitInfo, client) {
             `🇬🇧 **ENGLISH — UPDATES & HIGHLIGHTS :**\n` +
             `• **Version / Commit :** \`${commitInfo.hash}\`\n` +
             `• **Release Note :** ${commitInfo.subject}\n` +
+            `• **🛡️ Security Audit :** New \`/security\` command with live threat score (/100, Grade S/A/B/C/F) and 1-click Full Shield.\n` +
+            `• **🌐 Global i18n :** New \`/language\` command providing seamless FR/EN switching across the entire bot.\n` +
             `• **🍯 Honeypot Trap :** Autonomous trap channel catching raiders & selfbots instantly (\`/honeypot\`).\n` +
             `• **⚙️ /setting Dashboard :** Red accent border \`0xED4245\`, 5 active tabs, inline modifiers, zero spam.\n` +
             `• **🛡️ 24/7 Security :** Multi-vector defense including Anti-Raid, Anti-Nuke, and Night Mode watchdog.\n` +

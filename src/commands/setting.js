@@ -252,7 +252,11 @@ function buildRowBottom(isEn = false) {
 module.exports = {
     data: new SlashCommandBuilder()
         .setName('setting')
-        .setDescription('Panneau de configuration interactif de ShieldGuard / Interactive Settings')
+        .setDescription('Panneau de configuration interactif de ShieldGuard')
+        .setDescriptionLocalizations({
+            'en-US': 'Interactive ShieldGuard configuration dashboard',
+            'en-GB': 'Interactive ShieldGuard configuration dashboard'
+        })
         .setDefaultMemberPermissions(PermissionFlagsBits.Administrator),
 
     async execute(interaction, client) {

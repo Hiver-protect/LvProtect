@@ -113,23 +113,39 @@ function buildAuditButtons(guild) {
 module.exports = {
     data: new SlashCommandBuilder()
         .setName('security')
-        .setDescription('Audit de sécurité approfondi et score de protection du serveur / Security audit')
+        .setDescription('Audit de sécurité approfondi et score de protection du serveur')
+        .setDescriptionLocalizations({
+            'en-US': 'Deep server security audit and defense scoring',
+            'en-GB': 'Deep server security audit and defense scoring'
+        })
         .setDefaultMemberPermissions(PermissionFlagsBits.Administrator)
         
         // 1. AUDIT
         .addSubcommand(sub =>
             sub.setName('audit')
-                .setDescription('Effectuer un audit complet des défenses du serveur (Score sur 100)'))
+                .setDescription('Effectuer un audit complet des défenses du serveur (Score sur 100)')
+                .setDescriptionLocalizations({
+                    'en-US': 'Run a full security audit and calculate defense score (out of 100)',
+                    'en-GB': 'Run a full security audit and calculate defense score (out of 100)'
+                }))
 
         // 2. SHIELD
         .addSubcommand(sub =>
             sub.setName('shield')
-                .setDescription('Activer le bouclier maximal ShieldGuard (Full Shield 100%)'))
+                .setDescription('Activer instantanément le bouclier maximal ShieldGuard (Full Shield 100%)')
+                .setDescriptionLocalizations({
+                    'en-US': 'Instantly activate maximum server defense (Full Shield 100%)',
+                    'en-GB': 'Instantly activate maximum server defense (Full Shield 100%)'
+                }))
 
         // 3. STATUS
         .addSubcommand(sub =>
             sub.setName('status')
-                .setDescription('Afficher un aperçu rapide du score de sécurité')),
+                .setDescription('Afficher un aperçu rapide du score et de l\'état des boucliers')
+                .setDescriptionLocalizations({
+                    'en-US': 'Display a quick overview of server security posture',
+                    'en-GB': 'Display a quick overview of server security posture'
+                })),
 
     async execute(interaction, client) {
         const sub = interaction.options.getSubcommand();

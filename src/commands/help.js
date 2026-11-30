@@ -281,7 +281,11 @@ function buildHelpComponents(currentCategory = 'all', guild) {
 module.exports = {
     data: new SlashCommandBuilder()
         .setName('help')
-        .setDescription('Affiche le guide complet et la liste des commandes de ShieldGuard / Help guide'),
+        .setDescription('Guide interactif complet et documentation des commandes ShieldGuard')
+        .setDescriptionLocalizations({
+            'en-US': 'Interactive guide and complete documentation for ShieldGuard commands',
+            'en-GB': 'Interactive guide and complete documentation for ShieldGuard commands'
+        }),
 
     async execute(interaction, client) {
         let currentCategory = 'all';

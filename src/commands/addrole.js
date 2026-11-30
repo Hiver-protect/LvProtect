@@ -9,19 +9,35 @@ const { getLanguage } = require('../modules/i18n');
 module.exports = {
     data: new SlashCommandBuilder()
         .setName('addrole')
-        .setDescription('Ajouter un rôle à un membre du serveur / Add role to member')
+        .setDescription('Attribuer un rôle à un membre avec vérification de hiérarchie')
+        .setDescriptionLocalizations({
+            'en-US': 'Assign a role to a member with hierarchy validation',
+            'en-GB': 'Assign a role to a member with hierarchy validation'
+        })
         .setDefaultMemberPermissions(PermissionFlagsBits.ManageRoles)
         .addUserOption(opt => 
             opt.setName('membre')
-                .setDescription('Membre auquel attribuer le rôle / Target member')
+                .setDescription('Membre auquel attribuer le rôle')
+                .setDescriptionLocalizations({
+                    'en-US': 'Member to assign the role to',
+                    'en-GB': 'Member to assign the role to'
+                })
                 .setRequired(true))
         .addRoleOption(opt => 
             opt.setName('role')
-                .setDescription('Rôle à ajouter / Role to add')
+                .setDescription('Rôle à ajouter au membre')
+                .setDescriptionLocalizations({
+                    'en-US': 'Role to grant to the member',
+                    'en-GB': 'Role to grant to the member'
+                })
                 .setRequired(true))
         .addStringOption(opt => 
             opt.setName('raison')
-                .setDescription('Raison de l\'attribution du rôle / Reason')
+                .setDescription('Raison de l\'attribution du rôle')
+                .setDescriptionLocalizations({
+                    'en-US': 'Reason for assigning the role',
+                    'en-GB': 'Reason for assigning the role'
+                })
                 .setRequired(false)),
 
     async execute(interaction, client) {

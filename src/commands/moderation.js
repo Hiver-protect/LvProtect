@@ -14,31 +14,86 @@ const warnStore = require('../modules/warnStore');
 module.exports = {
     data: new SlashCommandBuilder()
         .setName('moderation')
-        .setDescription('Commandes de modération du serveur')
+        .setDescription('Suite complète d\'outils de modération et sanctions disciplinaires')
+        .setDescriptionLocalizations({
+            'en-US': 'Complete moderation tools and disciplinary sanctions suite',
+            'en-GB': 'Complete moderation tools and disciplinary sanctions suite'
+        })
         .setDefaultMemberPermissions(PermissionFlagsBits.ModerateMembers)
         
         // --- 1. BAN ---
         .addSubcommand(sub =>
             sub.setName('ban')
-                .setDescription('Bannir un membre du serveur')
-                .addUserOption(opt => opt.setName('membre').setDescription('Membre à bannir').setRequired(true))
-                .addStringOption(opt => opt.setName('raison').setDescription('Raison de la sanction').setRequired(false)))
+                .setDescription('Bannir définitivement un membre du serveur')
+                .setDescriptionLocalizations({
+                    'en-US': 'Permanently ban a member from the server',
+                    'en-GB': 'Permanently ban a member from the server'
+                })
+                .addUserOption(opt => 
+                    opt.setName('membre')
+                        .setDescription('Membre à bannir')
+                        .setDescriptionLocalizations({
+                            'en-US': 'Member to ban',
+                            'en-GB': 'Member to ban'
+                        })
+                        .setRequired(true))
+                .addStringOption(opt => 
+                    opt.setName('raison')
+                        .setDescription('Raison de la sanction')
+                        .setDescriptionLocalizations({
+                            'en-US': 'Reason for the sanction',
+                            'en-GB': 'Reason for the sanction'
+                        })
+                        .setRequired(false)))
 
         // --- 2. KICK ---
         .addSubcommand(sub =>
             sub.setName('kick')
-                .setDescription('Expulser un membre du serveur')
-                .addUserOption(opt => opt.setName('membre').setDescription('Membre à expulser').setRequired(true))
-                .addStringOption(opt => opt.setName('raison').setDescription('Raison de la sanction').setRequired(false)))
+                .setDescription('Expulser immédiatement un membre du serveur')
+                .setDescriptionLocalizations({
+                    'en-US': 'Immediately kick a member from the server',
+                    'en-GB': 'Immediately kick a member from the server'
+                })
+                .addUserOption(opt => 
+                    opt.setName('membre')
+                        .setDescription('Membre à expulser')
+                        .setDescriptionLocalizations({
+                            'en-US': 'Member to kick',
+                            'en-GB': 'Member to kick'
+                        })
+                        .setRequired(true))
+                .addStringOption(opt => 
+                    opt.setName('raison')
+                        .setDescription('Raison de la sanction')
+                        .setDescriptionLocalizations({
+                            'en-US': 'Reason for the sanction',
+                            'en-GB': 'Reason for the sanction'
+                        })
+                        .setRequired(false)))
 
         // --- 3. MUTE ---
         .addSubcommand(sub =>
             sub.setName('mute')
-                .setDescription('Mettre un membre en sourdine')
-                .addUserOption(opt => opt.setName('membre').setDescription('Membre à sanctionner').setRequired(true))
+                .setDescription('Mettre temporairement un membre en sourdine (Timeout)')
+                .setDescriptionLocalizations({
+                    'en-US': 'Temporarily timeout a member',
+                    'en-GB': 'Temporarily timeout a member'
+                })
+                .addUserOption(opt => 
+                    opt.setName('membre')
+                        .setDescription('Membre à sanctionner')
+                        .setDescriptionLocalizations({
+                            'en-US': 'Member to timeout',
+                            'en-GB': 'Member to timeout'
+                        })
+                        .setRequired(true))
                 .addIntegerOption(opt => 
                     opt.setName('duree')
                         .setDescription('Durée de la mise en sourdine')
+                        .setDescriptionLocalizations({
+                            'en-US': 'Duration of the timeout',
+                            'en-GB': 'Duration of the timeout'
+                        })
                         .setRequired(true)
                         .addChoices(
                             { name: '1 minute', value: 1 },
@@ -48,98 +103,238 @@ module.exports = {
                             { name: '1 jour', value: 1440 },
                             { name: '1 semaine', value: 10080 }
                         ))
-                .addStringOption(opt => opt.setName('raison').setDescription('Raison de la sanction').setRequired(false)))
+                .addStringOption(opt => 
+                    opt.setName('raison')
+                        .setDescription('Raison de la sanction')
+                        .setDescriptionLocalizations({
+                            'en-US': 'Reason for the sanction',
+                            'en-GB': 'Reason for the sanction'
+                        })
+                        .setRequired(false)))
 
         // --- 4. UNMUTE ---
         .addSubcommand(sub =>
             sub.setName('unmute')
-                .setDescription('Rétablir la parole d\'un membre')
-                .addUserOption(opt => opt.setName('membre').setDescription('Membre à rétablir').setRequired(true))
-                .addStringOption(opt => opt.setName('raison').setDescription('Raison de la levée').setRequired(false)))
+                .setDescription('Rétablir la parole d\'un membre sanctionné')
+                .setDescriptionLocalizations({
+                    'en-US': 'Remove timeout from a sanctioned member',
+                    'en-GB': 'Remove timeout from a sanctioned member'
+                })
+                .addUserOption(opt => 
+                    opt.setName('membre')
+                        .setDescription('Membre à rétablir')
+                        .setDescriptionLocalizations({
+                            'en-US': 'Member to unmute',
+                            'en-GB': 'Member to unmute'
+                        })
+                        .setRequired(true))
+                .addStringOption(opt => 
+                    opt.setName('raison')
+                        .setDescription('Raison de la levée')
+                        .setDescriptionLocalizations({
+                            'en-US': 'Reason for lifting the timeout',
+                            'en-GB': 'Reason for lifting the timeout'
+                        })
+                        .setRequired(false)))
 
         // --- 5. WARN ---
         .addSubcommand(sub =>
             sub.setName('warn')
-                .setDescription('Avertir un membre')
-                .addUserOption(opt => opt.setName('membre').setDescription('Membre à avertir').setRequired(true))
-                .addStringOption(opt => opt.setName('raison').setDescription('Raison de l\'avertissement').setRequired(false)))
+                .setDescription('Délivrer un avertissement officiel à un membre')
+                .setDescriptionLocalizations({
+                    'en-US': 'Issue an official disciplinary warning to a member',
+                    'en-GB': 'Issue an official disciplinary warning to a member'
+                })
+                .addUserOption(opt => 
+                    opt.setName('membre')
+                        .setDescription('Membre à avertir')
+                        .setDescriptionLocalizations({
+                            'en-US': 'Member to warn',
+                            'en-GB': 'Member to warn'
+                        })
+                        .setRequired(true))
+                .addStringOption(opt => 
+                    opt.setName('raison')
+                        .setDescription('Raison de l\'avertissement')
+                        .setDescriptionLocalizations({
+                            'en-US': 'Reason for the warning',
+                            'en-GB': 'Reason for the warning'
+                        })
+                        .setRequired(false)))
 
         // --- 6. WARNS (LIST) ---
         .addSubcommand(sub =>
             sub.setName('warns')
-                .setDescription('Afficher les avertissements d\'un membre')
-                .addUserOption(opt => opt.setName('membre').setDescription('Membre concerné').setRequired(true)))
+                .setDescription('Consulter l\'historique des avertissements d\'un membre')
+                .setDescriptionLocalizations({
+                    'en-US': 'View disciplinary warning history for a member',
+                    'en-GB': 'View disciplinary warning history for a member'
+                })
+                .addUserOption(opt => 
+                    opt.setName('membre')
+                        .setDescription('Membre concerné')
+                        .setDescriptionLocalizations({
+                            'en-US': 'Target member to inspect',
+                            'en-GB': 'Target member to inspect'
+                        })
+                        .setRequired(true)))
 
         // --- 7. CLEARWARNS ---
         .addSubcommand(sub =>
             sub.setName('clearwarns')
-                .setDescription('Effacer les avertissements d\'un membre')
-                .addUserOption(opt => opt.setName('membre').setDescription('Membre concerné').setRequired(true)))
+                .setDescription('Réinitialiser tous les avertissements d\'un membre')
+                .setDescriptionLocalizations({
+                    'en-US': 'Clear all disciplinary warnings for a member',
+                    'en-GB': 'Clear all disciplinary warnings for a member'
+                })
+                .addUserOption(opt => 
+                    opt.setName('membre')
+                        .setDescription('Membre concerné')
+                        .setDescriptionLocalizations({
+                            'en-US': 'Target member to clear warnings from',
+                            'en-GB': 'Target member to clear warnings from'
+                        })
+                        .setRequired(true)))
 
         // --- 8. PURGE ---
         .addSubcommand(sub =>
             sub.setName('purge')
-                .setDescription('Supprimer des messages récents')
-                .addIntegerOption(opt => opt.setName('nombre').setDescription('Nombre de messages (1-100)').setRequired(true).setMinValue(1).setMaxValue(100))
-                .addUserOption(opt => opt.setName('utilisateur').setDescription('Filtrer par utilisateur').setRequired(false)))
+                .setDescription('Supprimer rapidement des messages récents (1 à 100)')
+                .setDescriptionLocalizations({
+                    'en-US': 'Bulk delete recent messages (1 to 100)',
+                    'en-GB': 'Bulk delete recent messages (1 to 100)'
+                })
+                .addIntegerOption(opt => 
+                    opt.setName('nombre')
+                        .setDescription('Nombre de messages à supprimer (1-100)')
+                        .setDescriptionLocalizations({
+                            'en-US': 'Number of messages to delete (1-100)',
+                            'en-GB': 'Number of messages to delete (1-100)'
+                        })
+                        .setRequired(true)
+                        .setMinValue(1)
+                        .setMaxValue(100))
+                .addUserOption(opt => 
+                    opt.setName('utilisateur')
+                        .setDescription('Filtrer les messages par utilisateur')
+                        .setDescriptionLocalizations({
+                            'en-US': 'Filter messages by specific user',
+                            'en-GB': 'Filter messages by specific user'
+                        })
+                        .setRequired(false)))
 
         // --- 9. LOCKDOWN ---
         .addSubcommand(sub =>
             sub.setName('lockdown')
-                .setDescription('Verrouiller les salons du serveur')
-                .addStringOption(opt => opt.setName('raison').setDescription('Raison du confinement').setRequired(false)))
+                .setDescription('Verrouiller tous les salons textuels en urgence')
+                .setDescriptionLocalizations({
+                    'en-US': 'Emergency lock all text channels',
+                    'en-GB': 'Emergency lock all text channels'
+                })
+                .addStringOption(opt => 
+                    opt.setName('raison')
+                        .setDescription('Raison du confinement')
+                        .setDescriptionLocalizations({
+                            'en-US': 'Reason for emergency lockdown',
+                            'en-GB': 'Reason for emergency lockdown'
+                        })
+                        .setRequired(false)))
 
         // --- 10. UNLOCK ---
         .addSubcommand(sub =>
             sub.setName('unlock')
-                .setDescription('Déverrouiller les salons du serveur'))
+                .setDescription('Déverrouiller les salons après un confinement')
+                .setDescriptionLocalizations({
+                    'en-US': 'Unlock all text channels after lockdown',
+                    'en-GB': 'Unlock all text channels after lockdown'
+                }))
 
         // --- 11. UNBAN ---
         .addSubcommand(sub =>
             sub.setName('unban')
-                .setDescription('Débannir un utilisateur par son identifiant')
+                .setDescription('Révoquer le bannissement d\'un utilisateur par son ID')
+                .setDescriptionLocalizations({
+                    'en-US': 'Revoke a user ban using their Discord ID',
+                    'en-GB': 'Revoke a user ban using their Discord ID'
+                })
                 .addStringOption(opt => 
                     opt.setName('utilisateur_id')
                         .setDescription('Identifiant Discord (ID) du membre à débannir')
+                        .setDescriptionLocalizations({
+                            'en-US': 'Discord ID of the user to unban',
+                            'en-GB': 'Discord ID of the user to unban'
+                        })
                         .setRequired(true))
                 .addStringOption(opt => 
                     opt.setName('raison')
                         .setDescription('Raison de la levée du bannissement')
+                        .setDescriptionLocalizations({
+                            'en-US': 'Reason for revoking the ban',
+                            'en-GB': 'Reason for revoking the ban'
+                        })
                         .setRequired(false)))
 
         // --- 12. SLOWMODE ---
         .addSubcommand(sub =>
             sub.setName('slowmode')
-                .setDescription('Définir le mode lent d\'un salon texte')
+                .setDescription('Configurer le mode lent (délai entre les messages)')
+                .setDescriptionLocalizations({
+                    'en-US': 'Configure slowmode delay between messages',
+                    'en-GB': 'Configure slowmode delay between messages'
+                })
                 .addIntegerOption(opt => 
                     opt.setName('secondes')
                         .setDescription('Délai entre chaque message en secondes (0 pour désactiver)')
+                        .setDescriptionLocalizations({
+                            'en-US': 'Cooldown delay in seconds (0 to disable)',
+                            'en-GB': 'Cooldown delay in seconds (0 to disable)'
+                        })
                         .setRequired(true)
                         .setMinValue(0)
                         .setMaxValue(21600))
                 .addChannelOption(opt => 
                     opt.setName('salon')
                         .setDescription('Salon concerné (salon actuel par défaut)')
+                        .setDescriptionLocalizations({
+                            'en-US': 'Target channel (default: current channel)',
+                            'en-GB': 'Target channel (default: current channel)'
+                        })
                         .addChannelTypes(ChannelType.GuildText)
                         .setRequired(false)))
 
         // --- 13. RENEW ---
         .addSubcommand(sub =>
             sub.setName('renew')
-                .setDescription('Recréer proprement un salon pour effacer les messages')
+                .setDescription('Recréer proprement un salon textuel à l\'identique')
+                .setDescriptionLocalizations({
+                    'en-US': 'Cleanly re-create a text channel to reset messages',
+                    'en-GB': 'Cleanly re-create a text channel to reset messages'
+                })
                 .addChannelOption(opt => 
                     opt.setName('salon')
                         .setDescription('Salon à recréer (salon actuel par défaut)')
+                        .setDescriptionLocalizations({
+                            'en-US': 'Channel to clone and purge (default: current)',
+                            'en-GB': 'Channel to clone and purge (default: current)'
+                        })
                         .addChannelTypes(ChannelType.GuildText)
                         .setRequired(false)))
 
         // --- 14. WHOIS ---
         .addSubcommand(sub =>
             sub.setName('whois')
-                .setDescription('Consulter le profil et les informations de sécurité d\'un membre')
+                .setDescription('Inspecter le profil, les permissions et la sécurité d\'un membre')
+                .setDescriptionLocalizations({
+                    'en-US': 'Inspect profile, permissions and security stats of a member',
+                    'en-GB': 'Inspect profile, permissions and security stats of a member'
+                })
                 .addUserOption(opt => 
                     opt.setName('membre')
                         .setDescription('Membre à analyser')
+                        .setDescriptionLocalizations({
+                            'en-US': 'Target member to inspect',
+                            'en-GB': 'Target member to inspect'
+                        })
                         .setRequired(true))),
 
     async execute(interaction, client) {

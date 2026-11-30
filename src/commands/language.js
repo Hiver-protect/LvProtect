@@ -53,16 +53,28 @@ function buildLanguageButtons(guild) {
 module.exports = {
     data: new SlashCommandBuilder()
         .setName('language')
-        .setDescription('Changer la langue du bot sur ce serveur / Change bot language')
+        .setDescription('Définir ou afficher la langue de ShieldGuard sur ce serveur')
+        .setDescriptionLocalizations({
+            'en-US': 'Set or display ShieldGuard language on this server',
+            'en-GB': 'Set or display ShieldGuard language on this server'
+        })
         .setDefaultMemberPermissions(PermissionFlagsBits.Administrator)
 
         // 1. SET
         .addSubcommand(sub =>
             sub.setName('set')
-                .setDescription('Définir la langue du serveur / Set server language')
+                .setDescription('Définir la langue principale du serveur')
+                .setDescriptionLocalizations({
+                    'en-US': 'Set server primary language',
+                    'en-GB': 'Set server primary language'
+                })
                 .addStringOption(opt =>
                     opt.setName('choix')
-                        .setDescription('Choisissez la langue / Select language')
+                        .setDescription('Choisissez la langue souhaitée')
+                        .setDescriptionLocalizations({
+                            'en-US': 'Choose desired language',
+                            'en-GB': 'Choose desired language'
+                        })
                         .setRequired(true)
                         .addChoices(
                             { name: '🇫🇷 Français', value: 'fr' },
@@ -72,7 +84,11 @@ module.exports = {
         // 2. CURRENT
         .addSubcommand(sub =>
             sub.setName('current')
-                .setDescription('Afficher la langue active / View current language')),
+                .setDescription('Afficher la langue actuellement active sur le serveur')
+                .setDescriptionLocalizations({
+                    'en-US': 'Display currently active server language',
+                    'en-GB': 'Display currently active server language'
+                })),
 
     async execute(interaction, client) {
         const guild = interaction.guild;

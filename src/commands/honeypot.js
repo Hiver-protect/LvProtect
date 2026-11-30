@@ -12,24 +12,40 @@ const { getLanguage } = require('../modules/i18n');
 module.exports = {
     data: new SlashCommandBuilder()
         .setName('honeypot')
-        .setDescription('Configuration du piège Pot de Miel anti-raiders et selfbots / Honeypot System')
+        .setDescription('Configuration du salon piège anti-selfbots et raiders (Pot de Miel)')
+        .setDescriptionLocalizations({
+            'en-US': 'Configure honeypot trap channel against selfbots and raiders',
+            'en-GB': 'Configure honeypot trap channel against selfbots and raiders'
+        })
         .setDefaultMemberPermissions(PermissionFlagsBits.Administrator)
 
         // 1. SET
         .addSubcommand(sub =>
             sub.setName('set')
-                .setDescription('Définir un salon comme pot de miel / Set honeypot trap channel')
+                .setDescription('Définir un salon textuel comme pot de miel')
+                .setDescriptionLocalizations({
+                    'en-US': 'Assign an existing channel as a honeypot trap',
+                    'en-GB': 'Assign an existing channel as a honeypot trap'
+                })
                 .addChannelOption(opt =>
                     opt.setName('salon')
-                        .setDescription('Salon textuel à utiliser comme piège / Trap channel')
+                        .setDescription('Salon textuel à utiliser comme piège')
+                        .setDescriptionLocalizations({
+                            'en-US': 'Text channel to use as a honeypot trap',
+                            'en-GB': 'Text channel to use as a honeypot trap'
+                        })
                         .addChannelTypes(ChannelType.GuildText)
                         .setRequired(true))
                 .addStringOption(opt =>
                     opt.setName('action')
-                        .setDescription('Sanction immédiate lorsqu\'un intrus écrit dans le salon / Sanction')
+                        .setDescription('Sanction immédiate lorsqu\'un intrus écrit dans le salon')
+                        .setDescriptionLocalizations({
+                            'en-US': 'Immediate sanction when an unauthorized message is posted',
+                            'en-GB': 'Immediate sanction when an unauthorized message is posted'
+                        })
                         .setRequired(false)
                         .addChoices(
-                            { name: '🔨 Bannissement définitif (Recommandé / Ban)', value: 'ban' },
+                            { name: '🔨 Bannissement définitif (Recommandé)', value: 'ban' },
                             { name: '👢 Expulsion immédiate (Kick)', value: 'kick' },
                             { name: '⏳ Sourdine 7 jours (Timeout)', value: 'timeout' }
                         )))
@@ -37,17 +53,29 @@ module.exports = {
         // 2. AUTO-SETUP
         .addSubcommand(sub =>
             sub.setName('auto-setup')
-                .setDescription('Créer et configurer automatiquement un salon piège optimisé / Auto deploy honeypot'))
+                .setDescription('Créer et configurer automatiquement un salon piège optimisé')
+                .setDescriptionLocalizations({
+                    'en-US': 'Automatically create and configure an optimized trap channel',
+                    'en-GB': 'Automatically create and configure an optimized trap channel'
+                }))
 
         // 3. DISABLE
         .addSubcommand(sub =>
             sub.setName('disable')
-                .setDescription('Désactiver le système de pot de miel / Disable honeypot'))
+                .setDescription('Désactiver la surveillance du pot de miel')
+                .setDescriptionLocalizations({
+                    'en-US': 'Disable honeypot surveillance',
+                    'en-GB': 'Disable honeypot surveillance'
+                }))
 
         // 4. STATUS
         .addSubcommand(sub =>
             sub.setName('status')
-                .setDescription('Afficher la configuration actuelle du pot de miel / View honeypot status')),
+                .setDescription('Afficher la configuration actuelle du pot de miel')
+                .setDescriptionLocalizations({
+                    'en-US': 'Display current honeypot status and configuration',
+                    'en-GB': 'Display current honeypot status and configuration'
+                })),
 
     async execute(interaction, client) {
         const sub = interaction.options.getSubcommand();
