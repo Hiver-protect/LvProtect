@@ -3,11 +3,19 @@ const {
     PermissionFlagsBits,
     EmbedBuilder,
     ActionRowBuilder,
-    StringSelectMenuBuilder,
-    StringSelectMenuOptionBuilder,
+    ButtonBuilder,
+    ButtonStyle,
     ChannelSelectMenuBuilder,
     RoleSelectMenuBuilder,
-    ChannelType
+    ChannelType,
+    ModalBuilder,
+    TextInputBuilder,
+    TextInputStyle,
+    MessageFlags,
+    ContainerBuilder,
+    SectionBuilder,
+    TextDisplayBuilder,
+    SeparatorBuilder
 } = require('discord.js');
 
 const { getConfig, updateConfig } = require('../modules/guildConfig');
@@ -15,375 +23,385 @@ const vEngine = require('../modules/verificationEngine');
 const welcomeConfig = require('../modules/welcomeConfig');
 const lockdownStore = require('../modules/lockdownStore');
 
-/**
- * Calcule le score réel de sécurité du serveur (0 à 100%)
- */
-function calculateSecurityScore(config, vConf) {
-    let score = 0;
-    if (config.antiRaid !== false) score += 15;
-    if (config.antiBot !== false) score += 15;
-    if (config.antiNuke !== false) score += 15;
-    if (config.antiLink !== false) score += 15;
-    if (config.antiSpam !== false) score += 15;
-    if (config.nightMode) score += 10;
-    if (config.logChannel) score += 10;
-    if (vConf?.enabled) score += 5;
-    return Math.min(100, score);
-}
+// Accent color matching the screenshot (Coral red / red-pink)
+const ACCENT_COLOR = 0xf04747;
 
 /**
- * Jauge graphique de sécurité
+ * Construit le Container moderne Components V2 fidèle au pixel près à la maquette
  */
-function createSecurityBar(percent) {
-    const total = 10;
-    const filled = Math.min(total, Math.max(0, Math.round((total * percent) / 100)));
-    const empty = total - filled;
-    return `[${"▰".repeat(filled)}${"▱".repeat(empty)}] ${percent}%`;
-}
+function buildV2Container(guild, activeTab, config, vConf, wConf, isLockdown) {
+    const container = new ContainerBuilder().setAccentColor(ACCENT_COLOR);
 
-/**
- * Construit l'Embed bilingue élégant FR & EN
- */
-async function buildSettingsEmbed(guild, client) {
-    const config = getConfig(guild.id) || {};
-    const vConf = await vEngine.getConfig(guild.id);
-    const wConf = welcomeConfig.get(guild.id) || {};
-    const isLockdown = Boolean(lockdownStore.load()[guild.id]);
+    // 1. En-tête avec Section et Bouton Changelog à droite
+    const headerSection = new SectionBuilder()
+        .addTextDisplayComponents(
+            new TextDisplayBuilder().setContent('## ⚙️ Configuration\nProtection v3.6.1')
+        )
+        .setButtonAccessory(
+            new ButtonBuilder()
+                .setCustomId('btn_changelog')
+                .setLabel('Changelog')
+                .setEmoji('📕')
+                .setStyle(ButtonStyle.Secondary)
+        );
 
-    const score = calculateSecurityScore(config, vConf);
-    const securityBar = createSecurityBar(score);
+    // 2. Description principale identique à l'image
+    const desc = new TextDisplayBuilder().setContent(
+        'Les réglages de Protection pour ce serveur. Pour commencer, regardez **Arrivées** (captcha, anti-raid) et **Modération** (salon de logs, sanctions).\nTout changement s\'applique immédiatement.'
+    );
 
-    let scoreStatus = "🔴 VULNÉRABLE / VULNERABLE";
-    let embedColor = 0xe74c3c;
-    if (score >= 90) {
-        scoreStatus = "🟢 BLINDÉ (100% MAXIMAL) • FULL SHIELD (100% MAX)";
-        embedColor = 0x2ecc71;
-    } else if (score >= 60) {
-        scoreStatus = "🟡 MODÉRÉ • MODERATE PROTECTION";
-        embedColor = 0xf1c40f;
-    } else if (score >= 40) {
-        scoreStatus = "🟠 PARTIEL • PARTIAL SECURITY";
-        embedColor = 0xe67e22;
+    // 3. Ligne d'onglets (Navigation par dossiers)
+    const tabsRow = new ActionRowBuilder().addComponents(
+        new ButtonBuilder()
+            .setCustomId('tab_general')
+            .setLabel('Général')
+            .setEmoji('📁')
+            .setStyle(activeTab === 'general' ? ButtonStyle.Primary : ButtonStyle.Secondary),
+        new ButtonBuilder()
+            .setCustomId('tab_arrivals')
+            .setLabel('Arrivées')
+            .setEmoji('📁')
+            .setStyle(activeTab === 'arrivals' ? ButtonStyle.Primary : ButtonStyle.Secondary),
+        new ButtonBuilder()
+            .setCustomId('tab_protection')
+            .setLabel('Protection')
+            .setEmoji('📁')
+            .setStyle(activeTab === 'protection' ? ButtonStyle.Primary : ButtonStyle.Secondary),
+        new ButtonBuilder()
+            .setCustomId('tab_moderation')
+            .setLabel('Modération')
+            .setEmoji('📁')
+            .setStyle(activeTab === 'moderation' ? ButtonStyle.Primary : ButtonStyle.Secondary),
+        new ButtonBuilder()
+            .setCustomId('tab_utils')
+            .setLabel('Utilitaires')
+            .setEmoji('📁')
+            .setStyle(activeTab === 'utils' ? ButtonStyle.Primary : ButtonStyle.Secondary)
+    );
+
+    container.addSectionComponents(headerSection);
+    container.addTextDisplayComponents(desc);
+    container.addActionRowComponents(tabsRow);
+
+    // 4. Sections de réglages selon l'onglet actif (Format fidèle avec │ indenté)
+    if (activeTab === 'general') {
+        const langMode = config.lang || 'fr';
+        const langLabel = langMode === 'en' ? 'English · Server override' : 'Français · Suivre la langue du serveur';
+        const msgCmds = Boolean(config.messageCommands);
+        const tz = config.timezone || 'UTC+1 · Europe/Paris (Automatique)';
+
+        container.addSectionComponents(
+            new SectionBuilder()
+                .addTextDisplayComponents(new TextDisplayBuilder().setContent(`### 🔤 Langue\n│ ${langLabel}`))
+                .setButtonAccessory(new ButtonBuilder().setCustomId('btn_mod_lang').setLabel('Modifier').setEmoji('🔤').setStyle(ButtonStyle.Primary)),
+            new SectionBuilder()
+                .addTextDisplayComponents(new TextDisplayBuilder().setContent(`### ↳ Commandes par messages\n│ ${msgCmds ? 'Activé (Prefix: !)' : 'Désactivé'}`))
+                .setButtonAccessory(new ButtonBuilder().setCustomId('btn_mod_prefix').setLabel('Modifier').setEmoji('↳').setStyle(ButtonStyle.Primary)),
+            new SectionBuilder()
+                .addTextDisplayComponents(new TextDisplayBuilder().setContent(`### 🔑 Permissions\n│ Intégrations : commandes slash seules (Administrateur)`))
+                .setButtonAccessory(new ButtonBuilder().setCustomId('btn_mod_perms').setLabel('Modifier').setEmoji('🔑').setStyle(ButtonStyle.Primary)),
+            new SectionBuilder()
+                .addTextDisplayComponents(new TextDisplayBuilder().setContent(`### 🕒 Fuseau horaire\n│ ${tz}`))
+                .setButtonAccessory(new ButtonBuilder().setCustomId('btn_mod_tz').setLabel('Modifier').setEmoji('🕒').setStyle(ButtonStyle.Primary))
+        );
+    } 
+    else if (activeTab === 'arrivals') {
+        const captchaStatus = vConf?.enabled ? '🟢 Activé · Vérification obligatoire' : '🔴 Désactivé';
+        const verifiedRole = vConf?.roleId ? `<@&${vConf.roleId}>` : '🔴 Aucun rôle configuré';
+        const welcomeChan = (wConf?.channelId && wConf.enabled !== false) ? `<#${wConf.channelId}>` : '🔴 Désactivé';
+        const leaveChanId = wConf?.leaveChannelId || (wConf?.leaveEnabled !== false ? wConf?.channelId : null);
+        const leaveChan = (leaveChanId && wConf?.leaveEnabled !== false) ? `<#${leaveChanId}>` : '🔴 Désactivé';
+
+        container.addSectionComponents(
+            new SectionBuilder()
+                .addTextDisplayComponents(new TextDisplayBuilder().setContent(`### 🛡️ Système Captcha\n│ ${captchaStatus}`))
+                .setButtonAccessory(new ButtonBuilder().setCustomId('btn_toggle_captcha').setLabel('Modifier').setEmoji('🛡️').setStyle(ButtonStyle.Primary)),
+            new SectionBuilder()
+                .addTextDisplayComponents(new TextDisplayBuilder().setContent(`### 🏷️ Rôle Membre Vérifié\n│ ${verifiedRole}`))
+                .setButtonAccessory(new ButtonBuilder().setCustomId('btn_pick_role').setLabel('Modifier').setEmoji('🏷️').setStyle(ButtonStyle.Primary)),
+            new SectionBuilder()
+                .addTextDisplayComponents(new TextDisplayBuilder().setContent(`### 👋 Salon de Bienvenue\n│ ${welcomeChan}`))
+                .setButtonAccessory(new ButtonBuilder().setCustomId('btn_pick_welcome').setLabel('Modifier').setEmoji('👋').setStyle(ButtonStyle.Primary)),
+            new SectionBuilder()
+                .addTextDisplayComponents(new TextDisplayBuilder().setContent(`### 🚪 Salon des Départs\n│ ${leaveChan}`))
+                .setButtonAccessory(new ButtonBuilder().setCustomId('btn_pick_leave').setLabel('Modifier').setEmoji('🚪').setStyle(ButtonStyle.Primary))
+        );
+    }
+    else if (activeTab === 'protection') {
+        const antiRaidOn = config.antiRaid !== false;
+        const thresh = config.raidThreshold || 6;
+        const raidText = antiRaidOn ? `🟢 Activé · Seuil: ${thresh} arrivées / 15s (Sourdine auto)` : '🔴 Désactivé';
+
+        const antiLinkOn = config.antiLink !== false;
+        const linkText = antiLinkOn ? '🟢 Activé · Suppression + Avertissement auto' : '🔴 Désactivé';
+
+        const antiSpamOn = config.antiSpam !== false;
+        const spamText = antiSpamOn ? '🟢 Activé · Anti-Flood, Phishing, Fake Nitro & Token' : '🔴 Désactivé';
+
+        const antiBotOn = config.antiBot !== false;
+        const botText = antiBotOn ? '🟢 Activé · Expulsion immédiate des bots non certifiés' : '🔴 Désactivé';
+
+        container.addSectionComponents(
+            new SectionBuilder()
+                .addTextDisplayComponents(new TextDisplayBuilder().setContent(`### 🚨 Bouclier Anti-Raid 24/7\n│ ${raidText}`))
+                .setButtonAccessory(new ButtonBuilder().setCustomId('btn_cycle_raid').setLabel('Modifier').setEmoji('🚨').setStyle(ButtonStyle.Primary)),
+            new SectionBuilder()
+                .addTextDisplayComponents(new TextDisplayBuilder().setContent(`### 🔗 Filtre Anti-Pub & Liens\n│ ${linkText}`))
+                .setButtonAccessory(new ButtonBuilder().setCustomId('btn_toggle_links').setLabel('Modifier').setEmoji('🔗').setStyle(ButtonStyle.Primary)),
+            new SectionBuilder()
+                .addTextDisplayComponents(new TextDisplayBuilder().setContent(`### 📢 Anti-Spam & Phishing PhishGuard\n│ ${spamText}`))
+                .setButtonAccessory(new ButtonBuilder().setCustomId('btn_toggle_spam').setLabel('Modifier').setEmoji('📢').setStyle(ButtonStyle.Primary)),
+            new SectionBuilder()
+                .addTextDisplayComponents(new TextDisplayBuilder().setContent(`### 🤖 Anti-Bot Rogue & Anti-Nuke\n│ ${botText}`))
+                .setButtonAccessory(new ButtonBuilder().setCustomId('btn_toggle_bot').setLabel('Modifier').setEmoji('🤖').setStyle(ButtonStyle.Primary))
+        );
+    }
+    else if (activeTab === 'moderation') {
+        const logText = config.logChannel ? `<#${config.logChannel}>` : '🔴 Aucun salon configuré';
+        const warnTiersText = config.warnTiers === 'strict'
+            ? 'Strict · 2 = Mute 10m │ 3 = Mute 1h │ 5 = Ban'
+            : 'Standard · 3 = Mute 10m │ 5 = Mute 1h │ 7 = Kick';
+        const lockText = isLockdown ? '🔴 CONFINEMENT ACTIF · Salons texte verrouillés' : '🟢 Salons ouverts · Accès normal';
+        const alertsText = config.staffAlerts !== false ? '🟢 Activées · Alertes directes aux modérateurs' : '🔴 Désactivées';
+
+        container.addSectionComponents(
+            new SectionBuilder()
+                .addTextDisplayComponents(new TextDisplayBuilder().setContent(`### 📜 Salon des Logs & Audit\n│ ${logText}`))
+                .setButtonAccessory(new ButtonBuilder().setCustomId('btn_pick_logs').setLabel('Modifier').setEmoji('📜').setStyle(ButtonStyle.Primary)),
+            new SectionBuilder()
+                .addTextDisplayComponents(new TextDisplayBuilder().setContent(`### ⚠️ Paliers de Sanctions (Warns)\n│ ${warnTiersText}`))
+                .setButtonAccessory(new ButtonBuilder().setCustomId('btn_toggle_warntiers').setLabel('Modifier').setEmoji('⚠️').setStyle(ButtonStyle.Primary)),
+            new SectionBuilder()
+                .addTextDisplayComponents(new TextDisplayBuilder().setContent(`### 🔒 Confinement d'Urgence (Lockdown)\n│ ${lockText}`))
+                .setButtonAccessory(new ButtonBuilder().setCustomId('btn_toggle_lockdown').setLabel('Modifier').setEmoji('🔒').setStyle(ButtonStyle.Primary)),
+            new SectionBuilder()
+                .addTextDisplayComponents(new TextDisplayBuilder().setContent(`### 🛡️ Alertes Staff & Hiérarchie\n│ ${alertsText}`))
+                .setButtonAccessory(new ButtonBuilder().setCustomId('btn_toggle_alerts').setLabel('Modifier').setEmoji('🛡️').setStyle(ButtonStyle.Primary))
+        );
+    }
+    else if (activeTab === 'utils') {
+        const ticketText = config.ticketCategory ? `<#${config.ticketCategory}>` : '🔴 Non configurée';
+
+        container.addSectionComponents(
+            new SectionBuilder()
+                .addTextDisplayComponents(new TextDisplayBuilder().setContent(`### 🎫 Catégorie Système de Tickets\n│ ${ticketText}`))
+                .setButtonAccessory(new ButtonBuilder().setCustomId('btn_pick_tickets').setLabel('Modifier').setEmoji('🎫').setStyle(ButtonStyle.Primary)),
+            new SectionBuilder()
+                .addTextDisplayComponents(new TextDisplayBuilder().setContent(`### ⚡ Bouclier Global 100% (Full Shield)\n│ Active instantanément tous les modules au maximum de sécurité`))
+                .setButtonAccessory(new ButtonBuilder().setCustomId('btn_full_100').setLabel('Activer 100%').setEmoji('⚡').setStyle(ButtonStyle.Primary)),
+            new SectionBuilder()
+                .addTextDisplayComponents(new TextDisplayBuilder().setContent(`### 🚀 Déployer le Panneau Captcha\n│ Envoie le message interactif avec bouton dans un salon`))
+                .setButtonAccessory(new ButtonBuilder().setCustomId('btn_deploy_verify').setLabel('Déployer').setEmoji('🚀').setStyle(ButtonStyle.Primary)),
+            new SectionBuilder()
+                .addTextDisplayComponents(new TextDisplayBuilder().setContent(`### 🔄 Réinitialiser les Réglages\n│ Restaure la configuration recommandée par défaut`))
+                .setButtonAccessory(new ButtonBuilder().setCustomId('btn_reset_default').setLabel('Réinitialiser').setEmoji('🔄').setStyle(ButtonStyle.Secondary))
+        );
     }
 
-    const raidThreshold = config.raidThreshold || 6;
-    const raidActionNames = {
-        timeout: 'Sourdine / Timeout',
-        lockdown: 'Confinement / Lockdown',
-        kick: 'Expulsion / Kick',
-        log_only: 'Alerte / Log only'
-    };
-    const raidAction = raidActionNames[config.raidAction || 'timeout'];
+    // 5. Séparateur en bas du container
+    container.addSeparatorComponents(new SeparatorBuilder().setDivider(true));
 
-    const nightModeDesc = config.nightMode
-        ? (config.nightMode === true ? "🟢 Permanent (24/7)" : "🟢 Auto (23h-07h)")
-        : "🔴 Désactivé / Disabled";
-
-    const logText = config.logChannel ? `<#${config.logChannel}>` : "🔴 Non défini / Not set";
-    const roleText = vConf?.roleId ? `<@&${vConf.roleId}>` : "🔴 Non défini / Not set";
-    const welcomeText = wConf?.channelId && wConf.enabled !== false ? `<#${wConf.channelId}>` : "🔴 Désactivé / Disabled";
-    const leaveChannel = wConf?.leaveChannelId || (wConf?.leaveEnabled !== false ? wConf?.channelId : null);
-    const leaveText = leaveChannel && wConf?.leaveEnabled !== false ? `<#${leaveChannel}>` : "🔴 Désactivé / Disabled";
-    const ticketText = config.ticketCategory ? `<#${config.ticketCategory}>` : "🔴 Non défini / Not set";
-
-    const minAgeDays = config.minAccountAgeDays || 0;
-    const minAgeAction = config.minAgeAction === 'kick' ? 'Expulsion / Kick' : 'Quarantaine / Quarantine';
-    const minAgeText = minAgeDays > 0 ? `${minAgeDays}j (${minAgeAction})` : "Désactivé / Off";
-
-    const warnTiersText = config.warnTiers === 'strict'
-        ? "Strict (2->10m | 3->1h | 5->Ban)"
-        : "Standard (3->10m | 5->1h | 7->Kick)";
-
-    const lockdownText = isLockdown 
-        ? "🔴 CONFINEMENT ACTIF / LOCKDOWN ACTIVE" 
-        : "🟢 Salons accessibles / Normal";
-
-    const embed = new EmbedBuilder()
-        .setColor(embedColor)
-        .setTitle("🛡️ Centre de Sécurité & Contrôle • Security Core Dashboard")
-        .setDescription(
-            `⚡ **Gestion unifiée de votre protection en temps réel**\n` +
-            `*Real-time security management & continuous server protection*\n\n` +
-            `━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\n` +
-            `🛡️ **Niveau de Sécurité / Security Level :**\n` +
-            `\`${securityBar}\` • **${scoreStatus}**\n\n` +
-            `━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━`
-        )
-        .addFields(
-            {
-                name: "🛡️ Boucliers Actifs 24/7 / Active Security Shields",
-                value:
-                    `• **Anti-Raid :** ${config.antiRaid !== false ? `🟢 Activé / Enabled (${raidThreshold} arrivées/15s • ${raidAction})` : '🔴 Désactivé / Disabled'}\n` +
-                    `• **Anti-Bot Rogue :** ${config.antiBot !== false ? '🟢 Activé / Enabled (Expulsion auto / Auto-kick)' : '🔴 Désactivé / Disabled'}\n` +
-                    `• **Anti-Nuke :** ${config.antiNuke !== false ? '🟢 Activé / Enabled (Salons, Rôles, Bans)' : '🔴 Désactivé / Disabled'}\n` +
-                    `• **Anti-Pub & Liens :** ${config.antiLink !== false ? '🟢 Activé / Enabled (Filtre invitations / Anti-invite)' : '🔴 Désactivé / Disabled'}\n` +
-                    `• **Anti-Spam & Phish :** ${config.antiSpam !== false ? '🟢 Activé / Enabled (Anti-flood, Nitro scam, Token)' : '🔴 Désactivé / Disabled'}\n` +
-                    `• **Mode Nuit 24/7 :** ${nightModeDesc}`,
-                inline: false
-            },
-            {
-                name: "🚪 Arrivées & Captcha / Joins & Verification",
-                value:
-                    `• **Captcha Interactif :** ${vConf?.enabled ? '🟢 Activé / Enabled' : '🔴 Désactivé / Disabled'}\n` +
-                    `• **Rôle Vérifié / Role :** ${roleText}\n` +
-                    `• **Âge Minimum / Min Age :** ${minAgeText}\n` +
-                    `• **Salon Bienvenue / Welcome :** ${welcomeText}\n` +
-                    `• **Salon Départs / Leave :** ${leaveText}`,
-                inline: true
-            },
-            {
-                name: "📜 Modération & Salons / Audit & Channels",
-                value:
-                    `• **Salon de Logs / Logs :** ${logText}\n` +
-                    `• **Paliers Warns :** ${warnTiersText}\n` +
-                    `• **État Salons / Lockdown :** ${lockdownText}\n` +
-                    `• **Catégorie Tickets :** ${ticketText}\n` +
-                    `• **Alertes Staff / Alerts :** ${config.staffAlerts !== false ? '🟢 Activées / Enabled' : '🔴 Désactivées / Disabled'}`,
-                inline: true
-            }
-        )
-        .setFooter({ 
-            text: "HiverGuard Core Security • Bilingue FR / EN • 100% Menu Déroulant (Zéro bouton)", 
-            iconURL: client.user.displayAvatarURL({ dynamic: true }) 
-        })
-        .setTimestamp();
-
-    return embed;
+    return container;
 }
 
 /**
- * Construit le Menu Déroulant Principal unifié (Bilingue FR / EN, zéro bouton)
+ * Construit la rangée de boutons inférieure + les menus contextuels (Pickers)
  */
-function buildMasterSelectMenu(config, vConf, isLockdown) {
-    const select = new StringSelectMenuBuilder()
-        .setCustomId('menu_master_action')
-        .setPlaceholder('⚙️ Choisir une option à régler / Select an option to configure...');
+function buildBottomRows(currentPicker) {
+    const rows = [];
 
-    const antiRaidOn = config.antiRaid !== false;
-    const antiBotOn = config.antiBot !== false;
-    const antiNukeOn = config.antiNuke !== false;
-    const antiLinkOn = config.antiLink !== false;
-    const antiSpamOn = config.antiSpam !== false;
-    const nightOn = Boolean(config.nightMode);
-    const captchaOn = Boolean(vConf?.enabled);
+    // Ligne inférieure exacte de l'image : Serveur Support, Documentation, Personnaliser
+    const bottomRow = new ActionRowBuilder().addComponents(
+        new ButtonBuilder()
+            .setLabel('Serveur Support')
+            .setStyle(ButtonStyle.Link)
+            .setURL('https://discord.gg/wintercorp')
+            .setEmoji('💬'),
+        new ButtonBuilder()
+            .setLabel('Documentation')
+            .setStyle(ButtonStyle.Link)
+            .setURL('https://hiverguard.gitbook.io')
+            .setEmoji('📖'),
+        new ButtonBuilder()
+            .setCustomId('btn_customize')
+            .setLabel('Personnaliser')
+            .setStyle(ButtonStyle.Primary)
+            .setEmoji('✨')
+    );
 
-    select.addOptions([
-        new StringSelectMenuOptionBuilder()
-            .setLabel('🛡️ [100%] Activer la Protection Maximale / Full Shield 100%')
-            .setValue('opt_full_100')
-            .setDescription('Active TOUS les boucliers au maximum à 100% / Enable all shields at 100%')
-            .setEmoji('🛡️'),
+    rows.push(bottomRow);
 
-        new StringSelectMenuOptionBuilder()
-            .setLabel('⚡ [Standard] Configuration Recommandée / Recommended Preset')
-            .setValue('opt_quick_setup')
-            .setDescription('Configuration équilibrée pour serveurs / Balanced community preset')
-            .setEmoji('⚡'),
+    // Menus déroulants contextuels pour la sélection directe de salon ou rôle
+    if (currentPicker === 'log') {
+        rows.push(new ActionRowBuilder().addComponents(
+            new ChannelSelectMenuBuilder()
+                .setCustomId('picker_select_log')
+                .setPlaceholder('📜 Choisir le salon des logs d\'audit...')
+                .setChannelTypes(ChannelType.GuildText)
+        ));
+    } else if (currentPicker === 'role') {
+        rows.push(new ActionRowBuilder().addComponents(
+            new RoleSelectMenuBuilder()
+                .setCustomId('picker_select_role')
+                .setPlaceholder('🏷️ Choisir le rôle membre vérifié...')
+        ));
+    } else if (currentPicker === 'welcome') {
+        rows.push(new ActionRowBuilder().addComponents(
+            new ChannelSelectMenuBuilder()
+                .setCustomId('picker_select_welcome')
+                .setPlaceholder('👋 Choisir le salon de bienvenue...')
+                .setChannelTypes(ChannelType.GuildText)
+        ));
+    } else if (currentPicker === 'leave') {
+        rows.push(new ActionRowBuilder().addComponents(
+            new ChannelSelectMenuBuilder()
+                .setCustomId('picker_select_leave')
+                .setPlaceholder('🚪 Choisir le salon des départs...')
+                .setChannelTypes(ChannelType.GuildText)
+        ));
+    } else if (currentPicker === 'ticket') {
+        rows.push(new ActionRowBuilder().addComponents(
+            new ChannelSelectMenuBuilder()
+                .setCustomId('picker_select_ticket')
+                .setPlaceholder('🎫 Choisir la catégorie des tickets support...')
+                .setChannelTypes(ChannelType.GuildCategory)
+        ));
+    } else if (currentPicker === 'verify_panel') {
+        rows.push(new ActionRowBuilder().addComponents(
+            new ChannelSelectMenuBuilder()
+                .setCustomId('picker_select_verify_panel')
+                .setPlaceholder('🚀 Choisir où déployer le panneau Captcha...')
+                .setChannelTypes(ChannelType.GuildText)
+        ));
+    }
 
-        new StringSelectMenuOptionBuilder()
-            .setLabel(antiRaidOn ? '🚨 Anti-Raid : Désactiver / Disable' : '🚨 Anti-Raid : Activer / Enable')
-            .setValue('opt_toggle_antiraid')
-            .setDescription(`Statut actuel / Current: ${antiRaidOn ? 'Activé / Enabled' : 'Désactivé / Disabled'}`)
-            .setEmoji('🚨'),
+    return rows;
+}
 
-        new StringSelectMenuOptionBuilder()
-            .setLabel(antiBotOn ? '🤖 Anti-Bot Rogue : Désactiver / Disable' : '🤖 Anti-Bot Rogue : Activer / Enable')
-            .setValue('opt_toggle_antibot')
-            .setDescription(`Statut actuel / Current: ${antiBotOn ? 'Activé / Enabled' : 'Désactivé / Disabled'}`)
-            .setEmoji('🤖'),
+/**
+ * Fallback Embed en cas de client Discord non compatible Components V2
+ */
+function buildFallbackEmbed(guild, client, activeTab, config, vConf, wConf, isLockdown) {
+    const embed = new EmbedBuilder()
+        .setColor(ACCENT_COLOR)
+        .setTitle('⚙️ Configuration')
+        .setDescription(
+            `*Protection v3.6.1*\n\n` +
+            `Les réglages de Protection pour ce serveur. Pour commencer, regardez **Arrivées** (captcha, anti-raid) et **Modération** (salon de logs, sanctions).\n` +
+            `Tout changement s'applique immédiatement.\n` +
+            `━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━`
+        );
 
-        new StringSelectMenuOptionBuilder()
-            .setLabel(antiNukeOn ? '🛡️ Anti-Nuke Salons & Rôles : Désactiver' : '🛡️ Anti-Nuke Salons & Rôles : Activer')
-            .setValue('opt_toggle_antinuke')
-            .setDescription(`Protection anti-destruction massive / Mass-delete protection`)
-            .setEmoji('🛡️'),
+    if (activeTab === 'general') {
+        embed.addFields(
+            { name: '🔤 Langue', value: `│ ${config.lang === 'en' ? 'English' : 'Français · Suivre la langue du serveur'}` },
+            { name: '↳ Commandes par messages', value: `│ ${config.messageCommands ? 'Activé' : 'Désactivé'}` },
+            { name: '🔑 Permissions', value: `│ Intégrations : commandes slash seules` },
+            { name: '🕒 Fuseau horaire', value: `│ ${config.timezone || 'UTC+1 · Europe/Paris (Automatique)'}` }
+        );
+    } else if (activeTab === 'arrivals') {
+        embed.addFields(
+            { name: '🛡️ Système Captcha', value: `│ ${vConf?.enabled ? '🟢 Activé' : '🔴 Désactivé'}` },
+            { name: '🏷️ Rôle Membre Vérifié', value: `│ ${vConf?.roleId ? `<@&${vConf.roleId}>` : '🔴 Non configuré'}` },
+            { name: '👋 Salon de Bienvenue', value: `│ ${wConf?.channelId && wConf.enabled !== false ? `<#${wConf.channelId}>` : '🔴 Désactivé'}` },
+            { name: '🚪 Salon des Départs', value: `│ ${wConf?.leaveChannelId ? `<#${wConf.leaveChannelId}>` : '🔴 Désactivé'}` }
+        );
+    } else if (activeTab === 'protection') {
+        embed.addFields(
+            { name: '🚨 Bouclier Anti-Raid', value: `│ ${config.antiRaid !== false ? `🟢 Activé (${config.raidThreshold || 6} arr/15s)` : '🔴 Désactivé'}` },
+            { name: '🔗 Filtre Anti-Pub & Liens', value: `│ ${config.antiLink !== false ? '🟢 Activé' : '🔴 Désactivé'}` },
+            { name: '📢 Anti-Spam & Phishing', value: `│ ${config.antiSpam !== false ? '🟢 Activé' : '🔴 Désactivé'}` },
+            { name: '🤖 Anti-Bot Rogue & Nuke', value: `│ ${config.antiBot !== false ? '🟢 Activé' : '🔴 Désactivé'}` }
+        );
+    } else if (activeTab === 'moderation') {
+        embed.addFields(
+            { name: '📜 Salon des Logs & Audit', value: `│ ${config.logChannel ? `<#${config.logChannel}>` : '🔴 Non configuré'}` },
+            { name: '⚠️ Paliers de Sanctions', value: `│ ${config.warnTiers === 'strict' ? 'Strict (2->10m, 3->1h, 5->Ban)' : 'Standard (3->10m, 5->1h, 7->Kick)'}` },
+            { name: '🔒 Confinement d\'Urgence', value: `│ ${isLockdown ? '🔴 Confinement actif' : '🟢 Salons ouverts'}` },
+            { name: '🛡️ Alertes Staff', value: `│ ${config.staffAlerts !== false ? '🟢 Activées' : '🔴 Désactivées'}` }
+        );
+    } else if (activeTab === 'utils') {
+        embed.addFields(
+            { name: '🎫 Catégorie Tickets', value: `│ ${config.ticketCategory ? `<#${config.ticketCategory}>` : '🔴 Non configurée'}` },
+            { name: '⚡ Shield 100%', value: `│ Protection intégrale 24/7 en 1 clic` },
+            { name: '🚀 Captcha Panel', value: `│ Déploiement de l'embed interactif` }
+        );
+    }
 
-        new StringSelectMenuOptionBuilder()
-            .setLabel(antiLinkOn ? '🔗 Anti-Pub & Liens : Désactiver / Disable' : '🔗 Anti-Pub & Liens : Activer / Enable')
-            .setValue('opt_toggle_antilink')
-            .setDescription(`Filtrage automatique des invitations Discord / Anti-invite filter`)
-            .setEmoji('🔗'),
-
-        new StringSelectMenuOptionBuilder()
-            .setLabel(antiSpamOn ? '📢 Anti-Spam & Phishing : Désactiver' : '📢 Anti-Spam & Phishing : Activer')
-            .setValue('opt_toggle_antispam')
-            .setDescription(`Anti-flood, blocage faux Nitro/Steam et tokens / Anti-spam filter`)
-            .setEmoji('📢'),
-
-        new StringSelectMenuOptionBuilder()
-            .setLabel(nightOn ? '🌙 Mode Nuit 24/7 : Désactiver / Disable' : '🌙 Mode Nuit 24/7 : Activer / Enable')
-            .setValue('opt_toggle_nightmode')
-            .setDescription(`Surveillance nocturne renforcée (23h-07h) / Nighttime watchdog`)
-            .setEmoji('🌙'),
-
-        new StringSelectMenuOptionBuilder()
-            .setLabel(captchaOn ? '✅ Captcha Interactif : Désactiver' : '✅ Captcha Interactif : Activer')
-            .setValue('opt_toggle_captcha')
-            .setDescription(`Vérification obligatoire à l\'arrivée / Interactive join verification`)
-            .setEmoji('✅'),
-
-        new StringSelectMenuOptionBuilder()
-            .setLabel(isLockdown ? '🔓 Confinement : Déverrouiller / Unlock' : '🔒 Confinement d\'urgence : Verrouiller / Lockdown')
-            .setValue('opt_toggle_lockdown')
-            .setDescription(isLockdown ? 'Rouvre tous les salons / Open channels' : 'Ferme tous les salons texte / Lock channels')
-            .setEmoji(isLockdown ? '🔓' : '🔒'),
-
-        new StringSelectMenuOptionBuilder()
-            .setLabel('📜 Définir le Salon de Logs / Set Audit Log Channel')
-            .setValue('opt_pick_logs')
-            .setDescription('Salon de réception des alertes de sécurité en direct')
-            .setEmoji('📜'),
-
-        new StringSelectMenuOptionBuilder()
-            .setLabel('🏷️ Définir le Rôle Vérifié / Set Verified Role')
-            .setValue('opt_pick_role')
-            .setDescription('Rôle attribué automatiquement après passage du captcha')
-            .setEmoji('🏷️'),
-
-        new StringSelectMenuOptionBuilder()
-            .setLabel('🚀 Déployer le Panneau Captcha / Deploy Verification Panel')
-            .setValue('opt_send_verify_panel')
-            .setDescription('Envoie l\'embed avec bouton de vérification dans un salon')
-            .setEmoji('🚀'),
-
-        new StringSelectMenuOptionBuilder()
-            .setLabel('👋 Définir le Salon de Bienvenue / Set Welcome Channel')
-            .setValue('opt_pick_welcome')
-            .setDescription('Salon où sont envoyés les messages d\'accueil')
-            .setEmoji('👋'),
-
-        new StringSelectMenuOptionBuilder()
-            .setLabel('🚪 Définir le Salon des Départs / Set Leave Channel')
-            .setValue('opt_pick_leave')
-            .setDescription('Salon où sont envoyés les messages d\'au revoir')
-            .setEmoji('🚪'),
-
-        new StringSelectMenuOptionBuilder()
-            .setLabel(`⏳ Âge minimum compte / Min Account Age (${config.minAccountAgeDays || 0}j)`)
-            .setValue('opt_cycle_minage')
-            .setDescription('Cycle : 0j ➔ 1j ➔ 3j ➔ 7j ➔ 14j')
-            .setEmoji('⏳'),
-
-        new StringSelectMenuOptionBuilder()
-            .setLabel(`⚖️ Action compte récent : ${config.minAgeAction === 'kick' ? 'Quarantaine' : 'Expulsion'}`)
-            .setValue('opt_toggle_minage_action')
-            .setDescription('Choisir entre mise en quarantaine ou expulsion immédiate')
-            .setEmoji('⚖️'),
-
-        new StringSelectMenuOptionBuilder()
-            .setLabel(`⚡ Seuil Anti-Raid : ${config.raidThreshold || 6} arrivées / 15s`)
-            .setValue('opt_cycle_raid_thresh')
-            .setDescription('Cycle : 6 (Normal) ➔ 4 (Strict) ➔ 2 (Extrême)')
-            .setEmoji('⚡'),
-
-        new StringSelectMenuOptionBuilder()
-            .setLabel(`⚠️ Paliers Warns : ${config.warnTiers === 'strict' ? 'Passer en Standard' : 'Passer en Strict'}`)
-            .setValue('opt_toggle_warntiers')
-            .setDescription('Basculer entre sanctions standards ou accélérées')
-            .setEmoji('⚠️'),
-
-        new StringSelectMenuOptionBuilder()
-            .setLabel('🎫 Définir la Catégorie des Tickets / Set Ticket Category')
-            .setValue('opt_pick_tickets')
-            .setDescription('Catégorie où seront créés les tickets support')
-            .setEmoji('🎫'),
-
-        new StringSelectMenuOptionBuilder()
-            .setLabel('📊 Consulter le Statut en Direct / View Live Status')
-            .setValue('opt_view_status')
-            .setDescription('Afficher la latence, RAM, CPU et métriques du bot')
-            .setEmoji('📊'),
-
-        new StringSelectMenuOptionBuilder()
-            .setLabel('📢 Consulter le Changelog Temps Réel / View Changelog')
-            .setValue('opt_view_changelog')
-            .setDescription('Afficher le journal des modifications bilingue FR/EN')
-            .setEmoji('📢'),
-
-        new StringSelectMenuOptionBuilder()
-            .setLabel('🔄 Réinitialiser la Configuration / Reset Settings')
-            .setValue('opt_reset_default')
-            .setDescription('Restaure la configuration initiale recommandée')
-            .setEmoji('🔄')
-    ]);
-
-    return new ActionRowBuilder().addComponents(select);
+    return embed;
 }
 
 module.exports = {
     data: new SlashCommandBuilder()
         .setName('setting')
-        .setDescription('Configuration complète de la sécurité / Complete security dashboard')
+        .setDescription('Configuration moderne de la protection du serveur / Security Settings')
         .setDefaultMemberPermissions(PermissionFlagsBits.Administrator),
 
     async execute(interaction, client) {
         const guild = interaction.guild;
+        let activeTab = 'general';
         let currentPicker = null;
 
-        const renderComponents = async () => {
+        const refreshState = async () => {
             const config = getConfig(guild.id) || {};
             const vConf = await vEngine.getConfig(guild.id);
+            const wConf = welcomeConfig.get(guild.id) || {};
             const isLockdown = Boolean(lockdownStore.load()[guild.id]);
-
-            const components = [
-                buildMasterSelectMenu(config, vConf, isLockdown)
-            ];
-
-            // Sélecteur contextuel de salon ou rôle (Aucun bouton, 100% natif)
-            if (currentPicker === 'log') {
-                components.push(new ActionRowBuilder().addComponents(
-                    new ChannelSelectMenuBuilder()
-                        .setCustomId('picker_select_log')
-                        .setPlaceholder('📜 Choisir le salon de logs / Select Audit Log Channel...')
-                        .setChannelTypes(ChannelType.GuildText)
-                ));
-            } else if (currentPicker === 'role') {
-                components.push(new ActionRowBuilder().addComponents(
-                    new RoleSelectMenuBuilder()
-                        .setCustomId('picker_select_role')
-                        .setPlaceholder('🏷️ Choisir le rôle vérifié / Select Verified Member Role...')
-                ));
-            } else if (currentPicker === 'welcome') {
-                components.push(new ActionRowBuilder().addComponents(
-                    new ChannelSelectMenuBuilder()
-                        .setCustomId('picker_select_welcome')
-                        .setPlaceholder('👋 Choisir le salon de bienvenue / Select Welcome Channel...')
-                        .setChannelTypes(ChannelType.GuildText)
-                ));
-            } else if (currentPicker === 'leave') {
-                components.push(new ActionRowBuilder().addComponents(
-                    new ChannelSelectMenuBuilder()
-                        .setCustomId('picker_select_leave')
-                        .setPlaceholder('🚪 Choisir le salon des départs / Select Leave Channel...')
-                        .setChannelTypes(ChannelType.GuildText)
-                ));
-            } else if (currentPicker === 'verify_panel') {
-                components.push(new ActionRowBuilder().addComponents(
-                    new ChannelSelectMenuBuilder()
-                        .setCustomId('picker_select_verify_panel')
-                        .setPlaceholder('🚀 Choisir où déployer le Captcha / Deploy Verification Panel...')
-                        .setChannelTypes(ChannelType.GuildText)
-                ));
-            } else if (currentPicker === 'ticket') {
-                components.push(new ActionRowBuilder().addComponents(
-                    new ChannelSelectMenuBuilder()
-                        .setCustomId('picker_select_ticket')
-                        .setPlaceholder('🎫 Choisir la catégorie tickets / Select Ticket Category...')
-                        .setChannelTypes(ChannelType.GuildCategory)
-                ));
-            }
-
-            return components;
+            return { config, vConf, wConf, isLockdown };
         };
 
-        const initialEmbed = await buildSettingsEmbed(guild, client);
-        const initialComponents = await renderComponents();
+        const renderPayload = async () => {
+            const { config, vConf, wConf, isLockdown } = await refreshState();
 
-        const reply = await interaction.reply({
-            embeds: [initialEmbed],
-            components: initialComponents,
-            ephemeral: true
-        });
+            try {
+                const container = buildV2Container(guild, activeTab, config, vConf, wConf, isLockdown);
+                const bottomRows = buildBottomRows(currentPicker);
+
+                return {
+                    components: [container, ...bottomRows],
+                    flags: [MessageFlags.IsComponentsV2, MessageFlags.Ephemeral]
+                };
+            } catch (err) {
+                // Fallback de sécurité vers Embed standard
+                const embed = buildFallbackEmbed(guild, client, activeTab, config, vConf, wConf, isLockdown);
+                const tabsRow = new ActionRowBuilder().addComponents(
+                    new ButtonBuilder().setCustomId('tab_general').setLabel('Général').setEmoji('📁').setStyle(activeTab === 'general' ? ButtonStyle.Primary : ButtonStyle.Secondary),
+                    new ButtonBuilder().setCustomId('tab_arrivals').setLabel('Arrivées').setEmoji('📁').setStyle(activeTab === 'arrivals' ? ButtonStyle.Primary : ButtonStyle.Secondary),
+                    new ButtonBuilder().setCustomId('tab_protection').setLabel('Protection').setEmoji('📁').setStyle(activeTab === 'protection' ? ButtonStyle.Primary : ButtonStyle.Secondary),
+                    new ButtonBuilder().setCustomId('tab_moderation').setLabel('Modération').setEmoji('📁').setStyle(activeTab === 'moderation' ? ButtonStyle.Primary : ButtonStyle.Secondary),
+                    new ButtonBuilder().setCustomId('tab_utils').setLabel('Utilitaires').setEmoji('📁').setStyle(activeTab === 'utils' ? ButtonStyle.Primary : ButtonStyle.Secondary)
+                );
+                const bottomRows = buildBottomRows(currentPicker);
+                return {
+                    embeds: [embed],
+                    components: [tabsRow, ...bottomRows],
+                    ephemeral: true
+                };
+            }
+        };
+
+        const initialPayload = await renderPayload();
+        let reply;
+        try {
+            reply = await interaction.reply(initialPayload);
+        } catch (e) {
+            // Si l'API refuse MessageFlags.IsComponentsV2 sur ce bot, basculer sur l'Embed standard
+            const { config, vConf, wConf, isLockdown } = await refreshState();
+            const embed = buildFallbackEmbed(guild, client, activeTab, config, vConf, wConf, isLockdown);
+            const tabsRow = new ActionRowBuilder().addComponents(
+                new ButtonBuilder().setCustomId('tab_general').setLabel('Général').setEmoji('📁').setStyle(activeTab === 'general' ? ButtonStyle.Primary : ButtonStyle.Secondary),
+                new ButtonBuilder().setCustomId('tab_arrivals').setLabel('Arrivées').setEmoji('📁').setStyle(activeTab === 'arrivals' ? ButtonStyle.Primary : ButtonStyle.Secondary),
+                new ButtonBuilder().setCustomId('tab_protection').setLabel('Protection').setEmoji('📁').setStyle(activeTab === 'protection' ? ButtonStyle.Primary : ButtonStyle.Secondary),
+                new ButtonBuilder().setCustomId('tab_moderation').setLabel('Modération').setEmoji('📁').setStyle(activeTab === 'moderation' ? ButtonStyle.Primary : ButtonStyle.Secondary),
+                new ButtonBuilder().setCustomId('tab_utils').setLabel('Utilitaires').setEmoji('📁').setStyle(activeTab === 'utils' ? ButtonStyle.Primary : ButtonStyle.Secondary)
+            );
+            const bottomRows = buildBottomRows(currentPicker);
+            reply = await interaction.reply({
+                embeds: [embed],
+                components: [tabsRow, ...bottomRows],
+                ephemeral: true
+            });
+        }
 
         const collector = reply.createMessageComponentCollector({
             time: 30 * 60 * 1000
@@ -391,297 +409,270 @@ module.exports = {
 
         collector.on('collect', async (i) => {
             if (i.user.id !== interaction.user.id) {
-                return i.reply({ 
-                    content: "❌ Seul l'administrateur ayant ouvert ce menu peut l'utiliser. / Only the administrator who opened this panel can use it.", 
-                    ephemeral: true 
+                return i.reply({
+                    content: "❌ Seul l'administrateur ayant ouvert ce panneau peut interagir.",
+                    ephemeral: true
                 }).catch(() => {});
             }
 
             const id = i.customId;
 
-            // ==========================================
-            // 1. CHOIX DANS LE MENU PRINCIPAL
-            // ==========================================
-            if (id === 'menu_master_action' && i.values?.length) {
-                const choice = i.values[0];
+            // 1. CHANGEMENT D'ONGLET
+            if (id.startsWith('tab_')) {
+                activeTab = id.replace('tab_', '');
+                currentPicker = null;
+                const nextPayload = await renderPayload();
+                return await i.update(nextPayload).catch(() => {});
+            }
 
-                // 🛡️ PROTECTION 100% MAXIMALE (FULL SHIELD)
-                if (choice === 'opt_full_100') {
-                    updateConfig(guild.id, 'antiRaid', true);
-                    updateConfig(guild.id, 'antiBot', true);
-                    updateConfig(guild.id, 'antiNuke', true);
-                    updateConfig(guild.id, 'antiLink', true);
-                    updateConfig(guild.id, 'antiSpam', true);
-                    updateConfig(guild.id, 'antiMention', true);
-                    updateConfig(guild.id, 'raidThreshold', 4);
-                    updateConfig(guild.id, 'raidAction', 'timeout');
-                    updateConfig(guild.id, 'nightMode', 'auto');
-                    updateConfig(guild.id, 'warnTiers', 'strict');
-                    updateConfig(guild.id, 'minAccountAgeDays', 3);
-                    updateConfig(guild.id, 'minAgeAction', 'quarantine');
-                    updateConfig(guild.id, 'staffAlerts', true);
+            // 2. BOUTON CHANGELOG (En-tête)
+            if (id === 'btn_changelog') {
+                const changelog = require('../modules/changelog');
+                const commitInfo = await changelog.getLatestCommitDetails();
+                const embed = changelog.buildChangelogEmbed(commitInfo, client);
+                const buttons = changelog.getChangelogButtons();
+                return await i.reply({
+                    embeds: [embed],
+                    components: [buttons],
+                    ephemeral: true
+                }).catch(() => {});
+            }
 
-                    const v = await vEngine.getConfig(guild.id);
-                    if (v.roleId) {
-                        await vEngine.saveConfig(guild.id, { enabled: true });
+            // 3. BOUTON PERSONNALISER (Formulaire Modal)
+            if (id === 'btn_customize') {
+                const config = getConfig(guild.id) || {};
+                const wConf = welcomeConfig.get(guild.id) || {};
+
+                const modal = new ModalBuilder()
+                    .setCustomId('modal_custom_settings')
+                    .setTitle('✨ Personnalisation du Serveur');
+
+                const welcomeInput = new TextInputBuilder()
+                    .setCustomId('input_welcome_msg')
+                    .setLabel('Message de Bienvenue personnalisé')
+                    .setStyle(TextInputStyle.Paragraph)
+                    .setPlaceholder('Bienvenue {user} sur {server} ! Nous sommes désormais {count} membres.')
+                    .setValue((wConf.message || '').slice(0, 500))
+                    .setRequired(false);
+
+                const leaveInput = new TextInputBuilder()
+                    .setCustomId('input_leave_msg')
+                    .setLabel('Message de Départ personnalisé')
+                    .setStyle(TextInputStyle.Paragraph)
+                    .setPlaceholder('Au revoir {user}... Nous ne sommes plus que {count} membres.')
+                    .setValue((wConf.leaveMessage || '').slice(0, 500))
+                    .setRequired(false);
+
+                const raidInput = new TextInputBuilder()
+                    .setCustomId('input_raid_thresh')
+                    .setLabel('Seuil Anti-Raid (Arrivées en 15s)')
+                    .setStyle(TextInputStyle.Short)
+                    .setPlaceholder('6 (Défaut: 6, Strict: 4, Ultra: 2)')
+                    .setValue(String(config.raidThreshold || 6))
+                    .setRequired(false);
+
+                const ageInput = new TextInputBuilder()
+                    .setCustomId('input_min_age')
+                    .setLabel('Âge minimum compte Discord (en jours)')
+                    .setStyle(TextInputStyle.Short)
+                    .setPlaceholder('0 (Désactivé), 1, 3, 7...')
+                    .setValue(String(config.minAccountAgeDays || 0))
+                    .setRequired(false);
+
+                modal.addComponents(
+                    new ActionRowBuilder().addComponents(welcomeInput),
+                    new ActionRowBuilder().addComponents(leaveInput),
+                    new ActionRowBuilder().addComponents(raidInput),
+                    new ActionRowBuilder().addComponents(ageInput)
+                );
+
+                await i.showModal(modal);
+
+                try {
+                    const submitted = await i.awaitModalSubmit({
+                        filter: (m) => m.customId === 'modal_custom_settings' && m.user.id === interaction.user.id,
+                        time: 3 * 60 * 1000
+                    });
+
+                    const newWelcome = submitted.fields.getTextInputValue('input_welcome_msg').trim();
+                    const newLeave = submitted.fields.getTextInputValue('input_leave_msg').trim();
+                    const newRaid = parseInt(submitted.fields.getTextInputValue('input_raid_thresh').trim(), 10);
+                    const newAge = parseInt(submitted.fields.getTextInputValue('input_min_age').trim(), 10);
+
+                    const currW = welcomeConfig.get(guild.id) || {};
+                    welcomeConfig.set(guild.id, {
+                        ...currW,
+                        message: newWelcome || currW.message,
+                        leaveMessage: newLeave || currW.leaveMessage
+                    });
+
+                    if (!isNaN(newRaid) && newRaid >= 2 && newRaid <= 30) {
+                        updateConfig(guild.id, 'raidThreshold', newRaid);
+                    }
+                    if (!isNaN(newAge) && newAge >= 0 && newAge <= 90) {
+                        updateConfig(guild.id, 'minAccountAgeDays', newAge);
                     }
 
-                    currentPicker = null;
-
-                    const updatedEmbed = await buildSettingsEmbed(guild, client);
-                    const updatedComponents = await renderComponents();
-
-                    await i.update({
-                        embeds: [updatedEmbed],
-                        components: updatedComponents
-                    }).catch(() => { });
-
-                    return i.followUp({
-                        content: 
-                            "🛡️ **Protection Maximale à 100% Activée ! / 100% Maximum Protection Activated!**\n\n" +
-                            "• Anti-Raid : 🟢 Activé / Enabled (Seuil 4 arrivées/15s • Sourdine 1h)\n" +
-                            "• Anti-Bot Rogue : 🟢 Activé / Enabled (Expulsion immédiate des faux bots)\n" +
-                            "• Anti-Nuke : 🟢 Activé / Enabled (Protection salons, rôles et bans)\n" +
-                            "• Anti-Pub & Phishing : 🟢 Activé / Enabled (Blocage invitations et faux liens Nitro)\n" +
-                            "• Anti-Spam & Tokens : 🟢 Activé / Enabled (Anti-flood et fuites de clés)\n" +
-                            "• Mode Nuit 24/7 : 🟢 Activé / Enabled (Surveillance nocturne renforcée 23h-07h)\n" +
-                            "• Quarantaine Comptes : 🟢 Activé / Enabled (Comptes < 3 jours mis en sourdine)\n" +
-                            "• Sanctions Automatiques : 🟢 Paliers stricts (2->10m | 3->1h | 5->Ban)\n" +
-                            "• Alertes Staff : 🟢 Activées / Enabled",
+                    const nextPayload = await renderPayload();
+                    await submitted.reply({
+                        content: '✅ Réglages personnalisés enregistrés avec succès !',
                         ephemeral: true
                     }).catch(() => {});
-                }
 
-                // ⚡ CONFIGURATION RECOMMANDÉE (STANDARD)
-                else if (choice === 'opt_quick_setup') {
-                    updateConfig(guild.id, 'antiRaid', true);
-                    updateConfig(guild.id, 'antiBot', true);
-                    updateConfig(guild.id, 'antiNuke', true);
-                    updateConfig(guild.id, 'antiLink', true);
-                    updateConfig(guild.id, 'antiSpam', true);
-                    updateConfig(guild.id, 'antiMention', true);
-                    updateConfig(guild.id, 'raidThreshold', 6);
-                    updateConfig(guild.id, 'raidAction', 'timeout');
-                    updateConfig(guild.id, 'nightMode', 'auto');
-                    updateConfig(guild.id, 'warnTiers', 'standard');
-                    updateConfig(guild.id, 'minAccountAgeDays', 1);
-                    updateConfig(guild.id, 'minAgeAction', 'quarantine');
-                    updateConfig(guild.id, 'staffAlerts', true);
-
-                    currentPicker = null;
-
-                    const updatedEmbed = await buildSettingsEmbed(guild, client);
-                    const updatedComponents = await renderComponents();
-
-                    await i.update({
-                        embeds: [updatedEmbed],
-                        components: updatedComponents
-                    }).catch(() => { });
-
-                    return i.followUp({
-                        content: 
-                            "⚡ **Configuration Recommandée Activée ! / Recommended Setup Activated!**\n\n" +
-                            "• Profil standard équilibré pour serveurs communautaires.\n" +
-                            "• Balanced security baseline active on all channels.",
-                        ephemeral: true
-                    }).catch(() => {});
-                }
-
-                // BASCULES INDIVIDUELLES
-                else if (choice === 'opt_toggle_antiraid') {
-                    const cfg = getConfig(guild.id);
-                    updateConfig(guild.id, 'antiRaid', cfg.antiRaid === false ? true : false);
-                    currentPicker = null;
-                }
-                else if (choice === 'opt_toggle_antibot') {
-                    const cfg = getConfig(guild.id);
-                    updateConfig(guild.id, 'antiBot', cfg.antiBot === false ? true : false);
-                    currentPicker = null;
-                }
-                else if (choice === 'opt_toggle_antinuke') {
-                    const cfg = getConfig(guild.id);
-                    updateConfig(guild.id, 'antiNuke', cfg.antiNuke === false ? true : false);
-                    currentPicker = null;
-                }
-                else if (choice === 'opt_toggle_antilink') {
-                    const cfg = getConfig(guild.id);
-                    updateConfig(guild.id, 'antiLink', cfg.antiLink === false ? true : false);
-                    currentPicker = null;
-                }
-                else if (choice === 'opt_toggle_antispam') {
-                    const cfg = getConfig(guild.id);
-                    const nState = cfg.antiSpam === false ? true : false;
-                    updateConfig(guild.id, 'antiSpam', nState);
-                    updateConfig(guild.id, 'antiMention', nState);
-                    currentPicker = null;
-                }
-                else if (choice === 'opt_toggle_nightmode') {
-                    const cfg = getConfig(guild.id);
-                    updateConfig(guild.id, 'nightMode', cfg.nightMode ? false : 'auto');
-                    currentPicker = null;
-                }
-                else if (choice === 'opt_toggle_captcha') {
-                    const v = await vEngine.getConfig(guild.id);
-                    await vEngine.saveConfig(guild.id, { enabled: !v.enabled });
-                    currentPicker = null;
-                }
-                else if (choice === 'opt_toggle_lockdown') {
-                    const data = lockdownStore.load();
-                    if (data[guild.id]) {
-                        for (const ch of guild.channels.cache.values()) {
-                            if (ch.type === ChannelType.GuildText) {
-                                await ch.permissionOverwrites.edit(guild.roles.everyone, { SendMessages: null }).catch(() => {});
-                            }
-                        }
-                        delete data[guild.id];
-                        lockdownStore.save(data);
-                    } else {
-                        data[guild.id] = {};
-                        for (const ch of guild.channels.cache.values()) {
-                            if (ch.type === ChannelType.GuildText) {
-                                await ch.permissionOverwrites.edit(guild.roles.everyone, { SendMessages: false }).catch(() => {});
-                            }
-                        }
-                        lockdownStore.save(data);
-                    }
-                    currentPicker = null;
-                }
-
-                // SÉLECTEURS CONTEXTUELS
-                else if (choice === 'opt_pick_logs') {
-                    currentPicker = currentPicker === 'log' ? null : 'log';
-                }
-                else if (choice === 'opt_pick_role') {
-                    currentPicker = currentPicker === 'role' ? null : 'role';
-                }
-                else if (choice === 'opt_send_verify_panel') {
-                    currentPicker = currentPicker === 'verify_panel' ? null : 'verify_panel';
-                }
-                else if (choice === 'opt_pick_welcome') {
-                    currentPicker = currentPicker === 'welcome' ? null : 'welcome';
-                }
-                else if (choice === 'opt_pick_leave') {
-                    currentPicker = currentPicker === 'leave' ? null : 'leave';
-                }
-                else if (choice === 'opt_pick_tickets') {
-                    currentPicker = currentPicker === 'ticket' ? null : 'ticket';
-                }
-
-                // CYCLES DE PARAMÈTRES
-                else if (choice === 'opt_cycle_minage') {
-                    const cfg = getConfig(guild.id);
-                    const current = cfg.minAccountAgeDays || 0;
-                    const steps = [0, 1, 3, 7, 14];
-                    const next = steps[(steps.indexOf(current) + 1) % steps.length];
-                    updateConfig(guild.id, 'minAccountAgeDays', next);
-                    currentPicker = null;
-                }
-                else if (choice === 'opt_toggle_minage_action') {
-                    const cfg = getConfig(guild.id);
-                    updateConfig(guild.id, 'minAgeAction', cfg.minAgeAction === 'kick' ? 'quarantine' : 'kick');
-                    currentPicker = null;
-                }
-                else if (choice === 'opt_cycle_raid_thresh') {
-                    const cfg = getConfig(guild.id);
-                    const current = cfg.raidThreshold || 6;
-                    const next = current === 6 ? 4 : (current === 4 ? 2 : 6);
-                    updateConfig(guild.id, 'raidThreshold', next);
-                    currentPicker = null;
-                }
-                else if (choice === 'opt_toggle_warntiers') {
-                    const cfg = getConfig(guild.id);
-                    updateConfig(guild.id, 'warnTiers', cfg.warnTiers === 'strict' ? 'standard' : 'strict');
-                    currentPicker = null;
-                }
-
-                // STATUT EN DIRECT
-                else if (choice === 'opt_view_status') {
-                    const statusDashboard = require('../modules/statusDashboard');
-                    const statusEmbed = statusDashboard.buildStatusEmbed(client);
-                    return i.reply({
-                        embeds: [statusEmbed],
-                        ephemeral: true
-                    }).catch(() => {});
-                }
-
-                // CHANGELOG
-                else if (choice === 'opt_view_changelog') {
-                    const changelog = require('../modules/changelog');
-                    const commitInfo = await changelog.getLatestCommitDetails();
-                    const embed = changelog.buildChangelogEmbed(commitInfo, client);
-                    const buttons = changelog.getChangelogButtons();
-                    return i.reply({
-                        embeds: [embed],
-                        components: [buttons],
-                        ephemeral: true
-                    }).catch(() => {});
-                }
-
-                // RÉINITIALISATION
-                else if (choice === 'opt_reset_default') {
-                    updateConfig(guild.id, 'antiRaid', true);
-                    updateConfig(guild.id, 'antiBot', true);
-                    updateConfig(guild.id, 'antiNuke', true);
-                    updateConfig(guild.id, 'antiLink', true);
-                    updateConfig(guild.id, 'antiSpam', true);
-                    updateConfig(guild.id, 'antiMention', true);
-                    updateConfig(guild.id, 'raidThreshold', 6);
-                    updateConfig(guild.id, 'raidAction', 'timeout');
-                    updateConfig(guild.id, 'nightMode', 'auto');
-                    updateConfig(guild.id, 'warnTiers', 'standard');
-                    updateConfig(guild.id, 'minAccountAgeDays', 0);
-                    currentPicker = null;
+                    return await interaction.editReply(nextPayload).catch(() => {});
+                } catch (modalErr) {
+                    return;
                 }
             }
 
-            // ==========================================
-            // 2. CHOIX DANS LES SÉLECTEURS CONTEXTUELS (Pickers)
-            // ==========================================
+            // 4. ACTIONS DE L'ONGLET GÉNÉRAL
+            if (id === 'btn_mod_lang') {
+                const cfg = getConfig(guild.id);
+                updateConfig(guild.id, 'lang', cfg.lang === 'en' ? 'fr' : 'en');
+            } else if (id === 'btn_mod_prefix') {
+                const cfg = getConfig(guild.id);
+                updateConfig(guild.id, 'messageCommands', !cfg.messageCommands);
+            } else if (id === 'btn_mod_perms') {
+                return await i.reply({
+                    content: '🔑 **Permissions & Sécurité :**\n• Seuls les membres avec la permission `Administrateur` ont accès à ce panneau.\n• Toutes les commandes s\'exécutent via les Slash Commands natives de Discord.',
+                    ephemeral: true
+                }).catch(() => {});
+            } else if (id === 'btn_mod_tz') {
+                const timezones = ['UTC+1 · Europe/Paris (Automatique)', 'UTC+0 · GMT', 'UTC-5 · EST'];
+                const cfg = getConfig(guild.id);
+                const idx = timezones.indexOf(cfg.timezone || timezones[0]);
+                const nextTz = timezones[(idx + 1) % timezones.length];
+                updateConfig(guild.id, 'timezone', nextTz);
+            }
+
+            // 5. ACTIONS DE L'ONGLET ARRIVÉES
+            else if (id === 'btn_toggle_captcha') {
+                const v = await vEngine.getConfig(guild.id);
+                await vEngine.saveConfig(guild.id, { enabled: !v.enabled });
+            } else if (id === 'btn_pick_role') {
+                currentPicker = currentPicker === 'role' ? null : 'role';
+            } else if (id === 'btn_pick_welcome') {
+                currentPicker = currentPicker === 'welcome' ? null : 'welcome';
+            } else if (id === 'btn_pick_leave') {
+                currentPicker = currentPicker === 'leave' ? null : 'leave';
+            }
+
+            // 6. ACTIONS DE L'ONGLET PROTECTION
+            else if (id === 'btn_cycle_raid') {
+                const cfg = getConfig(guild.id);
+                const current = cfg.raidThreshold || 6;
+                const next = current === 6 ? 4 : (current === 4 ? 2 : 6);
+                updateConfig(guild.id, 'raidThreshold', next);
+                updateConfig(guild.id, 'antiRaid', true);
+            } else if (id === 'btn_toggle_links') {
+                const cfg = getConfig(guild.id);
+                updateConfig(guild.id, 'antiLink', cfg.antiLink === false ? true : false);
+            } else if (id === 'btn_toggle_spam') {
+                const cfg = getConfig(guild.id);
+                const n = cfg.antiSpam === false ? true : false;
+                updateConfig(guild.id, 'antiSpam', n);
+                updateConfig(guild.id, 'antiMention', n);
+            } else if (id === 'btn_toggle_bot') {
+                const cfg = getConfig(guild.id);
+                const n = cfg.antiBot === false ? true : false;
+                updateConfig(guild.id, 'antiBot', n);
+                updateConfig(guild.id, 'antiNuke', n);
+            }
+
+            // 7. ACTIONS DE L'ONGLET MODÉRATION
+            else if (id === 'btn_pick_logs') {
+                currentPicker = currentPicker === 'log' ? null : 'log';
+            } else if (id === 'btn_toggle_warntiers') {
+                const cfg = getConfig(guild.id);
+                updateConfig(guild.id, 'warnTiers', cfg.warnTiers === 'strict' ? 'standard' : 'strict');
+            } else if (id === 'btn_toggle_lockdown') {
+                const data = lockdownStore.load();
+                if (data[guild.id]) {
+                    for (const ch of guild.channels.cache.values()) {
+                        if (ch.type === ChannelType.GuildText) {
+                            await ch.permissionOverwrites.edit(guild.roles.everyone, { SendMessages: null }).catch(() => {});
+                        }
+                    }
+                    delete data[guild.id];
+                    lockdownStore.save(data);
+                } else {
+                    data[guild.id] = {};
+                    for (const ch of guild.channels.cache.values()) {
+                        if (ch.type === ChannelType.GuildText) {
+                            await ch.permissionOverwrites.edit(guild.roles.everyone, { SendMessages: false }).catch(() => {});
+                        }
+                    }
+                    lockdownStore.save(data);
+                }
+            } else if (id === 'btn_toggle_alerts') {
+                const cfg = getConfig(guild.id);
+                updateConfig(guild.id, 'staffAlerts', cfg.staffAlerts === false ? true : false);
+            }
+
+            // 8. ACTIONS DE L'ONGLET UTILITAIRES
+            else if (id === 'btn_pick_tickets') {
+                currentPicker = currentPicker === 'ticket' ? null : 'ticket';
+            } else if (id === 'btn_full_100') {
+                updateConfig(guild.id, 'antiRaid', true);
+                updateConfig(guild.id, 'antiBot', true);
+                updateConfig(guild.id, 'antiNuke', true);
+                updateConfig(guild.id, 'antiLink', true);
+                updateConfig(guild.id, 'antiSpam', true);
+                updateConfig(guild.id, 'antiMention', true);
+                updateConfig(guild.id, 'raidThreshold', 4);
+                updateConfig(guild.id, 'nightMode', 'auto');
+                updateConfig(guild.id, 'warnTiers', 'strict');
+                updateConfig(guild.id, 'staffAlerts', true);
+
+                const v = await vEngine.getConfig(guild.id);
+                if (v.roleId) {
+                    await vEngine.saveConfig(guild.id, { enabled: true });
+                }
+                currentPicker = null;
+            } else if (id === 'btn_deploy_verify') {
+                currentPicker = currentPicker === 'verify_panel' ? null : 'verify_panel';
+            } else if (id === 'btn_reset_default') {
+                updateConfig(guild.id, 'antiRaid', true);
+                updateConfig(guild.id, 'antiBot', true);
+                updateConfig(guild.id, 'antiNuke', true);
+                updateConfig(guild.id, 'antiLink', true);
+                updateConfig(guild.id, 'antiSpam', true);
+                updateConfig(guild.id, 'antiMention', true);
+                updateConfig(guild.id, 'raidThreshold', 6);
+                updateConfig(guild.id, 'warnTiers', 'standard');
+                currentPicker = null;
+            }
+
+            // 9. CHOIX DANS LES MENUS DÉROULANTS PICKERS
             else if (id === 'picker_select_log' && i.values?.length) {
                 updateConfig(guild.id, 'logChannel', i.values[0]);
                 currentPicker = null;
-                i.followUp({ content: `✅ Salon de logs défini sur <#${i.values[0]}> ! / Audit logs channel set to <#${i.values[0]}>!`, ephemeral: true }).catch(() => {});
-            }
-            else if (id === 'picker_select_role' && i.values?.length) {
+            } else if (id === 'picker_select_role' && i.values?.length) {
                 updateConfig(guild.id, 'verifiedRole', i.values[0]);
                 await vEngine.saveConfig(guild.id, { roleId: i.values[0], enabled: true });
                 currentPicker = null;
-                i.followUp({ content: `✅ Rôle vérifié défini sur <@&${i.values[0]}> ! / Verified role set to <@&${i.values[0]}>!`, ephemeral: true }).catch(() => {});
-            }
-            else if (id === 'picker_select_welcome' && i.values?.length) {
+            } else if (id === 'picker_select_welcome' && i.values?.length) {
                 const existing = welcomeConfig.get(guild.id) || {};
                 welcomeConfig.set(guild.id, { ...existing, channelId: i.values[0], enabled: true });
                 currentPicker = null;
-                i.followUp({ content: `✅ Salon de bienvenue défini sur <#${i.values[0]}> ! / Welcome channel set to <#${i.values[0]}>!`, ephemeral: true }).catch(() => {});
-            }
-            else if (id === 'picker_select_leave' && i.values?.length) {
+            } else if (id === 'picker_select_leave' && i.values?.length) {
                 const existing = welcomeConfig.get(guild.id) || {};
                 welcomeConfig.set(guild.id, { ...existing, leaveChannelId: i.values[0], leaveEnabled: true });
                 currentPicker = null;
-                i.followUp({ content: `✅ Salon des départs défini sur <#${i.values[0]}> ! / Leave channel set to <#${i.values[0]}>!`, ephemeral: true }).catch(() => {});
-            }
-            else if (id === 'picker_select_verify_panel' && i.values?.length) {
+            } else if (id === 'picker_select_ticket' && i.values?.length) {
+                updateConfig(guild.id, 'ticketCategory', i.values[0]);
+                currentPicker = null;
+            } else if (id === 'picker_select_verify_panel' && i.values?.length) {
                 const targetCh = guild.channels.cache.get(i.values[0]);
                 if (targetCh && targetCh.isTextBased()) {
                     await vEngine.sendVerificationPanel(targetCh);
-                    i.followUp({ content: `✅ Panneau de vérification Captcha déployé dans <#${targetCh.id}> ! / Verification panel successfully deployed!`, ephemeral: true }).catch(() => {});
                 }
                 currentPicker = null;
             }
-            else if (id === 'picker_select_ticket' && i.values?.length) {
-                updateConfig(guild.id, 'ticketCategory', i.values[0]);
-                currentPicker = null;
-                i.followUp({ content: `✅ Catégorie des tickets définie sur <#${i.values[0]}> ! / Ticket category set to <#${i.values[0]}>!`, ephemeral: true }).catch(() => {});
-            }
 
-            // MISE À JOUR VISUELLE DIRECTE EN TEMPS RÉEL
-            const updatedEmbed = await buildSettingsEmbed(guild, client);
-            const updatedComponents = await renderComponents();
-
-            await i.update({
-                embeds: [updatedEmbed],
-                components: updatedComponents
-            }).catch(() => {});
+            // MISE À JOUR VISUELLE IMMÉDIATE DU PANNEAU
+            const nextPayload = await renderPayload();
+            return await i.update(nextPayload).catch(() => {});
         });
     }
 };
