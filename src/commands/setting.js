@@ -1,8 +1,8 @@
-const { 
-    SlashCommandBuilder, 
-    PermissionFlagsBits, 
-    EmbedBuilder, 
-    ActionRowBuilder, 
+const {
+    SlashCommandBuilder,
+    PermissionFlagsBits,
+    EmbedBuilder,
+    ActionRowBuilder,
     StringSelectMenuBuilder,
     StringSelectMenuOptionBuilder,
     ChannelSelectMenuBuilder,
@@ -75,7 +75,7 @@ async function buildSettingsEmbed(guild, client) {
     };
     const raidAction = raidActionNames[config.raidAction || 'timeout'];
 
-    const nightModeDesc = config.nightMode 
+    const nightModeDesc = config.nightMode
         ? (config.nightMode === true ? "🟢 Permanent (24/7)" : "🟢 Auto (23h-07h)")
         : "🔴 Désactivé / Disabled";
 
@@ -112,7 +112,7 @@ async function buildSettingsEmbed(guild, client) {
         .addFields(
             {
                 name: "🛡️ Boucliers Actifs 24/7 / Active Security Shields",
-                value: 
+                value:
                     `• **Anti-Raid :** ${config.antiRaid !== false ? `🟢 Activé / Enabled (${raidThreshold} arrivées/15s • ${raidAction})` : '🔴 Désactivé / Disabled'}\n` +
                     `• **Anti-Bot Rogue :** ${config.antiBot !== false ? '🟢 Activé / Enabled (Expulsion auto / Auto-kick)' : '🔴 Désactivé / Disabled'}\n` +
                     `• **Anti-Nuke :** ${config.antiNuke !== false ? '🟢 Activé / Enabled (Salons, Rôles, Bans)' : '🔴 Désactivé / Disabled'}\n` +
@@ -123,7 +123,7 @@ async function buildSettingsEmbed(guild, client) {
             },
             {
                 name: "🚪 Arrivées & Captcha / Joins & Verification",
-                value: 
+                value:
                     `• **Captcha Interactif :** ${vConf?.enabled ? '🟢 Activé / Enabled' : '🔴 Désactivé / Disabled'}\n` +
                     `• **Rôle Vérifié / Role :** ${roleText}\n` +
                     `• **Âge Minimum / Min Age :** ${minAgeText}\n` +
@@ -133,7 +133,7 @@ async function buildSettingsEmbed(guild, client) {
             },
             {
                 name: "📜 Modération & Salons / Audit & Channels",
-                value: 
+                value:
                     `• **Salon de Logs / Logs :** ${logText}\n` +
                     `• **Paliers Warns :** ${warnTiersText}\n` +
                     `• **État Salons / Lockdown :** ${lockdownText}\n` +
@@ -434,7 +434,7 @@ module.exports = {
                     await i.update({
                         embeds: [updatedEmbed],
                         components: updatedComponents
-                    }).catch(() => {});
+                    }).catch(() => { });
 
                     return i.followUp({
                         content: 
@@ -476,7 +476,7 @@ module.exports = {
                     await i.update({
                         embeds: [updatedEmbed],
                         components: updatedComponents
-                    }).catch(() => {});
+                    }).catch(() => { });
 
                     return i.followUp({
                         content: 

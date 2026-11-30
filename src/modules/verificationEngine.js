@@ -97,17 +97,23 @@ module.exports = {
         const captcha = this.generateCaptcha();
         
         const embed = new EmbedBuilder()
-            .setTitle('🛡️ Vérification de Sécurité')
-            .setDescription(`Bienvenue sur **${member.guild.name}** !\n\nPour obtenir l'accès aux salons, clique sur le bouton ci-dessous et saisis le code de sécurité :\n\n# \`${captcha}\`\n\n*(Ce code est sensible à la casse)*`)
+            .setTitle('🛡️ Vérification de Sécurité / Security Verification')
+            .setDescription(
+                `👋 Bienvenue sur **${member.guild.name}** ! / *Welcome!*\n\n` +
+                `Pour obtenir l'accès aux salons, clique sur le bouton ci-dessous et saisis le code de sécurité :\n` +
+                `*To get access to the server, click the button below and enter the security code:*\n\n` +
+                `# \`${captcha}\`\n\n` +
+                `*(Ce code est sensible à la casse / Case-sensitive)*`
+            )
             .setColor('#5865F2')
             .setThumbnail(member.guild.iconURL({ dynamic: true }))
-            .setFooter({ text: 'Système de Sécurité & Vérification' })
+            .setFooter({ text: 'Système de Sécurité & Vérification • Verification Core' })
             .setTimestamp();
 
         const row = new ActionRowBuilder().addComponents(
             new ButtonBuilder()
                 .setCustomId(`verify_btn_${captcha}`)
-                .setLabel('Saisir le code')
+                .setLabel('Saisir le code / Enter Code')
                 .setStyle(ButtonStyle.Success)
                 .setEmoji('🔐')
         );
@@ -228,8 +234,11 @@ module.exports = {
 
             const successEmbed = new EmbedBuilder()
                 .setColor(0x2ecc71)
-                .setTitle("✅ Vérification Réussie")
-                .setDescription(`Félicitations, tu as été vérifié avec succès et as reçu le rôle **${role.name}** ! Tu as désormais accès au serveur.`)
+                .setTitle("✅ Vérification Réussie / Verification Successful")
+                .setDescription(
+                    `Félicitations, tu as été vérifié avec succès et as reçu le rôle **${role.name}** !\n` +
+                    `*Congratulations, you have been verified and granted the **${role.name}** role! Welcome to the server.*`
+                )
                 .setTimestamp();
 
             await interaction.reply({ embeds: [successEmbed], ephemeral: true });

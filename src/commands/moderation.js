@@ -187,9 +187,9 @@ module.exports = {
 
             const successEmbed = new EmbedBuilder()
                 .setColor(0x2ecc71)
-                .setTitle("✅ Membre Banni")
-                .setDescription(`**${targetUser.tag}** (\`${targetUser.id}\`) a été banni avec succès.`)
-                .addFields({ name: "📝 Raison", value: reason })
+                .setTitle("🔨 Membre Banni / Member Banned")
+                .setDescription(`**${targetUser.tag}** (\`${targetUser.id}\`) a été banni avec succès / has been successfully banned.`)
+                .addFields({ name: "📝 Raison / Reason", value: reason })
                 .setTimestamp();
 
             await interaction.reply({ embeds: [successEmbed], ephemeral: true });
@@ -246,9 +246,9 @@ module.exports = {
 
             const successEmbed = new EmbedBuilder()
                 .setColor(0x2ecc71)
-                .setTitle("✅ Membre Expulsé")
-                .setDescription(`**${targetUser.tag}** a été expulsé avec succès.`)
-                .addFields({ name: "📝 Raison", value: reason })
+                .setTitle("👢 Membre Expulsé / Member Kicked")
+                .setDescription(`**${targetUser.tag}** a été expulsé avec succès / has been successfully kicked.`)
+                .addFields({ name: "📝 Raison / Reason", value: reason })
                 .setTimestamp();
 
             await interaction.reply({ embeds: [successEmbed], ephemeral: true });
@@ -289,9 +289,9 @@ module.exports = {
 
             const successEmbed = new EmbedBuilder()
                 .setColor(0x2ecc71)
-                .setTitle("🔇 Membre Mis en Sourdine")
-                .setDescription(`**${targetUser.tag}** a été mute pendant **${minutes} minute(s)**.`)
-                .addFields({ name: "📝 Raison", value: reason })
+                .setTitle("🔇 Membre Mis en Sourdine / Member Timed Out")
+                .setDescription(`**${targetUser.tag}** a été mute pendant **${minutes} minute(s)** / timed out for **${minutes}m**.`)
+                .addFields({ name: "📝 Raison / Reason", value: reason })
                 .setTimestamp();
 
             await interaction.reply({ embeds: [successEmbed], ephemeral: true });
@@ -328,8 +328,8 @@ module.exports = {
 
             const successEmbed = new EmbedBuilder()
                 .setColor(0x2ecc71)
-                .setTitle("🔊 Sourdine Levée")
-                .setDescription(`**${targetUser.tag}** n'est plus en sourdine.`)
+                .setTitle("🔊 Sourdine Levée / Timeout Removed")
+                .setDescription(`La parole a été rendue à **${targetUser.tag}** / **${targetUser.tag}** can speak again.`)
                 .setTimestamp();
 
             await interaction.reply({ embeds: [successEmbed], ephemeral: true });

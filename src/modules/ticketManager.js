@@ -83,34 +83,37 @@ module.exports = {
             // 3. Embed de bienvenue à l'intérieur du salon
             const welcomeEmbed = new EmbedBuilder()
                 .setColor(0x5865F2)
-                .setTitle(`🎫 Ticket de ${interaction.user.username}`)
+                .setTitle(`🎫 Ticket • ${interaction.user.username}`)
                 .setThumbnail(interaction.user.displayAvatarURL({ dynamic: true }))
                 .setDescription(
-                    `Bonjour ${interaction.user},\n` +
-                    `Bienvenue dans ton ticket de support ! Explique ton problème ou ta question en détail.\n` +
-                    `Un membre de notre équipe de modération va te répondre rapidement.\n\n` +
-                    `**🔧 Outils d'administration :**\n` +
-                    `🙋‍♂️ **Prendre en charge** : S'assigner le ticket en tant que staff.\n` +
-                    `🔒 **Fermer** : Clôturer proprement le ticket.\n` +
-                    `📂 **Logs** : Télécharger la transcription du ticket.`
+                    `👋 Bonjour ${interaction.user} / *Hello*,\n\n` +
+                    `🇫🇷 **Bienvenue dans ton ticket de support !**\n` +
+                    `Explique ta demande en détail. Un membre du staff va te répondre rapidement.\n\n` +
+                    `🇬🇧 **Welcome to your support ticket!**\n` +
+                    `Please describe your inquiry in detail. A staff member will respond shortly.\n\n` +
+                    `━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\n` +
+                    `🔧 **Actions rapides / Quick tools :**\n` +
+                    `• 🙋‍♂️ **Prendre en charge / Claim** : S'assigner le ticket\n` +
+                    `• 🔒 **Fermer / Close** : Clôturer le salon\n` +
+                    `• 📂 **Transcription / Logs** : Télécharger l'historique`
                 )
-                .setFooter({ text: "Système de Support & Tickets", iconURL: client.user.displayAvatarURL() })
+                .setFooter({ text: "Système de Support & Tickets • Support Core", iconURL: client.user.displayAvatarURL() })
                 .setTimestamp();
 
             const row = new ActionRowBuilder().addComponents(
                 new ButtonBuilder()
                     .setCustomId('claim_ticket')
-                    .setLabel('Prendre en charge')
+                    .setLabel('Prendre en charge / Claim')
                     .setStyle(ButtonStyle.Success)
                     .setEmoji('🙋‍♂️'),
                 new ButtonBuilder()
                     .setCustomId('close_ticket')
-                    .setLabel('Fermer le ticket')
+                    .setLabel('Fermer / Close')
                     .setStyle(ButtonStyle.Danger)
                     .setEmoji('🔒'),
                 new ButtonBuilder()
                     .setCustomId('save_logs')
-                    .setLabel('Logs')
+                    .setLabel('Transcription / Logs')
                     .setStyle(ButtonStyle.Secondary)
                     .setEmoji('📂')
             );
