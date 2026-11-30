@@ -141,14 +141,42 @@ function loadEvents() {
 }
 
 // =========================
-// 🧠 ANTI CRASH
+// 🧠 ANTI CRASH & SENTINEL LOGS
 // =========================
 process.on("unhandledRejection", (reason) => {
     log.err("Unhandled Rejection", reason);
+    try {
+        const { sendErrorLog } = require('./modules/errorLogger');
+        sendErrorLog(client, {
+            title: "Rejet de promesse non géré (Unhandled Rejection)",
+            error: reason instanceof Error ? reason : new Error(String(reason)),
+            context: "Node Process (unhandledRejection)"
+        });
+    } catch {}
 });
 
 process.on("uncaughtException", (err) => {
     log.err("Uncaught Exception", err);
+    try {
+        const { sendErrorLog } = require('./modules/errorLogger');
+        sendErrorLog(client, {
+            title: "Exception non interceptée (Uncaught Exception)",
+            error: err,
+            context: "Node Process (uncaughtException)"
+        });
+    } catch {}
+});
+
+client.on("error", (err) => {
+    log.err("Discord Client Error", err);
+    try {
+        const { sendErrorLog } = require('./modules/errorLogger');
+        sendErrorLog(client, {
+            title: "Erreur Client Discord",
+            error: err,
+            context: "Discord.js Client"
+        });
+    } catch {}
 });
 
 // =========================

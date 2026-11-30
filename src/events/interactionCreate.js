@@ -179,23 +179,11 @@ function safeReply(interaction, content) {
 // 📊 ERROR LOG SYSTEM
 // =========================
 function sendErrorLog(client, interaction, error) {
-
-  const logChannelId = process.env.ERROR_LOG_CHANNEL;
-  if (!logChannelId) return;
-
-  const channel = client.channels.cache.get(logChannelId);
-  if (!channel) return;
-
-  const embed = new EmbedBuilder()
-    .setColor(0xe74c3c)
-    .setTitle("❌ Erreur commande")
-    .addFields(
-      { name: "Commande", value: interaction.commandName, inline: true },
-      { name: "Utilisateur", value: interaction.user.tag, inline: true },
-      { name: "Serveur", value: interaction.guild?.name || "DM", inline: true },
-      { name: "Erreur", value: `\`\`\`${error.message.slice(0, 1000)}\`\`\`` }
-    )
-    .setTimestamp();
-
-  channel.send({ embeds: [embed] }).catch(() => {});
+  const { sendErrorLog: logToChannel } = require('../modules/errorLogger');
+  logToChannel(client, {
+    title: `Erreur Commande /${interaction?.commandName || 'inconnue'}`,
+    error,
+    context: `SlashCommand /${interaction?.commandName}`,
+    interaction
+  });
 }
