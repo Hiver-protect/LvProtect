@@ -738,6 +738,135 @@ async function handleMessageUpdate(oldMsg, newMsg, client) {
     await sendSecurityLog(newMsg.guild, editEmbed, client);
 }
 
+/**
+ * 9. CALCULATE SECURITY SCORE & DEFENSE POSTURE (0 - 100)
+ */
+function calculateSecurityScore(guild) {
+    if (!guild) return { score: 0, grade: 'F', color: 0xED4245, checks: [] };
+    const config = getConfig(guild.id) || {};
+    const checks = [];
+    let score = 0;
+
+    // 1. Anti-Raid 24/7 (20 pts)
+    const antiraidActive = config.antiRaid !== false;
+    checks.push({
+        id: 'antiraid',
+        titleFr: 'Bouclier Anti-Raid 24/7',
+        titleEn: 'Anti-Raid Shield 24/7',
+        points: antiraidActive ? 20 : 0,
+        max: 20,
+        active: antiraidActive,
+        detailFr: antiraidActive ? `Seuil : ${config.raidThreshold || 6} arrivées / 15s` : 'Désactivé',
+        detailEn: antiraidActive ? `Threshold: ${config.raidThreshold || 6} joins / 15s` : 'Disabled'
+    });
+    if (antiraidActive) score += 20;
+
+    // 2. Pot de Miel / Honeypot (20 pts)
+    const hpActive = Boolean(config.honeypotChannel && guild.channels.cache.has(config.honeypotChannel));
+    checks.push({
+        id: 'honeypot',
+        titleFr: 'Piège Pot de Miel (Honeypot)',
+        titleEn: 'Honeypot Trap Channel',
+        points: hpActive ? 20 : 0,
+        max: 20,
+        active: hpActive,
+        detailFr: hpActive ? `<#${config.honeypotChannel}> (${config.honeypotAction || 'ban'})` : 'Non configuré (/honeypot)',
+        detailEn: hpActive ? `<#${config.honeypotChannel}> (${config.honeypotAction || 'ban'})` : 'Not configured (/honeypot)'
+    });
+    if (hpActive) score += 20;
+
+    // 3. Captcha / Verification Engine (15 pts)
+    let vActive = false;
+    try {
+        const vConfig = require('./verificationEngine');
+        const fs = require('fs');
+        const p = require('path').join(process.cwd(), 'data', 'verification_config.json');
+        if (fs.existsSync(p)) {
+            const vData = JSON.parse(fs.readFileSync(p, 'utf8') || '{}');
+            const c = vData[guild.id];
+            if (c?.enabled !== false && (c?.roleId || config.verifiedRole)) vActive = true;
+        } else if (config.verifiedRole) {
+            vActive = true;
+        }
+    } catch {}
+    checks.push({
+        id: 'captcha',
+        titleFr: 'Vérification Captcha à l\'arrivée',
+        titleEn: 'Entry Captcha Verification',
+        points: vActive ? 15 : 0,
+        max: 15,
+        active: vActive,
+        detailFr: vActive ? 'Vérification obligatoire active' : 'Désactivé (/setting)',
+        detailEn: vActive ? 'Mandatory verification active' : 'Disabled (/setting)'
+    });
+    if (vActive) score += 15;
+
+    // 4. Audit & Security Log Channel (15 pts)
+    const logActive = Boolean(config.logChannel && guild.channels.cache.has(config.logChannel));
+    checks.push({
+        id: 'logs',
+        titleFr: 'Registre de Logs & Audit de Sécurité',
+        titleEn: 'Security & Audit Logs Channel',
+        points: logActive ? 15 : 0,
+        max: 15,
+        active: logActive,
+        detailFr: logActive ? `<#${config.logChannel}>` : 'Non configuré (/setting)',
+        detailEn: logActive ? `<#${config.logChannel}>` : 'Not configured (/setting)'
+    });
+    if (logActive) score += 15;
+
+    // 5. Anti-Bot Rogue & Nuke (10 pts)
+    const antibotActive = config.antiBot !== false;
+    checks.push({
+        id: 'antibot',
+        titleFr: 'Anti-Bot Non Invité & Anti-Nuke',
+        titleEn: 'Anti-Rogue Bot & Anti-Nuke',
+        points: antibotActive ? 10 : 0,
+        max: 10,
+        active: antibotActive,
+        detailFr: antibotActive ? 'Verrouillé (Expulsion auto)' : 'Désactivé',
+        detailEn: antibotActive ? 'Locked (Auto-kick rogue bots)' : 'Disabled'
+    });
+    if (antibotActive) score += 10;
+
+    // 6. Anti-Phishing & Anti-Scam Links (10 pts)
+    const antilinkActive = config.antiLink !== false;
+    checks.push({
+        id: 'antilink',
+        titleFr: 'Filtre Phishing & Scams Nitro/Token',
+        titleEn: 'Anti-Phishing & Token/Nitro Scams',
+        points: antilinkActive ? 10 : 0,
+        max: 10,
+        active: antilinkActive,
+        detailFr: antilinkActive ? 'Filtrage strict 24/7' : 'Désactivé',
+        detailEn: antilinkActive ? 'Strict 24/7 link filtering' : 'Disabled'
+    });
+    if (antilinkActive) score += 10;
+
+    // 7. Mode Nuit Vigilance 24/7 (10 pts)
+    const nightActive = Boolean(config.nightMode);
+    checks.push({
+        id: 'nightmode',
+        titleFr: 'Mode Nuit Vigilance 24/7',
+        titleEn: 'Night Mode 24/7 Watchdog',
+        points: nightActive ? 10 : 0,
+        max: 10,
+        active: nightActive,
+        detailFr: nightActive ? (config.nightMode === 'auto' ? 'Automatique (23h-07h)' : 'Actif 24/7') : 'Désactivé (/setting)',
+        detailEn: nightActive ? (config.nightMode === 'auto' ? 'Automatic (11 PM - 7 AM)' : 'Always active') : 'Disabled (/setting)'
+    });
+    if (nightActive) score += 10;
+
+    let grade = 'F';
+    let color = 0xED4245;
+    if (score >= 90) { grade = 'S'; color = 0x2ecc71; }
+    else if (score >= 75) { grade = 'A'; color = 0x2ecc71; }
+    else if (score >= 55) { grade = 'B'; color = 0xf1c40f; }
+    else if (score >= 35) { grade = 'C'; color = 0xe67e22; }
+
+    return { score, grade, color, checks };
+}
+
 module.exports = {
     handleBotAdd,
     handleMemberJoin,
@@ -751,5 +880,6 @@ module.exports = {
     sendSecurityLog,
     neutralizeAttacker,
     isStaff,
-    isNightModeActive
+    isNightModeActive,
+    calculateSecurityScore
 };

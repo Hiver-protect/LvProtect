@@ -140,6 +140,36 @@ async function handleButton(interaction, client) {
       return await statusDashboard.handleRefreshButton(interaction, client);
     }
 
+    // --- GESTIONNAIRE AUDIT DE SÉCURITÉ ---
+    if (id === 'btn_audit_refresh') {
+      const securityCmd = require('../commands/security');
+      const embed = securityCmd.buildAuditEmbed(interaction.guild, client);
+      const row = securityCmd.buildAuditButtons(interaction.guild);
+      return await interaction.update({ embeds: [embed], components: [row] }).catch(() => {});
+    }
+
+    if (id === 'btn_audit_fullshield') {
+      const { updateConfig } = require('../modules/guildConfig');
+      const { getLanguage } = require('../modules/i18n');
+      const isEn = (getLanguage(interaction.guild.id) === 'en');
+      updateConfig(interaction.guild.id, 'antiRaid', true);
+      updateConfig(interaction.guild.id, 'raidThreshold', 4);
+      updateConfig(interaction.guild.id, 'antiBot', true);
+      updateConfig(interaction.guild.id, 'antiLink', true);
+      updateConfig(interaction.guild.id, 'antiSpam', true);
+      updateConfig(interaction.guild.id, 'warnTiers', 'strict');
+      updateConfig(interaction.guild.id, 'nightMode', 'auto');
+
+      const securityCmd = require('../commands/security');
+      const embed = securityCmd.buildAuditEmbed(interaction.guild, client);
+      const row = securityCmd.buildAuditButtons(interaction.guild);
+      await interaction.reply({
+        content: isEn ? "🛡️ Full Shield 100% successfully activated!" : "🛡️ Bouclier Full Shield 100% activé avec succès !",
+        ephemeral: true
+      }).catch(() => {});
+      return await interaction.message.edit({ embeds: [embed], components: [row] }).catch(() => {});
+    }
+
   } catch (error) {
     console.error("❌ Erreur lors du clic sur le bouton :", error);
     return safeReply(interaction, "❌ Impossible de traiter cette action pour le moment.");

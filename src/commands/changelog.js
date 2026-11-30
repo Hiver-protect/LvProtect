@@ -1,19 +1,22 @@
 const { SlashCommandBuilder, PermissionFlagsBits } = require('discord.js');
 const changelog = require('../modules/changelog');
+const { getLanguage } = require('../modules/i18n');
 
 module.exports = {
     data: new SlashCommandBuilder()
         .setName('changelog')
-        .setDescription('Afficher ou diffuser les dernières nouveautés du bot')
+        .setDescription('Afficher ou diffuser les dernières nouveautés du bot / View or broadcast updates')
         .addSubcommand(sub =>
             sub.setName('afficher')
-                .setDescription('Afficher le journal des modifications en français et anglais'))
+                .setDescription('Afficher le journal des modifications en direct / Display changelog'))
         .addSubcommand(sub =>
             sub.setName('publier')
-                .setDescription('Diffuser le changelog en direct dans le salon officiel')),
+                .setDescription('Diffuser le changelog en direct dans le salon officiel / Broadcast to official channel')),
 
     async execute(interaction, client) {
         const sub = interaction.options.getSubcommand();
+        const guild = interaction.guild;
+        const isEn = (getLanguage(guild?.id) === 'en');
 
         if (sub === 'afficher') {
             const commitInfo = await changelog.getLatestCommitDetails();
@@ -30,7 +33,9 @@ module.exports = {
         if (sub === 'publier') {
             if (!interaction.member.permissions.has(PermissionFlagsBits.Administrator)) {
                 return interaction.reply({
-                    content: "❌ Tu dois être administrateur pour diffuser le changelog officiel.",
+                    content: isEn 
+                        ? "❌ You must be a server Administrator to broadcast the official changelog." 
+                        : "❌ Tu dois être administrateur pour diffuser le changelog officiel.",
                     ephemeral: true
                 });
             }
@@ -40,11 +45,15 @@ module.exports = {
 
             if (res.sent) {
                 return interaction.editReply({
-                    content: `✅ **Changelog diffusé avec succès !**\n• Salon : <#${changelog.CHANGELOG_CHANNEL_ID}>\n• Version : \`${res.commit}\``
+                    content: isEn
+                        ? `✅ **Changelog successfully broadcasted!**\n• Channel: <#${changelog.CHANGELOG_CHANNEL_ID}>\n• Release: \`${res.commit}\``
+                        : `✅ **Changelog diffusé avec succès !**\n• Salon : <#${changelog.CHANGELOG_CHANNEL_ID}>\n• Version : \`${res.commit}\``
                 });
             } else {
                 return interaction.editReply({
-                    content: `❌ Échec de la diffusion : \`${res.reason || res.error}\`\nVérifiez que le bot a accès au salon <#${changelog.CHANGELOG_CHANNEL_ID}>.`
+                    content: isEn
+                        ? `❌ Broadcast failed: \`${res.reason || res.error}\`\nEnsure the bot has permission to write in <#${changelog.CHANGELOG_CHANNEL_ID}>.`
+                        : `❌ Échec de la diffusion : \`${res.reason || res.error}\`\nVérifiez que le bot a accès au salon <#${changelog.CHANGELOG_CHANNEL_ID}>.`
                 });
             }
         }

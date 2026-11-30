@@ -8,11 +8,12 @@ const {
     ChannelType 
 } = require('discord.js');
 const ticketManager = require('../modules/ticketManager');
+const { getLanguage } = require('../modules/i18n');
 
 module.exports = {
     data: new SlashCommandBuilder()
         .setName('ticket')
-        .setDescription('Système de support et gestion des tickets')
+        .setDescription('Système de support et gestion des tickets / Ticket system')
         .setDefaultMemberPermissions(PermissionFlagsBits.ManageChannels)
         
         // --- 1. PANEL ---
@@ -60,36 +61,42 @@ module.exports = {
         const sub = interaction.options.getSubcommand();
         const guild = interaction.guild;
         const channel = interaction.channel;
+        const isEn = (getLanguage(guild.id) === 'en');
 
         // ==========================================
         // 1. PANEL
         // ==========================================
         if (sub === 'panel') {
             const targetChannel = interaction.options.getChannel('salon') || channel;
-            const customTitle = interaction.options.getString('titre') || "🎫 Centre de Support & Assistance";
-            const customDesc = interaction.options.getString('description') || 
-                "Besoin d'aide, d'un renseignement ou d'un signalement ?\n" +
-                "Cliquez sur le bouton ci-dessous pour ouvrir un ticket privé avec l'équipe de modération.";
+            const defaultTitle = isEn ? "🎫 Support & Help Desk" : "🎫 Centre de Support & Assistance";
+            const defaultDesc = isEn
+                ? "Need assistance, have a report or question?\nClick the button below to open a private ticket with our team."
+                : "Besoin d'aide, d'un renseignement ou d'un signalement ?\nCliquez sur le bouton ci-dessous pour ouvrir un ticket privé avec l'équipe de modération.";
+
+            const customTitle = interaction.options.getString('titre') || defaultTitle;
+            const customDesc = interaction.options.getString('description') || defaultDesc;
 
             const panelEmbed = new EmbedBuilder()
                 .setColor(0xED4245)
                 .setTitle(customTitle)
                 .setDescription(customDesc)
                 .setThumbnail(guild.iconURL({ dynamic: true }))
-                .setFooter({ text: "ShieldGuard Support • Billetterie Sécurisée" })
+                .setFooter({ text: isEn ? "ShieldGuard Support • Secure Ticketing" : "ShieldGuard Support • Billetterie Sécurisée" })
                 .setTimestamp();
 
             const row = new ActionRowBuilder().addComponents(
                 new ButtonBuilder()
                     .setCustomId('create_ticket')
-                    .setLabel('Ouvrir un ticket')
+                    .setLabel(isEn ? 'Open a Ticket' : 'Ouvrir un ticket')
                     .setEmoji('🎫')
                     .setStyle(ButtonStyle.Primary)
             );
 
             await targetChannel.send({ embeds: [panelEmbed], components: [row] });
             return interaction.reply({ 
-                content: `✅ Panneau de support envoyé avec succès dans ${targetChannel} !`, 
+                content: isEn 
+                    ? `✅ Support panel successfully dispatched to ${targetChannel}!` 
+                    : `✅ Panneau de support envoyé avec succès dans ${targetChannel} !`, 
                 ephemeral: true 
             });
         }
@@ -100,7 +107,9 @@ module.exports = {
         if (sub === 'close') {
             if (!channel.name.startsWith('ticket-')) {
                 return interaction.reply({ 
-                    content: "❌ Cette commande peut uniquement être utilisée dans un salon de ticket.", 
+                    content: isEn 
+                        ? "❌ This command can only be executed inside a ticket channel." 
+                        : "❌ Cette commande peut uniquement être utilisée dans un salon de ticket.", 
                     ephemeral: true 
                 });
             }
@@ -113,7 +122,9 @@ module.exports = {
         if (sub === 'add') {
             if (!channel.name.startsWith('ticket-')) {
                 return interaction.reply({ 
-                    content: "❌ Cette commande peut uniquement être utilisée dans un salon de ticket.", 
+                    content: isEn 
+                        ? "❌ This command can only be executed inside a ticket channel." 
+                        : "❌ Cette commande peut uniquement être utilisée dans un salon de ticket.", 
                     ephemeral: true 
                 });
             }
@@ -127,7 +138,9 @@ module.exports = {
             });
 
             return interaction.reply({ 
-                content: `✅ ${targetUser} a été ajouté au ticket avec succès.` 
+                content: isEn 
+                    ? `✅ ${targetUser} has been granted access to this ticket.` 
+                    : `✅ ${targetUser} a été ajouté au ticket avec succès.` 
             });
         }
 
@@ -137,7 +150,9 @@ module.exports = {
         if (sub === 'remove') {
             if (!channel.name.startsWith('ticket-')) {
                 return interaction.reply({ 
-                    content: "❌ Cette commande peut uniquement être utilisée dans un salon de ticket.", 
+                    content: isEn 
+                        ? "❌ This command can only be executed inside a ticket channel." 
+                        : "❌ Cette commande peut uniquement être utilisée dans un salon de ticket.", 
                     ephemeral: true 
                 });
             }
@@ -146,7 +161,9 @@ module.exports = {
             await channel.permissionOverwrites.delete(targetUser.id).catch(() => {});
 
             return interaction.reply({ 
-                content: `✅ ${targetUser} a été retiré du ticket.` 
+                content: isEn 
+                    ? `✅ ${targetUser} has been removed from this ticket.` 
+                    : `✅ ${targetUser} a été retiré du ticket.` 
             });
         }
     }

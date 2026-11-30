@@ -93,7 +93,7 @@ function buildStatusEmbed(client) {
     const totalMembers = client.guilds.cache.reduce((acc, g) => acc + (g.memberCount || 0), 0);
     const totalServers = client.guilds.cache.size;
     const totalChannels = client.channels.cache.size;
-    const totalCommands = client.commands.size || 9;
+    const totalCommands = client.commands.size || 11;
     const ping = client.ws.ping;
     const uptimeStamp = Math.floor((Date.now() - (client.uptime || 0)) / 1000);
     const nowStamp = Math.floor(Date.now() / 1000);
@@ -122,10 +122,11 @@ function buildStatusEmbed(client) {
                     `Anti-Bot Rogue & Nuke : [🟢 Verrouillé - Expulsion auto]\n` +
                     `Pot de Miel (Honeypot): [🟢 En Veille - Piège anti-selfbot]\n` +
                     `Filtre Liens & Scams  : [🟢 Strict - Phishing/Nitro/Token]\n` +
-                    `Anti-Spam & Flood     : [🟢 Actif - Protection adaptative]\n` +
+                    `Audit & Score Sécu    : [🛡️ Grade S/A/B/C/F - /security]\n` +
                     `Mode Nuit Watchdog    : [🟢 24/7 - Surveillance nocturne]\n` +
                     `Système de Captcha    : [🟢 Opérationnel - Vérification]\n` +
                     `Auto-Modération       : [⚖️ Paliers & Warns Graduels]\n` +
+                    `Multilangue (FR / EN) : [🌐 Actif serveur-large - /language]\n` +
                     `\`\`\``,
                 inline: false
             },
