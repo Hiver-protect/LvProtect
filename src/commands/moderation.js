@@ -117,7 +117,55 @@ module.exports = {
         // --- 10. UNLOCK ---
         .addSubcommand(sub =>
             sub.setName('unlock')
-                .setDescription('Déverrouiller les salons du serveur')),
+                .setDescription('Déverrouiller les salons du serveur'))
+
+        // --- 11. UNBAN ---
+        .addSubcommand(sub =>
+            sub.setName('unban')
+                .setDescription('Débannir un utilisateur par son identifiant')
+                .addStringOption(opt => 
+                    opt.setName('utilisateur_id')
+                        .setDescription('Identifiant Discord (ID) du membre à débannir')
+                        .setRequired(true))
+                .addStringOption(opt => 
+                    opt.setName('raison')
+                        .setDescription('Raison de la levée du bannissement')
+                        .setRequired(false)))
+
+        // --- 12. SLOWMODE ---
+        .addSubcommand(sub =>
+            sub.setName('slowmode')
+                .setDescription('Définir le mode lent d\'un salon texte')
+                .addIntegerOption(opt => 
+                    opt.setName('secondes')
+                        .setDescription('Délai entre chaque message en secondes (0 pour désactiver)')
+                        .setRequired(true)
+                        .setMinValue(0)
+                        .setMaxValue(21600))
+                .addChannelOption(opt => 
+                    opt.setName('salon')
+                        .setDescription('Salon concerné (salon actuel par défaut)')
+                        .addChannelTypes(ChannelType.GuildText)
+                        .setRequired(false)))
+
+        // --- 13. RENEW ---
+        .addSubcommand(sub =>
+            sub.setName('renew')
+                .setDescription('Recréer proprement un salon pour effacer les messages')
+                .addChannelOption(opt => 
+                    opt.setName('salon')
+                        .setDescription('Salon à recréer (salon actuel par défaut)')
+                        .addChannelTypes(ChannelType.GuildText)
+                        .setRequired(false)))
+
+        // --- 14. WHOIS ---
+        .addSubcommand(sub =>
+            sub.setName('whois')
+                .setDescription('Consulter le profil et les informations de sécurité d\'un membre')
+                .addUserOption(opt => 
+                    opt.setName('membre')
+                        .setDescription('Membre à analyser')
+                        .setRequired(true))),
 
     async execute(interaction, client) {
         const sub = interaction.options.getSubcommand();
@@ -600,7 +648,200 @@ module.exports = {
                 )
                 .setTimestamp();
 
-            return sendSecurityLog(guild, logEmbed, client);
+            await sendSecurityLog(guild, logEmbed, client);
+            return;
+        }
+
+        // ==========================================
+        // 🔓 11. UNBAN
+        // ==========================================
+        if (sub === 'unban') {
+            if (!executor.permissions.has(PermissionFlagsBits.BanMembers)) {
+                return interaction.reply({ content: "❌ Tu n'as pas la permission de débannir des membres.", ephemeral: true });
+            }
+
+            const userId = interaction.options.getString('utilisateur_id').trim();
+            const reason = interaction.options.getString('raison') || 'Aucune raison spécifiée';
+
+            try {
+                const bans = await guild.bans.fetch();
+                const bannedUser = bans.get(userId);
+
+                if (!bannedUser) {
+                    return interaction.reply({ 
+                        content: `⚠️ Aucun membre banni trouvé avec l'identifiant \`${userId}\`.`, 
+                        ephemeral: true 
+                    });
+                }
+
+                await guild.bans.remove(userId, `[Par ${interaction.user.tag}] ${reason}`);
+
+                const successEmbed = new EmbedBuilder()
+                    .setColor(0x2ecc71)
+                    .setTitle("✅ Utilisateur Débanni / Unbanned")
+                    .setDescription(`**${bannedUser.user.tag}** (\`${userId}\`) a été débanni avec succès.`)
+                    .addFields({ name: "📝 Raison", value: reason })
+                    .setTimestamp();
+
+                await interaction.reply({ embeds: [successEmbed] });
+
+                const logEmbed = new EmbedBuilder()
+                    .setColor(0x2ecc71)
+                    .setTitle("🔓 Modération : Débannissement")
+                    .addFields(
+                        { name: "👤 Cible", value: `${bannedUser.user.tag} (\`${userId}\`)`, inline: true },
+                        { name: "👮 Modérateur", value: `${interaction.user.tag}`, inline: true },
+                        { name: "📝 Raison", value: reason, inline: false }
+                    )
+                    .setTimestamp();
+
+                return sendSecurityLog(guild, logEmbed, client);
+
+            } catch (err) {
+                console.error("Erreur unban:", err.message);
+                return interaction.reply({ content: `❌ Erreur lors du débannissement : ${err.message}`, ephemeral: true });
+            }
+        }
+
+        // ==========================================
+        // ⏳ 12. SLOWMODE
+        // ==========================================
+        if (sub === 'slowmode') {
+            if (!executor.permissions.has(PermissionFlagsBits.ManageChannels)) {
+                return interaction.reply({ content: "❌ Tu n'as pas la permission de gérer les salons.", ephemeral: true });
+            }
+
+            const seconds = interaction.options.getInteger('secondes');
+            const targetChannel = interaction.options.getChannel('salon') || interaction.channel;
+
+            try {
+                await targetChannel.setRateLimitPerUser(seconds, `[Par ${interaction.user.tag}] Slowmode modifié`);
+
+                const state = seconds === 0 
+                    ? "désactivé" 
+                    : `défini à **${seconds} seconde(s)**`;
+
+                const embed = new EmbedBuilder()
+                    .setColor(seconds === 0 ? 0x2ecc71 : 0x3498db)
+                    .setTitle("⏱️ Mode Lent / Slowmode")
+                    .setDescription(`Le mode lent de ${targetChannel} a été ${state}.`)
+                    .setFooter({ text: `Modérateur : ${interaction.user.tag}` })
+                    .setTimestamp();
+
+                await interaction.reply({ embeds: [embed] });
+
+                const logEmbed = new EmbedBuilder()
+                    .setColor(0x3498db)
+                    .setTitle("⏱️ Modération : Slowmode")
+                    .addFields(
+                        { name: "📍 Salon", value: `${targetChannel}`, inline: true },
+                        { name: "👮 Modérateur", value: `${interaction.user.tag}`, inline: true },
+                        { name: "⏳ Délai", value: `${seconds}s`, inline: true }
+                    )
+                    .setTimestamp();
+
+                return sendSecurityLog(guild, logEmbed, client);
+
+            } catch (err) {
+                return interaction.reply({ content: `❌ Impossible de modifier le slowmode : ${err.message}`, ephemeral: true });
+            }
+        }
+
+        // ==========================================
+        // 🔄 13. RENEW (RECREATE CHANNEL)
+        // ==========================================
+        if (sub === 'renew') {
+            if (!executor.permissions.has(PermissionFlagsBits.ManageChannels)) {
+                return interaction.reply({ content: "❌ Tu n'as pas la permission de gérer les salons.", ephemeral: true });
+            }
+
+            const targetChannel = interaction.options.getChannel('salon') || interaction.channel;
+
+            try {
+                await interaction.reply({ content: "⏳ Renouvellement du salon en cours...", ephemeral: true });
+
+                const pos = targetChannel.position;
+                const newChannel = await targetChannel.clone({
+                    name: targetChannel.name,
+                    reason: `Renouvellement de salon par ${interaction.user.tag}`
+                });
+
+                await newChannel.setPosition(pos).catch(() => {});
+                await targetChannel.delete(`Renouvelé par ${interaction.user.tag}`).catch(() => {});
+
+                const renewEmbed = new EmbedBuilder()
+                    .setColor(0x2ecc71)
+                    .setTitle("✨ Salon Renouvelé / Channel Renewed")
+                    .setDescription(`Ce salon a été recréé à neuf par **${interaction.user.tag}**.\nL'historique a été purgé tout en conservant les permissions et la structure d'origine.`)
+                    .setFooter({ text: "Système de Modération & Sécurité" })
+                    .setTimestamp();
+
+                await newChannel.send({ embeds: [renewEmbed] });
+
+                const logEmbed = new EmbedBuilder()
+                    .setColor(0x9b59b6)
+                    .setTitle("🔄 Salon : Renouvellement complet")
+                    .addFields(
+                        { name: "📍 Salon", value: `${newChannel.name} (\`${newChannel.id}\`)`, inline: true },
+                        { name: "👮 Modérateur", value: `${interaction.user.tag}`, inline: true }
+                    )
+                    .setTimestamp();
+
+                return sendSecurityLog(guild, logEmbed, client);
+
+            } catch (err) {
+                return interaction.followUp({ content: `❌ Échec du renouvellement : ${err.message}`, ephemeral: true });
+            }
+        }
+
+        // ==========================================
+        // 🔍 14. WHOIS (MEMBER INFO & SECURITY)
+        // ==========================================
+        if (sub === 'whois') {
+            const targetUser = interaction.options.getUser('membre');
+            const targetMember = await guild.members.fetch(targetUser.id).catch(() => null);
+
+            const createdStamp = Math.floor(targetUser.createdTimestamp / 1000);
+            const joinedStamp = targetMember ? Math.floor(targetMember.joinedTimestamp / 1000) : null;
+            const accountAgeDays = Math.floor((Date.now() - targetUser.createdTimestamp) / (1000 * 60 * 60 * 24));
+
+            let riskStatus = "🟢 Normal";
+            if (accountAgeDays < 1) riskStatus = "🔴 Compte créé il y a moins de 24h (Risque élevé)";
+            else if (accountAgeDays < 7) riskStatus = "🟡 Compte récent (< 7 jours)";
+
+            const roles = targetMember 
+                ? targetMember.roles.cache
+                    .filter(r => r.id !== guild.id)
+                    .sort((a, b) => b.position - a.position)
+                    .map(r => `${r}`)
+                    .slice(0, 15)
+                    .join(' ') || "*Aucun rôle spécial*"
+                : "*Non présent sur le serveur*";
+
+            const isStaffMember = targetMember ? (
+                targetMember.permissions.has(PermissionFlagsBits.Administrator) ||
+                targetMember.permissions.has(PermissionFlagsBits.ManageGuild) ||
+                targetMember.permissions.has(PermissionFlagsBits.ModerateMembers)
+            ) : false;
+
+            const embed = new EmbedBuilder()
+                .setColor(0x5865F2)
+                .setTitle(`👤 Profil & Sécurité : ${targetUser.tag}`)
+                .setThumbnail(targetUser.displayAvatarURL({ dynamic: true, size: 256 }))
+                .addFields(
+                    { name: "🆔 Identifiant (ID)", value: `\`${targetUser.id}\``, inline: true },
+                    { name: "🤖 Type de compte", value: targetUser.bot ? "Bot certifié / application" : "Utilisateur humain", inline: true },
+                    { name: "🛡️ Statut Staff", value: isStaffMember ? "⭐ Membre de l'équipe" : "Membre classique", inline: true },
+                    { name: "📅 Création du compte", value: `<t:${createdStamp}:F> (<t:${createdStamp}:R>)`, inline: false },
+                    { name: "📥 Arrivée sur le serveur", value: joinedStamp ? `<t:${joinedStamp}:F> (<t:${joinedStamp}:R>)` : "Inconnu", inline: false },
+                    { name: "🚨 Analyse de sécurité", value: riskStatus, inline: true },
+                    { name: "👑 Rôle le plus élevé", value: targetMember?.roles?.highest ? `${targetMember.roles.highest}` : "Aucun", inline: true },
+                    { name: `🏷️ Rôles (${targetMember ? targetMember.roles.cache.size - 1 : 0})`, value: roles, inline: false }
+                )
+                .setFooter({ text: "Analyse de Sécurité & Modération" })
+                .setTimestamp();
+
+            return interaction.reply({ embeds: [embed] });
         }
     }
 };

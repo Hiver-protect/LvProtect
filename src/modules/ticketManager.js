@@ -24,7 +24,7 @@ module.exports = {
         
         if (!category || category.type !== ChannelType.GuildCategory) {
             return interaction.reply({
-                content: "❌ **Erreur de configuration :** Aucune catégorie de ticket valide n'est configurée sur ce serveur.\nContacte un administrateur pour configurer la catégorie via la commande `/config ticket_category`.",
+                content: "❌ **Erreur de configuration :** Aucune catégorie de ticket n'est configurée sur ce serveur.\nUn administrateur doit définir la catégorie des tickets via la commande `/setting` (Onglet Utilitaires).",
                 ephemeral: true
             });
         }
