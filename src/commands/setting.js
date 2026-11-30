@@ -962,19 +962,13 @@ module.exports = {
             // 6. CHANGELOG
             // ==========================================
             else if (id === 'btn_changelog') {
+                const changelog = require('../modules/changelog');
+                const commitInfo = await changelog.getLatestCommitDetails();
+                const embed = changelog.buildChangelogEmbed(commitInfo, client);
+                const buttons = changelog.getChangelogButtons();
                 return i.reply({
-                    embeds: [
-                        new EmbedBuilder()
-                            .setColor(THEME_BLUE)
-                            .setTitle("📕 Changelog • Système de Sécurité v3.6.1")
-                            .setDescription(
-                                "• **Menu déroulant multi-options** : Configuration intuitive par catégorie.\n" +
-                                "• **Anti-Nuke en temps réel** : Détection et blocage de suppressions massives de salons/rôles/bans.\n" +
-                                "• **Protection Anti-Phishing & Anti-Token** : Blocage instantané des faux liens Nitro/Steam et fuites de token.\n" +
-                                "• **Anti-Ghostping** : Détection des mentions effacées en secret.\n" +
-                                "• **Panneau /setting amélioré** avec indicateurs d'état et actions immédiates."
-                            )
-                    ],
+                    embeds: [embed],
+                    components: [buttons],
                     ephemeral: true
                 });
             }

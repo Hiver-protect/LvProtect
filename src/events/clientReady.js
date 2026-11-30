@@ -38,6 +38,16 @@ module.exports = {
         }
 
         // =========================
+        // 📢 CHANGELOG TEMPS RÉEL (FR / EN)
+        // =========================
+        try {
+            const changelog = require('../modules/changelog');
+            await changelog.checkAndSendChangelog(client);
+        } catch (e) {
+            log(`⚠️ Erreur envoi changelog: ${e.message}`);
+        }
+
+        // =========================
         // 🚀 AUTO-DEPLOY SLASH COMMANDS
         // =========================
         log("Initialisation et déploiement automatique des slash commands...");
