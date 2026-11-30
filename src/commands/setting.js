@@ -64,6 +64,9 @@ async function buildSettingsEmbed(guild, tab, client) {
         const minAgeDays = config.minAccountAgeDays || 0;
         const minAgeAction = config.minAgeAction === 'kick' ? 'Expulsion' : 'Sourdine 24h';
         const minAgeText = minAgeDays > 0 ? `${minAgeDays} jour(s) · Action: ${minAgeAction}` : "Désactivé · Aucun délai requis";
+        const autoroles = config.autoroles || {};
+        const memberAutos = (autoroles.members || []).map(id => `<@&${id}>`).join(', ');
+        const autoText = memberAutos.length > 0 ? memberAutos : "Désactivé · Configurable via /autoroles";
 
         embed.setDescription(
             header +
@@ -71,6 +74,8 @@ async function buildSettingsEmbed(guild, tab, client) {
             `│ ${captchaText}\n\n` +
             `✅ **Rôle vérifié**\n` +
             `│ ${roleText}\n\n` +
+            `🏷️ **Rôles automatiques (Auto-Roles)**\n` +
+            `│ ${autoText}\n\n` +
             `👋 **Message de bienvenue**\n` +
             `│ ${welcomeText}\n\n` +
             `⏳ **Âge minimum du compte**\n` +
