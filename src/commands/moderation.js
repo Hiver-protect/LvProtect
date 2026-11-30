@@ -9,32 +9,7 @@ const fs = require('fs');
 const path = require('path');
 const { sendSecurityLog } = require('../modules/antiraid');
 const store = require('../modules/lockdownStore');
-
-const warnsPath = path.join(process.cwd(), 'data', 'warns.json');
-
-function loadWarns() {
-    try {
-        if (!fs.existsSync(warnsPath)) {
-            const dir = path.dirname(warnsPath);
-            if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
-            fs.writeFileSync(warnsPath, '{}', 'utf8');
-            return {};
-        }
-        return JSON.parse(fs.readFileSync(warnsPath, 'utf8') || '{}');
-    } catch {
-        return {};
-    }
-}
-
-function saveWarns(data) {
-    try {
-        const dir = path.dirname(warnsPath);
-        if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
-        fs.writeFileSync(warnsPath, JSON.stringify(data, null, 2), 'utf8');
-    } catch (e) {
-        console.error("Erreur saveWarns:", e);
-    }
-}
+const warnStore = require('../modules/warnStore');
 
 module.exports = {
     data: new SlashCommandBuilder()
@@ -384,19 +359,8 @@ module.exports = {
                 return interaction.reply({ content: "❌ Impossible d'avertir un administrateur.", ephemeral: true });
             }
 
-            const allWarns = loadWarns();
-            if (!allWarns[guild.id]) allWarns[guild.id] = {};
-            if (!allWarns[guild.id][targetUser.id]) allWarns[guild.id][targetUser.id] = [];
-
-            allWarns[guild.id][targetUser.id].push({
-                id: Date.now(),
-                reason,
-                date: new Date().toISOString(),
-                moderator: interaction.user.id
-            });
-            saveWarns(allWarns);
-
-            const count = allWarns[guild.id][targetUser.id].length;
+            const warns = warnStore.addWarn(guild.id, targetUser.id, reason, interaction.user.tag);
+            const count = warns.length;
             let autoAction = "Aucune";
 
             if (member && member.moderatable) {
@@ -455,8 +419,7 @@ module.exports = {
         // ==========================================
         if (sub === 'warns') {
             const targetUser = interaction.options.getUser('membre');
-            const allWarns = loadWarns();
-            const list = allWarns[guild.id]?.[targetUser.id] || [];
+            const list = warnStore.getWarns(guild.id, targetUser.id);
 
             if (list.length === 0) {
                 return interaction.reply({ content: `ℹ️ **${targetUser.tag}** n'a aucun avertissement.`, ephemeral: true });
@@ -470,9 +433,12 @@ module.exports = {
                 .setTimestamp();
 
             list.slice(-10).forEach((w, i) => {
+                const modTag = w.moderator && w.moderator.startsWith && (w.moderator.startsWith('<@') || isNaN(w.moderator))
+                    ? w.moderator
+                    : `<@${w.moderator}>`;
                 embed.addFields({
                     name: `#${i + 1} • Le ${new Date(w.date).toLocaleDateString('fr-FR')}`,
-                    value: `📝 **Raison :** ${w.reason}\n👮 **Modérateur :** <@${w.moderator}>`
+                    value: `📝 **Raison :** ${w.reason}\n👮 **Modérateur :** ${modTag}`
                 });
             });
 
@@ -484,13 +450,8 @@ module.exports = {
         // ==========================================
         if (sub === 'clearwarns') {
             const targetUser = interaction.options.getUser('membre');
-            const allWarns = loadWarns();
-            const count = allWarns[guild.id]?.[targetUser.id]?.length || 0;
-
-            if (allWarns[guild.id]?.[targetUser.id]) {
-                delete allWarns[guild.id][targetUser.id];
-                saveWarns(allWarns);
-            }
+            const count = warnStore.getWarns(guild.id, targetUser.id).length;
+            warnStore.clearWarns(guild.id, targetUser.id);
 
             const embed = new EmbedBuilder()
                 .setColor(0x2ecc71)

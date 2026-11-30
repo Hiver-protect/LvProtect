@@ -48,6 +48,8 @@ async function buildSettingsEmbed(guild, tab, client) {
 
         embed.setDescription(
             header +
+            `⚡ **Configuration Rapide**\n` +
+            `│ Profil recommandé disponible en 1 clic via le menu ci-dessous\n\n` +
             `📜 **Salon de logs**\n` +
             `│ ${logText}\n\n` +
             `🔔 **Alertes Staff**\n` +
@@ -99,11 +101,14 @@ async function buildSettingsEmbed(guild, tab, client) {
         const nukeText = config.antiNuke !== false ? "Activé · Détection suppression massive salons/rôles/bans" : "Désactivé";
         const linkText = config.antiLink !== false ? "Activé · Suppression automatique des invitations" : "Désactivé";
         const mentionText = config.antiSpam !== false ? "Activé · Anti-flood, anti-token leak, anti-phishing" : "Désactivé";
+        const nightText = config.nightMode ? (config.nightMode === true ? 'Activé (Permanent 24/7)' : 'Activé (Mode Automatique 23h-07h)') : 'Désactivé';
 
         embed.setDescription(
             header +
             `🚨 **Mode Anti-Raid**\n` +
             `│ ${raidText}\n\n` +
+            `🌙 **Protection Nocturne 24/7**\n` +
+            `│ ${nightText}\n\n` +
             `🤖 **Anti-Bot Rogue**\n` +
             `│ ${botText}\n\n` +
             `🛡️ **Anti-Nuke Salons & Rôles**\n` +
@@ -192,6 +197,11 @@ function buildCategorySelectMenu(tab, config, vConf, isLockdown) {
 
     if (tab === 'general') {
         select.addOptions([
+            new StringSelectMenuOptionBuilder()
+                .setLabel('⚡ Configuration Recommandée en 1 Clic')
+                .setValue('opt_gen_quick_setup')
+                .setDescription('Active instantanément la protection optimale recommandée')
+                .setEmoji('⚡'),
             new StringSelectMenuOptionBuilder()
                 .setLabel('Définir le salon de logs')
                 .setValue('opt_gen_logs')
@@ -283,6 +293,11 @@ function buildCategorySelectMenu(tab, config, vConf, isLockdown) {
                 .setValue('opt_prot_antiraid_toggle')
                 .setDescription('Détection et neutralisation des vagues massives d\'arrivées')
                 .setEmoji('🚨'),
+            new StringSelectMenuOptionBuilder()
+                .setLabel(config.nightMode ? 'Désactiver le Mode Nuit 24/7' : 'Activer le Mode Nuit 24/7 (Protection Nocturne)')
+                .setValue('opt_prot_nightmode')
+                .setDescription('Renforce la sécurité la nuit (quarantaine et seuils doublés)')
+                .setEmoji('🌙'),
             new StringSelectMenuOptionBuilder()
                 .setLabel('Seuil Anti-Raid : 6 arrivées / 15s (Normal)')
                 .setValue('opt_prot_threshold_6')
@@ -625,7 +640,22 @@ module.exports = {
                 const choice = i.values[0];
 
                 // ONGLET GÉNÉRAL
-                if (choice === 'opt_gen_logs') {
+                if (choice === 'opt_gen_quick_setup') {
+                    updateConfig(guild.id, 'antiRaid', true);
+                    updateConfig(guild.id, 'antiBot', true);
+                    updateConfig(guild.id, 'antiNuke', true);
+                    updateConfig(guild.id, 'antiLink', true);
+                    updateConfig(guild.id, 'antiSpam', true);
+                    updateConfig(guild.id, 'antiMention', true);
+                    updateConfig(guild.id, 'raidThreshold', 6);
+                    updateConfig(guild.id, 'raidAction', 'timeout');
+                    updateConfig(guild.id, 'nightMode', 'auto');
+                    updateConfig(guild.id, 'warnTiers', 'standard');
+                    return i.reply({
+                        content: "⚡ **Configuration Recommandée Activée !**\n• Anti-Raid : Activé (6 arrivées / 15s)\n• Anti-Bot Rogue : Activé\n• Anti-Nuke : Activé\n• Anti-Pub & Liens suspects : Activé\n• Anti-Spam & Phishing : Activé\n• Protection 24/7 (Mode Nuit Auto) : Activé\n• Paliers Warns : Standard (3->10m, 5->1h, 7->Kick)\n\n*Pensez à définir le salon de logs pour recevoir toutes les alertes en temps réel.*",
+                        ephemeral: true
+                    });
+                } else if (choice === 'opt_gen_logs') {
                     currentPicker = 'log';
                 } else if (choice === 'opt_gen_alerts') {
                     const cfg = getConfig(guild.id);
@@ -663,6 +693,10 @@ module.exports = {
                 else if (choice === 'opt_prot_antiraid_toggle') {
                     const cfg = getConfig(guild.id);
                     updateConfig(guild.id, 'antiRaid', cfg.antiRaid === false ? true : false);
+                } else if (choice === 'opt_prot_nightmode') {
+                    const cfg = getConfig(guild.id);
+                    const newMode = cfg.nightMode ? false : 'auto';
+                    updateConfig(guild.id, 'nightMode', newMode);
                 } else if (choice === 'opt_prot_threshold_6') {
                     updateConfig(guild.id, 'raidThreshold', 6);
                 } else if (choice === 'opt_prot_threshold_4') {

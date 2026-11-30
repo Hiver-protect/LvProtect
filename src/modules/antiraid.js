@@ -1,6 +1,6 @@
 /**
  * @file antiraid.js
- * @description Moteur de sécurité avancée en temps réel : Anti-Raid, Anti-Nuke, Anti-Bot, Anti-Phishing, Anti-Spam et Anti-Token.
+ * @description Moteur de sécurité avancée : Anti-Raid 24/7, Anti-Nuke, Anti-Bot, Anti-Phishing, Anti-Spam, Auto-Modération et Logs Complets.
  */
 
 const { 
@@ -11,6 +11,7 @@ const {
 } = require('discord.js');
 const { getConfig, updateConfig } = require('./guildConfig');
 const lockdownStore = require('./lockdownStore');
+const warnStore = require('./warnStore');
 
 // Mémoires de suivi en temps réel
 const recentJoins = new Map();          // guildId -> Array of timestamps
@@ -49,18 +50,88 @@ function isStaff(member) {
 }
 
 /**
- * Révoque immédiatement les permissions à risque d'un membre attaquant (Anti-Nuke)
+ * Vérifie si le mode nuit (Night Mode 24/7) est actif
+ */
+function isNightModeActive(config) {
+    if (config.nightMode === true) return true;
+    if (config.nightMode === 'auto') {
+        const hour = new Date().getHours();
+        return (hour >= 23 || hour < 7);
+    }
+    return false;
+}
+
+/**
+ * Modération Automatique : Enregistre un avertissement automatique et applique la sanction
+ */
+async function applyAutoModSanction(member, reason, client) {
+    try {
+        if (!member || isStaff(member)) return;
+
+        const guildId = member.guild.id;
+        const warns = warnStore.addWarn(guildId, member.id, `[Auto-Mod] ${reason}`, "Système Automatique");
+        const count = warns.length;
+
+        const config = getConfig(guildId);
+        const isStrict = config.warnTiers === 'strict';
+
+        let sanctionApplied = "Avertissement enregistré";
+
+        // Paliers progressifs
+        if (isStrict) {
+            if (count >= 5 && member.bannable) {
+                await member.ban({ reason: `[Auto-Mod] 5 infractions atteintes (${reason})` }).catch(() => {});
+                sanctionApplied = "Bannissement automatique (5 infractions)";
+            } else if (count >= 3 && member.moderatable) {
+                await member.timeout(60 * 60 * 1000, `[Auto-Mod] 3 infractions (${reason})`).catch(() => {});
+                sanctionApplied = "Sourdine 1h (3 infractions)";
+            } else if (count >= 2 && member.moderatable) {
+                await member.timeout(10 * 60 * 1000, `[Auto-Mod] 2 infractions (${reason})`).catch(() => {});
+                sanctionApplied = "Sourdine 10m (2 infractions)";
+            }
+        } else {
+            if (count >= 7 && member.kickable) {
+                await member.kick(`[Auto-Mod] 7 infractions atteintes (${reason})`).catch(() => {});
+                sanctionApplied = "Expulsion automatique (7 infractions)";
+            } else if (count >= 5 && member.moderatable) {
+                await member.timeout(60 * 60 * 1000, `[Auto-Mod] 5 infractions (${reason})`).catch(() => {});
+                sanctionApplied = "Sourdine 1h (5 infractions)";
+            } else if (count >= 3 && member.moderatable) {
+                await member.timeout(10 * 60 * 1000, `[Auto-Mod] 3 infractions (${reason})`).catch(() => {});
+                sanctionApplied = "Sourdine 10m (3 infractions)";
+            }
+        }
+
+        const logEmbed = new EmbedBuilder()
+            .setColor(0xe67e22)
+            .setTitle("🛡️ Auto-Modération : Sanction appliquée")
+            .setDescription(`Le membre **${member.user.tag}** a commis une infraction automatique.`)
+            .addFields(
+                { name: "👤 Cible", value: `${member.user.tag} (\`${member.id}\`)`, inline: true },
+                { name: "⚠️ Infractions", value: `Total: **${count} warns**`, inline: true },
+                { name: "⚖️ Mesure", value: sanctionApplied, inline: true },
+                { name: "📝 Motif", value: reason, inline: false }
+            )
+            .setTimestamp();
+
+        await sendSecurityLog(member.guild, logEmbed, client);
+
+    } catch (e) {
+        console.error("Erreur applyAutoModSanction:", e.message);
+    }
+}
+
+/**
+ * Révoque immédiatement les permissions à risque d'un assaillant (Anti-Nuke)
  */
 async function neutralizeAttacker(member, reason, client) {
     try {
         if (!member || member.id === member.guild.ownerId || member.id === client.user.id) return false;
 
-        // 1. Mise en sourdine d'urgence si possible (28 jours max)
         if (member.moderatable) {
             await member.timeout(28 * 24 * 60 * 60 * 1000, `🚨 ANTI-NUKE : ${reason}`).catch(() => {});
         }
 
-        // 2. Retrait des rôles ayant des permissions d'administration / gestion
         const dangerousRoles = member.roles.cache.filter(r => 
             r.id !== member.guild.id && (
                 r.permissions.has(PermissionsBitField.Flags.Administrator) ||
@@ -84,7 +155,7 @@ async function neutralizeAttacker(member, reason, client) {
 }
 
 /**
- * 1. ANTI-BOT ROGUE : Détection et blocage de l'ajout non-autorisé de bots
+ * 1. ANTI-BOT ROGUE
  */
 async function handleBotAdd(member, client) {
     if (!member.user.bot) return false;
@@ -142,13 +213,14 @@ async function handleBotAdd(member, client) {
 }
 
 /**
- * 2. ANTI-RAID MASS-JOIN EN TEMPS RÉEL
+ * 2. ANTI-RAID MASS-JOIN & PROTECTION 24/7
  */
 async function handleMemberJoin(member, client) {
     const guild = member.guild;
     const guildId = guild.id;
     const now = Date.now();
     const config = getConfig(guildId);
+    const night = isNightModeActive(config);
 
     // 1. Vérification Anti-Bot
     if (member.user.bot) {
@@ -157,7 +229,7 @@ async function handleMemberJoin(member, client) {
     }
 
     // 2. Vérification âge minimum du compte
-    const minAgeDays = config.minAccountAgeDays || 0;
+    const minAgeDays = night ? Math.max(config.minAccountAgeDays || 0, 3) : (config.minAccountAgeDays || 0);
     const accountAgeMs = now - member.user.createdTimestamp;
     const requiredAgeMs = minAgeDays * 24 * 60 * 60 * 1000;
 
@@ -173,7 +245,7 @@ async function handleMemberJoin(member, client) {
 
         const ageEmbed = new EmbedBuilder()
             .setColor(0xf39c12)
-            .setTitle("⏳ Sécurité : Compte récent intercepté")
+            .setTitle(night ? "🌙 Mode Nuit : Compte récent intercepté" : "⏳ Sécurité : Compte récent intercepté")
             .setDescription(`Le membre **${member.user.tag}** possède un compte trop récent pour les critères du serveur.`)
             .addFields(
                 { name: "👤 Membre", value: `${member.user.tag} (\`${member.id}\`)`, inline: true },
@@ -193,14 +265,15 @@ async function handleMemberJoin(member, client) {
     joins = joins.filter(t => now - t < 15000); // 15 secondes glissantes
     recentJoins.set(guildId, joins);
 
-    const raidThreshold = config.raidThreshold || 6;
+    // Si Mode Nuit actif, seuil plus strict (divisé par 2)
+    const baseThreshold = config.raidThreshold || 6;
+    const raidThreshold = night ? Math.max(Math.floor(baseThreshold / 2), 2) : baseThreshold;
+
     if (joins.length >= raidThreshold) {
         let actionTaken = "Surveillance renforcée";
         const raidAction = config.raidAction || 'timeout';
 
-        // Action de protection immédiate
         if (raidAction === 'lockdown') {
-            // Auto-confinement d'urgence
             const store = lockdownStore.load();
             if (!store[guildId]) {
                 store[guildId] = {};
@@ -222,7 +295,7 @@ async function handleMemberJoin(member, client) {
 
         const raidEmbed = new EmbedBuilder()
             .setColor(0xe74c3c)
-            .setTitle("🚨 ALERTE ANTI-RAID EN COURS !")
+            .setTitle(night ? "🌙🚨 RAID NOCTURNE DÉTECTÉ !" : "🚨 ALERTE ANTI-RAID EN COURS !")
             .setDescription(`**${joins.length} arrivées** détectées en moins de 15 secondes sur le serveur.`)
             .addFields(
                 { name: "👤 Dernier membre", value: `${member.user.tag} (\`${member.id}\`)`, inline: true },
@@ -231,14 +304,14 @@ async function handleMemberJoin(member, client) {
             )
             .setThumbnail(member.user.displayAvatarURL())
             .setTimestamp()
-            .setFooter({ text: "Protection • Système Anti-Raid" });
+            .setFooter({ text: "Protection 24/7 • Système Anti-Raid" });
 
         await sendSecurityLog(guild, raidEmbed, client);
     }
 }
 
 /**
- * 3. ANTI-PHISHING, ANTI-TOKEN, ANTI-PUB, ANTI-SPAM & MASS MENTIONS
+ * 3. ANTI-SPAM, ANTI-PUB, ANTI-PHISHING, ANTI-CAPS & AUTO-MODÉRATION
  */
 async function handleMessageSecurity(message, client) {
     if (!message.guild || message.author.bot) return;
@@ -254,17 +327,15 @@ async function handleMessageSecurity(message, client) {
     const content = (message.content || "").trim();
 
     // ==========================================
-    // 🛡️ 1. PROTECTION ANTI-TOKEN LEAK (Tous membres)
+    // 🛡️ 1. PROTECTION ANTI-TOKEN LEAK
     // ==========================================
-    // Format des tokens Discord Bot
     const tokenRegex = /([a-zA-Z0-9_-]{24,28}\.[a-zA-Z0-9_-]{6}\.[a-zA-Z0-9_-]{27,38})/g;
     if (tokenRegex.test(content)) {
         await message.delete().catch(() => {});
 
-        // Avertissement privé à l'utilisateur
         await message.author.send({
             content: `⚠️ **ALERTE SÉCURITÉ :** Tu as publié un jeton (token) Discord confidentiel sur **${message.guild.name}**.\n` +
-                     `Ton message a été immédiatement supprimé pour protéger ton compte ou ton application. Régénère ce jeton au plus vite sur le portail développeur !`
+                     `Ton message a été immédiatement supprimé pour protéger ton compte. Régénère ce jeton au plus vite !`
         }).catch(() => {});
 
         const tokenEmbed = new EmbedBuilder()
@@ -281,63 +352,37 @@ async function handleMessageSecurity(message, client) {
         return;
     }
 
-    // Le personnel administrateur est immunisé pour les filtres suivants
     if (isStaff(member)) return;
 
     // ==========================================
-    // 🎣 2. ANTI-PHISHING & SCAM (Fake Nitro / Steam / Grabbers)
+    // 🎣 2. ANTI-PHISHING, SCAMS & LIENS SUSPECTS
     // ==========================================
-    const scamRegex = /(discorcl|dlscord|discoord|discort|discord-app|discord-nitro|free-nitro|steamcommunty|steamcommnunity|steam-nitro|grabify|iplogger|2no\.co|yip\.su|leak\.sx)/i;
+    const scamRegex = /(discorcl|dlscord|discoord|discort|discord-app|discord-nitro|free-nitro|steamcommunty|steamcommnunity|steam-nitro|grabify|iplogger|2no\.co|yip\.su|leak\.sx|bit\.ly|tinyurl\.com|cutt\.ly|is\.gd)/i;
     if (scamRegex.test(content)) {
         await message.delete().catch(() => {});
-
-        if (member.moderatable) {
-            await member.timeout(10 * 60 * 1000, "🚨 Anti-Phishing : Lien malveillant détecté").catch(() => {});
-        }
+        await applyAutoModSanction(member, "Diffusion de lien frauduleux / phishing", client);
 
         const warnMsg = await message.channel.send({
-            content: `🚨 ${message.author}, les liens malveillants ou frauduleux sont strictement interdits.`
+            content: `🚨 ${message.author}, les liens malveillants, réducteurs ou suspects sont interdits.`
         }).catch(() => null);
         if (warnMsg) setTimeout(() => warnMsg.delete().catch(() => {}), 5000);
-
-        const scamEmbed = new EmbedBuilder()
-            .setColor(0xe74c3c)
-            .setTitle("🚨 Alerte Phishing : Lien malveillant supprimé")
-            .setDescription(`Un lien suspect ou frauduleux a été intercepté.`)
-            .addFields(
-                { name: "👤 Auteur", value: `${message.author.tag} (\`${message.author.id}\`)`, inline: true },
-                { name: "📍 Salon", value: `<#${message.channel.id}>`, inline: true }
-            )
-            .setTimestamp();
-
-        await sendSecurityLog(message.guild, scamEmbed, client);
         return;
     }
 
     // ==========================================
-    // 📢 3. ANTI-PUB (Invitations Discord)
+    // 📢 3. ANTI-PUB & INVITATIONS DÉGUISÉES
     // ==========================================
-    const inviteRegex = /(discord\.(gg|io|me|li)|discordapp\.com\/invite|discord\.com\/invite)\/[a-zA-Z0-9]+/i;
+    const inviteRegex = /(discord\.(gg|io|me|li)|discordapp\.com\/invite|discord\.com\/invite|dsc\.gg|inv\.wtf|invite\.gg)\/[a-zA-Z0-9]+/i;
     const hasInvite = inviteRegex.test(content);
 
     if (hasInvite && config.antiLink !== false) {
         await message.delete().catch(() => {});
+        await applyAutoModSanction(member, "Publicité / Invitation non autorisée", client);
 
         const warnMsg = await message.channel.send({
-            content: `⚠️ ${message.author}, les invitations Discord ne sont pas autorisées ici.`
+            content: `⚠️ ${message.author}, les invitations ne sont pas autorisées ici.`
         }).catch(() => null);
         if (warnMsg) setTimeout(() => warnMsg.delete().catch(() => {}), 5000);
-
-        const logEmbed = new EmbedBuilder()
-            .setColor(0xf39c12)
-            .setTitle("🛡️ Anti-Pub : Invitation supprimée")
-            .addFields(
-                { name: "👤 Auteur", value: `${message.author.tag} (\`${message.author.id}\`)`, inline: true },
-                { name: "📍 Salon", value: `<#${message.channel.id}>`, inline: true }
-            )
-            .setTimestamp();
-
-        await sendSecurityLog(message.guild, logEmbed, client);
         return;
     }
 
@@ -349,32 +394,36 @@ async function handleMessageSecurity(message, client) {
 
     if (mentionCount >= 5 || (hasEveryone && !member.permissions.has(PermissionsBitField.Flags.MentionEveryone))) {
         await message.delete().catch(() => {});
-
-        if (member.moderatable) {
-            await member.timeout(10 * 60 * 1000, "🚨 Anti-Mass Mention").catch(() => {});
-        }
+        await applyAutoModSanction(member, "Mentions massives abusives", client);
 
         const alert = await message.channel.send({
-            content: `🚨 ${message.author} a été mis en sourdine pour mention massive.`
+            content: `🚨 ${message.author} a été sanctionné pour mention massive.`
         }).catch(() => null);
         if (alert) setTimeout(() => alert.delete().catch(() => {}), 5000);
-
-        const logEmbed = new EmbedBuilder()
-            .setColor(0xe74c3c)
-            .setTitle("🚨 Anti-Mass Mention Déclenché")
-            .addFields(
-                { name: "👤 Auteur", value: `${message.author.tag} (\`${message.author.id}\`)`, inline: true },
-                { name: "📍 Salon", value: `<#${message.channel.id}>`, inline: true },
-                { name: "⚠️ Mentions", value: `${mentionCount}`, inline: true }
-            )
-            .setTimestamp();
-
-        await sendSecurityLog(message.guild, logEmbed, client);
         return;
     }
 
     // ==========================================
-    // 💬 5. ANTI-SPAM & FLOOD ADAPTATIF
+    // 🔠 5. ANTI-CAPS LOCK FLOOD
+    // ==========================================
+    if (content.length >= 15) {
+        const lettersOnly = content.replace(/[^a-zA-Z]/g, '');
+        if (lettersOnly.length >= 10) {
+            const upper = lettersOnly.replace(/[^A-Z]/g, '').length;
+            const ratio = upper / lettersOnly.length;
+            if (ratio >= 0.75) {
+                await message.delete().catch(() => {});
+                const warnAlert = await message.channel.send({
+                    content: `⚠️ ${message.author}, évite d'écrire en MAJUSCULES abusives.`
+                }).catch(() => null);
+                if (warnAlert) setTimeout(() => warnAlert.delete().catch(() => {}), 4000);
+                return;
+            }
+        }
+    }
+
+    // ==========================================
+    // 💬 6. ANTI-SPAM & FLOOD ADAPTATIF
     // ==========================================
     if (config.antiSpam === false) return;
 
@@ -398,26 +447,13 @@ async function handleMessageSecurity(message, client) {
     score += (sameMessages - 1) * 2;
 
     if (score >= 6) {
-        if (member.moderatable) {
-            await member.timeout(2 * 60 * 1000, "Anti-Spam : Envoi excessif").catch(() => {});
-        }
+        await applyAutoModSanction(member, `Spam / Flood rapide (Score: ${score})`, client);
 
         const warnAlert = await message.channel.send({
-            content: `⏳ ${message.author}, ralentis ! Tu as été temporairement mis en sourdine pour spam.`
+            content: `⏳ ${message.author}, ralentis ! Tu as été sanctionné pour spam.`
         }).catch(() => null);
         if (warnAlert) setTimeout(() => warnAlert.delete().catch(() => {}), 5000);
 
-        const logEmbed = new EmbedBuilder()
-            .setColor(0xe67e22)
-            .setTitle("⚠️ Anti-Spam Activé")
-            .addFields(
-                { name: "👤 Utilisateur", value: `${message.author.tag} (\`${message.author.id}\`)`, inline: true },
-                { name: "📍 Salon", value: `<#${message.channel.id}>`, inline: true },
-                { name: "📊 Score de flood", value: `${score}`, inline: true }
-            )
-            .setTimestamp();
-
-        await sendSecurityLog(message.guild, logEmbed, client);
         messageTrackers.delete(key);
         spamCooldowns.set(key, now);
     }
@@ -456,7 +492,7 @@ async function handleChannelDelete(channel, client) {
 
         let track = nukeTrackers.get(key) || { channels: [], roles: [], bans: [] };
         track.channels.push(now);
-        track.channels = track.channels.filter(t => now - t < 10000); // 10 secondes
+        track.channels = track.channels.filter(t => now - t < 10000);
         nukeTrackers.set(key, track);
 
         if (track.channels.length >= 2) {
@@ -474,7 +510,7 @@ async function handleChannelDelete(channel, client) {
                     { name: "📁 Dernier salon", value: `${channel.name} (\`${channel.id}\`)`, inline: true }
                 )
                 .setTimestamp()
-                .setFooter({ text: "Protection • Système Anti-Nuke" });
+                .setFooter({ text: "Protection 24/7 • Système Anti-Nuke" });
 
             await sendSecurityLog(guild, alertEmbed, client);
         }
@@ -512,7 +548,7 @@ async function handleRoleDelete(role, client) {
 
         let track = nukeTrackers.get(key) || { channels: [], roles: [], bans: [] };
         track.roles.push(now);
-        track.roles = track.roles.filter(t => now - t < 10000); // 10 secondes
+        track.roles = track.roles.filter(t => now - t < 10000);
         nukeTrackers.set(key, track);
 
         if (track.roles.length >= 2) {
@@ -524,13 +560,13 @@ async function handleRoleDelete(role, client) {
             const alertEmbed = new EmbedBuilder()
                 .setColor(0x990000)
                 .setTitle("🚨 ALERTE ANTI-NUKE : SUPPRESSION DE RÔLES BLOQUÉE")
-                .setDescription(`L'utilisateur **${executor.tag}** a supprimé **${track.roles.length} rôles** en moins de 10 secondes.\nSes permissions ont été immédiatement révoquées et le compte a été neutralisé.`)
+                .setDescription(`L'utilisateur **${executor.tag}** a supprimé **${track.roles.length} rôles** en moins de 10 secondes.\nSes permissions ont été révoquées et le compte a été neutralisé.`)
                 .addFields(
                     { name: "👤 Responsable", value: `${executor.tag} (\`${executor.id}\`)`, inline: true },
                     { name: "🏷️ Dernier rôle", value: `${role.name} (\`${role.id}\`)`, inline: true }
                 )
                 .setTimestamp()
-                .setFooter({ text: "Protection • Système Anti-Nuke" });
+                .setFooter({ text: "Protection 24/7 • Système Anti-Nuke" });
 
             await sendSecurityLog(guild, alertEmbed, client);
         }
@@ -540,7 +576,7 @@ async function handleRoleDelete(role, client) {
 }
 
 /**
- * 6. ANTI-NUKE : BANNISSEMENTS MASSIFS (MASS-BAN)
+ * 6. ANTI-NUKE : BANNISSEMENTS MASSIFS
  */
 async function handleGuildBanAdd(ban, client) {
     const guild = ban.guild;
@@ -568,7 +604,7 @@ async function handleGuildBanAdd(ban, client) {
 
         let track = nukeTrackers.get(key) || { channels: [], roles: [], bans: [] };
         track.bans.push(now);
-        track.bans = track.bans.filter(t => now - t < 10000); // 10 secondes
+        track.bans = track.bans.filter(t => now - t < 10000);
         nukeTrackers.set(key, track);
 
         if (track.bans.length >= 3) {
@@ -580,13 +616,13 @@ async function handleGuildBanAdd(ban, client) {
             const alertEmbed = new EmbedBuilder()
                 .setColor(0x990000)
                 .setTitle("🚨 ALERTE ANTI-NUKE : BANNISSEMENTS MASSIFS BLOQUÉS")
-                .setDescription(`Le modérateur **${executor.tag}** a banni **${track.bans.length} membres** en moins de 10 secondes.\nSes droits de modération ont été révoqués par précaution.`)
+                .setDescription(`Le modérateur **${executor.tag}** a banni **${track.bans.length} membres** en moins de 10 secondes.\nSes droits ont été révoqués par précaution.`)
                 .addFields(
                     { name: "👤 Modérateur", value: `${executor.tag} (\`${executor.id}\`)`, inline: true },
                     { name: "🎯 Dernière cible", value: `${ban.user.tag} (\`${ban.user.id}\`)`, inline: true }
                 )
                 .setTimestamp()
-                .setFooter({ text: "Protection • Système Anti-Nuke" });
+                .setFooter({ text: "Protection 24/7 • Système Anti-Nuke" });
 
             await sendSecurityLog(guild, alertEmbed, client);
         }
@@ -602,29 +638,70 @@ async function handleMessageDelete(message, client) {
     if (!message.guild || message.author?.bot) return;
 
     const mentions = message.mentions?.users;
-    if (!mentions || mentions.size === 0) return;
+    const age = Date.now() - (message.createdTimestamp || Date.now());
 
-    // Seulement si le message a été envoyé il y a moins de 90 secondes
-    const age = Date.now() - message.createdTimestamp;
-    if (age > 90000) return;
+    // 1. Ghostping détecté
+    if (mentions && mentions.size > 0 && age <= 90000) {
+        const targets = mentions.filter(u => u.id !== message.author.id);
+        if (targets.size > 0) {
+            const ghostEmbed = new EmbedBuilder()
+                .setColor(0xe67e22)
+                .setTitle("👻 Détection Anti-Ghostping")
+                .setDescription(`Un message contenant des mentions a été supprimé rapidement.`)
+                .addFields(
+                    { name: "👤 Auteur", value: `${message.author.tag} (\`${message.author.id}\`)`, inline: true },
+                    { name: "📍 Salon", value: `<#${message.channel.id}>`, inline: true },
+                    { name: "🎯 Cibles", value: targets.map(u => `${u.tag}`).join(', ').substring(0, 500), inline: false },
+                    { name: "📝 Contenu", value: (message.content || "*Message vide ou média*").substring(0, 1024), inline: false }
+                )
+                .setTimestamp();
 
-    // Ignorer si l'auteur s'est mentionné lui-même
-    const targets = mentions.filter(u => u.id !== message.author.id);
-    if (targets.size === 0) return;
+            return await sendSecurityLog(message.guild, ghostEmbed, client);
+        }
+    }
 
-    const ghostEmbed = new EmbedBuilder()
-        .setColor(0xe67e22)
-        .setTitle("👻 Détection Anti-Ghostping")
-        .setDescription(`Un message contenant des mentions a été supprimé rapidement.`)
+    // 2. Log de suppression classique pour Logs Complets
+    if (message.content || message.attachments?.size > 0) {
+        const deleteEmbed = new EmbedBuilder()
+            .setColor(0xe74c3c)
+            .setTitle("🗑️ Message Supprimé")
+            .addFields(
+                { name: "👤 Auteur", value: `${message.author ? `${message.author.tag} (\`${message.author.id}\`)` : 'Inconnu'}`, inline: true },
+                { name: "📍 Salon", value: `<#${message.channel.id}>`, inline: true },
+                { name: "📝 Contenu", value: (message.content || "*Aucun texte*").substring(0, 1024), inline: false }
+            )
+            .setTimestamp();
+
+        if (message.attachments?.size > 0) {
+            deleteEmbed.addFields({ name: "📎 Fichiers", value: `${message.attachments.size} fichier(s) joint(s)`, inline: true });
+        }
+
+        await sendSecurityLog(message.guild, deleteEmbed, client);
+    }
+}
+
+/**
+ * 8. LOGS COMPLETS : MODIFICATIONS DE MESSAGES
+ */
+async function handleMessageUpdate(oldMsg, newMsg, client) {
+    if (!newMsg.guild || newMsg.author?.bot) return;
+    if (oldMsg.content === newMsg.content) return;
+
+    // Rescanner le message modifié par mesure de sécurité
+    await handleMessageSecurity(newMsg, client);
+
+    const editEmbed = new EmbedBuilder()
+        .setColor(0x3498db)
+        .setTitle("✏️ Message Modifié")
         .addFields(
-            { name: "👤 Auteur", value: `${message.author.tag} (\`${message.author.id}\`)`, inline: true },
-            { name: "📍 Salon", value: `<#${message.channel.id}>`, inline: true },
-            { name: "🎯 Cibles", value: targets.map(u => `${u.tag}`).join(', ').substring(0, 500), inline: false },
-            { name: "📝 Contenu", value: (message.content || "*Message vide ou média*").substring(0, 1024), inline: false }
+            { name: "👤 Auteur", value: `${newMsg.author.tag} (\`${newMsg.author.id}\`)`, inline: true },
+            { name: "📍 Salon", value: `<#${newMsg.channel.id}>`, inline: true },
+            { name: "🔴 Avant", value: (oldMsg.content || "*Inconnu*").substring(0, 1000), inline: false },
+            { name: "🟢 Après", value: (newMsg.content || "*Vide*").substring(0, 1000), inline: false }
         )
         .setTimestamp();
 
-    await sendSecurityLog(message.guild, ghostEmbed, client);
+    await sendSecurityLog(newMsg.guild, editEmbed, client);
 }
 
 module.exports = {
@@ -635,7 +712,10 @@ module.exports = {
     handleRoleDelete,
     handleGuildBanAdd,
     handleMessageDelete,
+    handleMessageUpdate,
+    applyAutoModSanction,
     sendSecurityLog,
     neutralizeAttacker,
-    isStaff
+    isStaff,
+    isNightModeActive
 };
