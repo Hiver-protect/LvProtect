@@ -16,7 +16,7 @@ const welcomeConfig = require('../modules/welcomeConfig');
 const lockdownStore = require('../modules/lockdownStore');
 
 /**
- * Calcule le niveau de sécurité réel du serveur (en pourcentage de 0 à 100%)
+ * Calcule le score réel de sécurité du serveur (0 à 100%)
  */
 function calculateSecurityScore(config, vConf) {
     let score = 0;
@@ -32,7 +32,7 @@ function calculateSecurityScore(config, vConf) {
 }
 
 /**
- * Crée une barre de progression visuelle pour le score de sécurité
+ * Jauge graphique de sécurité
  */
 function createSecurityBar(percent) {
     const total = 10;
@@ -42,7 +42,7 @@ function createSecurityBar(percent) {
 }
 
 /**
- * Construit l'embed principal épuré, design et 100% transparent
+ * Construit l'Embed bilingue élégant FR & EN
  */
 async function buildSettingsEmbed(guild, client) {
     const config = getConfig(guild.id) || {};
@@ -53,95 +53,97 @@ async function buildSettingsEmbed(guild, client) {
     const score = calculateSecurityScore(config, vConf);
     const securityBar = createSecurityBar(score);
 
-    let scoreStatus = "🔴 VULNÉRABLE";
+    let scoreStatus = "🔴 VULNÉRABLE / VULNERABLE";
     let embedColor = 0xe74c3c;
     if (score >= 90) {
-        scoreStatus = "🟢 BLINDÉ (100% MAXIMAL)";
+        scoreStatus = "🟢 BLINDÉ (100% MAXIMAL) • FULL SHIELD (100% MAX)";
         embedColor = 0x2ecc71;
     } else if (score >= 60) {
-        scoreStatus = "🟡 MODÉRÉ (RENFORCEMENT CONSEILLÉ)";
+        scoreStatus = "🟡 MODÉRÉ • MODERATE PROTECTION";
         embedColor = 0xf1c40f;
     } else if (score >= 40) {
-        scoreStatus = "🟠 PARTIEL";
+        scoreStatus = "🟠 PARTIEL • PARTIAL SECURITY";
         embedColor = 0xe67e22;
     }
 
     const raidThreshold = config.raidThreshold || 6;
     const raidActionNames = {
-        timeout: 'Sourdine arrivants',
-        lockdown: 'Confinement automatique',
-        kick: 'Expulsion préventive',
-        log_only: 'Alerte seule'
+        timeout: 'Sourdine / Timeout',
+        lockdown: 'Confinement / Lockdown',
+        kick: 'Expulsion / Kick',
+        log_only: 'Alerte / Log only'
     };
     const raidAction = raidActionNames[config.raidAction || 'timeout'];
 
     const nightModeDesc = config.nightMode 
-        ? (config.nightMode === true ? "🟢 Permanent (24/7)" : "🟢 Automatique (23h-07h)")
-        : "🔴 Désactivé";
+        ? (config.nightMode === true ? "🟢 Permanent (24/7)" : "🟢 Auto (23h-07h)")
+        : "🔴 Désactivé / Disabled";
 
-    const logText = config.logChannel ? `<#${config.logChannel}>` : "🔴 Non configuré";
-    const roleText = vConf?.roleId ? `<@&${vConf.roleId}>` : "🔴 Non configuré";
-    const welcomeText = wConf?.channelId && wConf.enabled !== false ? `<#${wConf.channelId}>` : "🔴 Désactivé";
+    const logText = config.logChannel ? `<#${config.logChannel}>` : "🔴 Non défini / Not set";
+    const roleText = vConf?.roleId ? `<@&${vConf.roleId}>` : "🔴 Non défini / Not set";
+    const welcomeText = wConf?.channelId && wConf.enabled !== false ? `<#${wConf.channelId}>` : "🔴 Désactivé / Disabled";
     const leaveChannel = wConf?.leaveChannelId || (wConf?.leaveEnabled !== false ? wConf?.channelId : null);
-    const leaveText = leaveChannel && wConf?.leaveEnabled !== false ? `<#${leaveChannel}>` : "🔴 Désactivé";
-    const ticketText = config.ticketCategory ? `<#${config.ticketCategory}>` : "🔴 Non configurée";
+    const leaveText = leaveChannel && wConf?.leaveEnabled !== false ? `<#${leaveChannel}>` : "🔴 Désactivé / Disabled";
+    const ticketText = config.ticketCategory ? `<#${config.ticketCategory}>` : "🔴 Non défini / Not set";
 
     const minAgeDays = config.minAccountAgeDays || 0;
-    const minAgeAction = config.minAgeAction === 'kick' ? 'Expulsion' : 'Sourdine 24h';
-    const minAgeText = minAgeDays > 0 ? `${minAgeDays} jour(s) (${minAgeAction})` : "Aucune restriction";
+    const minAgeAction = config.minAgeAction === 'kick' ? 'Expulsion / Kick' : 'Quarantaine / Quarantine';
+    const minAgeText = minAgeDays > 0 ? `${minAgeDays}j (${minAgeAction})` : "Désactivé / Off";
 
     const warnTiersText = config.warnTiers === 'strict'
-        ? "Sévère (2->10m | 3->1h | 5->Ban)"
+        ? "Strict (2->10m | 3->1h | 5->Ban)"
         : "Standard (3->10m | 5->1h | 7->Kick)";
 
-    const lockdownText = isLockdown ? "🔴 CONFINEMENT ACTIF (Salons fermés)" : "🟢 Normal (Salons accessibles)";
+    const lockdownText = isLockdown 
+        ? "🔴 CONFINEMENT ACTIF / LOCKDOWN ACTIVE" 
+        : "🟢 Salons accessibles / Normal";
 
     const embed = new EmbedBuilder()
         .setColor(embedColor)
-        .setTitle("🛡️ Centre de Contrôle & Sécurité • HiverGuard")
+        .setTitle("🛡️ Centre de Sécurité & Contrôle • Security Core Dashboard")
         .setDescription(
             `⚡ **Gestion unifiée de votre protection en temps réel**\n` +
-            `*Toutes les options sont modifiables en 1 clic dans le menu déroulant ci-dessous.*\n\n` +
+            `*Real-time security management & continuous server protection*\n\n` +
             `━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\n` +
-            `🛡️ **Niveau de Sécurité Actuel :**\n` +
+            `🛡️ **Niveau de Sécurité / Security Level :**\n` +
             `\`${securityBar}\` • **${scoreStatus}**\n\n` +
             `━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━`
         )
         .addFields(
             {
-                name: "🛡️ Boucliers Actifs (24/7)",
+                name: "🛡️ Boucliers Actifs 24/7 / Active Security Shields",
                 value: 
-                    `• **Anti-Raid :** ${config.antiRaid !== false ? `🟢 Activé (${raidThreshold} arrivées/15s • ${raidAction})` : '🔴 Désactivé'}\n` +
-                    `• **Anti-Bot Rogue :** ${config.antiBot !== false ? '🟢 Activé (Expulsion instantanée)' : '🔴 Désactivé'}\n` +
-                    `• **Anti-Nuke :** ${config.antiNuke !== false ? '🟢 Activé (Salons, Rôles, Bans)' : '🔴 Désactivé'}\n` +
-                    `• **Anti-Pub & Liens :** ${config.antiLink !== false ? '🟢 Activé (Filtrage invitations & phishing)' : '🔴 Désactivé'}\n` +
-                    `• **Anti-Spam :** ${config.antiSpam !== false ? '🟢 Activé (Anti-flood, Nitro scam, Token)' : '🔴 Désactivé'}\n` +
+                    `• **Anti-Raid :** ${config.antiRaid !== false ? `🟢 Activé / Enabled (${raidThreshold} arrivées/15s • ${raidAction})` : '🔴 Désactivé / Disabled'}\n` +
+                    `• **Anti-Bot Rogue :** ${config.antiBot !== false ? '🟢 Activé / Enabled (Expulsion auto / Auto-kick)' : '🔴 Désactivé / Disabled'}\n` +
+                    `• **Anti-Nuke :** ${config.antiNuke !== false ? '🟢 Activé / Enabled (Salons, Rôles, Bans)' : '🔴 Désactivé / Disabled'}\n` +
+                    `• **Anti-Pub & Liens :** ${config.antiLink !== false ? '🟢 Activé / Enabled (Filtre invitations / Anti-invite)' : '🔴 Désactivé / Disabled'}\n` +
+                    `• **Anti-Spam & Phish :** ${config.antiSpam !== false ? '🟢 Activé / Enabled (Anti-flood, Nitro scam, Token)' : '🔴 Désactivé / Disabled'}\n` +
                     `• **Mode Nuit 24/7 :** ${nightModeDesc}`,
                 inline: false
             },
             {
-                name: "🚪 Arrivées & Vérification Captcha",
+                name: "🚪 Arrivées & Captcha / Joins & Verification",
                 value: 
-                    `• **Captcha Interactif :** ${vConf?.enabled ? '🟢 Activé' : '🔴 Désactivé'}\n` +
-                    `• **Rôle Vérifié :** ${roleText}\n` +
-                    `• **Âge Minimum Compte :** ${minAgeText}\n` +
-                    `• **Salon Bienvenue :** ${welcomeText}\n` +
-                    `• **Salon Départs :** ${leaveText}`,
+                    `• **Captcha Interactif :** ${vConf?.enabled ? '🟢 Activé / Enabled' : '🔴 Désactivé / Disabled'}\n` +
+                    `• **Rôle Vérifié / Role :** ${roleText}\n` +
+                    `• **Âge Minimum / Min Age :** ${minAgeText}\n` +
+                    `• **Salon Bienvenue / Welcome :** ${welcomeText}\n` +
+                    `• **Salon Départs / Leave :** ${leaveText}`,
                 inline: true
             },
             {
-                name: "📜 Modération & Salons Spéciaux",
+                name: "📜 Modération & Salons / Audit & Channels",
                 value: 
-                    `• **Salon de Logs :** ${logText}\n` +
+                    `• **Salon de Logs / Logs :** ${logText}\n` +
                     `• **Paliers Warns :** ${warnTiersText}\n` +
-                    `• **État Salons :** ${lockdownText}\n` +
+                    `• **État Salons / Lockdown :** ${lockdownText}\n` +
                     `• **Catégorie Tickets :** ${ticketText}\n` +
-                    `• **Alertes Staff :** ${config.staffAlerts !== false ? '🟢 Activées' : '🔴 Désactivées'}`,
+                    `• **Alertes Staff / Alerts :** ${config.staffAlerts !== false ? '🟢 Activées / Enabled' : '🔴 Désactivées / Disabled'}`,
                 inline: true
             }
         )
         .setFooter({ 
-            text: "Centre de Sécurité • Aucun bouton complexe • Tout se règle dans le menu ci-dessous", 
+            text: "HiverGuard Core Security • Bilingue FR / EN • 100% Menu Déroulant (Zéro bouton)", 
             iconURL: client.user.displayAvatarURL({ dynamic: true }) 
         })
         .setTimestamp();
@@ -150,12 +152,12 @@ async function buildSettingsEmbed(guild, client) {
 }
 
 /**
- * Construit le Menu Déroulant Principal unifié (Aucun bouton, 100% select menu)
+ * Construit le Menu Déroulant Principal unifié (Bilingue FR / EN, zéro bouton)
  */
 function buildMasterSelectMenu(config, vConf, isLockdown) {
     const select = new StringSelectMenuBuilder()
         .setCustomId('menu_master_action')
-        .setPlaceholder('⚙️ Choisir une action ou un paramètre à régler...');
+        .setPlaceholder('⚙️ Choisir une option à régler / Select an option to configure...');
 
     const antiRaidOn = config.antiRaid !== false;
     const antiBotOn = config.antiBot !== false;
@@ -167,139 +169,139 @@ function buildMasterSelectMenu(config, vConf, isLockdown) {
 
     select.addOptions([
         new StringSelectMenuOptionBuilder()
-            .setLabel('🛡️ [100%] Activer la Protection Maximale (Full Shield)')
+            .setLabel('🛡️ [100%] Activer la Protection Maximale / Full Shield 100%')
             .setValue('opt_full_100')
-            .setDescription('Active TOUS les boucliers au maximum à 100% en 1 clic')
+            .setDescription('Active TOUS les boucliers au maximum à 100% / Enable all shields at 100%')
             .setEmoji('🛡️'),
 
         new StringSelectMenuOptionBuilder()
-            .setLabel('⚡ [Standard] Configuration Recommandée en 1 Clic')
+            .setLabel('⚡ [Standard] Configuration Recommandée / Recommended Preset')
             .setValue('opt_quick_setup')
-            .setDescription('Configuration équilibrée pour serveurs communautaires')
+            .setDescription('Configuration équilibrée pour serveurs / Balanced community preset')
             .setEmoji('⚡'),
 
         new StringSelectMenuOptionBuilder()
-            .setLabel(antiRaidOn ? '🚨 Anti-Raid : Désactiver' : '🚨 Anti-Raid : Activer')
+            .setLabel(antiRaidOn ? '🚨 Anti-Raid : Désactiver / Disable' : '🚨 Anti-Raid : Activer / Enable')
             .setValue('opt_toggle_antiraid')
-            .setDescription(`Actuellement : ${antiRaidOn ? 'Activé' : 'Désactivé'}`)
+            .setDescription(`Statut actuel / Current: ${antiRaidOn ? 'Activé / Enabled' : 'Désactivé / Disabled'}`)
             .setEmoji('🚨'),
 
         new StringSelectMenuOptionBuilder()
-            .setLabel(antiBotOn ? '🤖 Anti-Bot Rogue : Désactiver' : '🤖 Anti-Bot Rogue : Activer')
+            .setLabel(antiBotOn ? '🤖 Anti-Bot Rogue : Désactiver / Disable' : '🤖 Anti-Bot Rogue : Activer / Enable')
             .setValue('opt_toggle_antibot')
-            .setDescription(`Actuellement : ${antiBotOn ? 'Activé' : 'Désactivé'}`)
+            .setDescription(`Statut actuel / Current: ${antiBotOn ? 'Activé / Enabled' : 'Désactivé / Disabled'}`)
             .setEmoji('🤖'),
 
         new StringSelectMenuOptionBuilder()
-            .setLabel(antiNukeOn ? '🛡️ Anti-Nuke Salons & Rôles : Désactiver' : '🛡️ Anti-Nuke : Activer')
+            .setLabel(antiNukeOn ? '🛡️ Anti-Nuke Salons & Rôles : Désactiver' : '🛡️ Anti-Nuke Salons & Rôles : Activer')
             .setValue('opt_toggle_antinuke')
-            .setDescription(`Actuellement : ${antiNukeOn ? 'Activé' : 'Désactivé'}`)
+            .setDescription(`Protection anti-destruction massive / Mass-delete protection`)
             .setEmoji('🛡️'),
 
         new StringSelectMenuOptionBuilder()
-            .setLabel(antiLinkOn ? '🔗 Anti-Pub Invitations : Désactiver' : '🔗 Anti-Pub Invitations : Activer')
+            .setLabel(antiLinkOn ? '🔗 Anti-Pub & Liens : Désactiver / Disable' : '🔗 Anti-Pub & Liens : Activer / Enable')
             .setValue('opt_toggle_antilink')
-            .setDescription(`Actuellement : ${antiLinkOn ? 'Activé' : 'Désactivé'}`)
+            .setDescription(`Filtrage automatique des invitations Discord / Anti-invite filter`)
             .setEmoji('🔗'),
 
         new StringSelectMenuOptionBuilder()
             .setLabel(antiSpamOn ? '📢 Anti-Spam & Phishing : Désactiver' : '📢 Anti-Spam & Phishing : Activer')
             .setValue('opt_toggle_antispam')
-            .setDescription(`Actuellement : ${antiSpamOn ? 'Activé' : 'Désactivé'}`)
+            .setDescription(`Anti-flood, blocage faux Nitro/Steam et tokens / Anti-spam filter`)
             .setEmoji('📢'),
 
         new StringSelectMenuOptionBuilder()
-            .setLabel(nightOn ? '🌙 Mode Nuit 24/7 : Désactiver' : '🌙 Mode Nuit 24/7 : Activer')
+            .setLabel(nightOn ? '🌙 Mode Nuit 24/7 : Désactiver / Disable' : '🌙 Mode Nuit 24/7 : Activer / Enable')
             .setValue('opt_toggle_nightmode')
-            .setDescription(`Actuellement : ${nightOn ? 'Activé' : 'Désactivé'}`)
+            .setDescription(`Surveillance nocturne renforcée (23h-07h) / Nighttime watchdog`)
             .setEmoji('🌙'),
 
         new StringSelectMenuOptionBuilder()
             .setLabel(captchaOn ? '✅ Captcha Interactif : Désactiver' : '✅ Captcha Interactif : Activer')
             .setValue('opt_toggle_captcha')
-            .setDescription(`Actuellement : ${captchaOn ? 'Activé' : 'Désactivé'}`)
+            .setDescription(`Vérification obligatoire à l\'arrivée / Interactive join verification`)
             .setEmoji('✅'),
 
         new StringSelectMenuOptionBuilder()
-            .setLabel(isLockdown ? '🔓 Confinement : Déverrouiller les salons' : '🔒 Confinement d\'urgence : Verrouiller tout')
+            .setLabel(isLockdown ? '🔓 Confinement : Déverrouiller / Unlock' : '🔒 Confinement d\'urgence : Verrouiller / Lockdown')
             .setValue('opt_toggle_lockdown')
-            .setDescription(isLockdown ? 'Rouvre immédiatement tous les salons' : 'Bloque l\'écriture dans tous les salons')
+            .setDescription(isLockdown ? 'Rouvre tous les salons / Open channels' : 'Ferme tous les salons texte / Lock channels')
             .setEmoji(isLockdown ? '🔓' : '🔒'),
 
         new StringSelectMenuOptionBuilder()
-            .setLabel('📜 Définir le Salon de Logs')
+            .setLabel('📜 Définir le Salon de Logs / Set Audit Log Channel')
             .setValue('opt_pick_logs')
-            .setDescription('Choisir le salon de réception des alertes de sécurité')
+            .setDescription('Salon de réception des alertes de sécurité en direct')
             .setEmoji('📜'),
 
         new StringSelectMenuOptionBuilder()
-            .setLabel('🏷️ Définir le Rôle Vérifié (Captcha)')
+            .setLabel('🏷️ Définir le Rôle Vérifié / Set Verified Role')
             .setValue('opt_pick_role')
             .setDescription('Rôle attribué automatiquement après passage du captcha')
             .setEmoji('🏷️'),
 
         new StringSelectMenuOptionBuilder()
-            .setLabel('🚀 Déployer le Panneau de Vérification')
+            .setLabel('🚀 Déployer le Panneau Captcha / Deploy Verification Panel')
             .setValue('opt_send_verify_panel')
             .setDescription('Envoie l\'embed avec bouton de vérification dans un salon')
             .setEmoji('🚀'),
 
         new StringSelectMenuOptionBuilder()
-            .setLabel('👋 Définir le Salon de Bienvenue')
+            .setLabel('👋 Définir le Salon de Bienvenue / Set Welcome Channel')
             .setValue('opt_pick_welcome')
             .setDescription('Salon où sont envoyés les messages d\'accueil')
             .setEmoji('👋'),
 
         new StringSelectMenuOptionBuilder()
-            .setLabel('🚪 Définir le Salon des Départs')
+            .setLabel('🚪 Définir le Salon des Départs / Set Leave Channel')
             .setValue('opt_pick_leave')
             .setDescription('Salon où sont envoyés les messages d\'au revoir')
             .setEmoji('🚪'),
 
         new StringSelectMenuOptionBuilder()
-            .setLabel(`⏳ Âge minimum compte (Actuel: ${config.minAccountAgeDays || 0}j)`)
+            .setLabel(`⏳ Âge minimum compte / Min Account Age (${config.minAccountAgeDays || 0}j)`)
             .setValue('opt_cycle_minage')
-            .setDescription('Basculer entre 0j, 1j, 3j, 7j et 14j')
+            .setDescription('Cycle : 0j ➔ 1j ➔ 3j ➔ 7j ➔ 14j')
             .setEmoji('⏳'),
 
         new StringSelectMenuOptionBuilder()
-            .setLabel(`⚖️ Action compte récent : ${config.minAgeAction === 'kick' ? 'Sourdine 24h' : 'Expulsion'}`)
+            .setLabel(`⚖️ Action compte récent : ${config.minAgeAction === 'kick' ? 'Quarantaine' : 'Expulsion'}`)
             .setValue('opt_toggle_minage_action')
             .setDescription('Choisir entre mise en quarantaine ou expulsion immédiate')
             .setEmoji('⚖️'),
 
         new StringSelectMenuOptionBuilder()
-            .setLabel(`⚡ Seuil Anti-Raid (Actuel: ${config.raidThreshold || 6} arrivées)`)
+            .setLabel(`⚡ Seuil Anti-Raid : ${config.raidThreshold || 6} arrivées / 15s`)
             .setValue('opt_cycle_raid_thresh')
-            .setDescription('Basculer entre 6 (Normal), 4 (Strict) et 2 (Extrême)')
+            .setDescription('Cycle : 6 (Normal) ➔ 4 (Strict) ➔ 2 (Extrême)')
             .setEmoji('⚡'),
 
         new StringSelectMenuOptionBuilder()
             .setLabel(`⚠️ Paliers Warns : ${config.warnTiers === 'strict' ? 'Passer en Standard' : 'Passer en Strict'}`)
             .setValue('opt_toggle_warntiers')
-            .setDescription('Basculer entre sanctions progressives standards ou strictes')
+            .setDescription('Basculer entre sanctions standards ou accélérées')
             .setEmoji('⚠️'),
 
         new StringSelectMenuOptionBuilder()
-            .setLabel('🎫 Définir la Catégorie des Tickets')
+            .setLabel('🎫 Définir la Catégorie des Tickets / Set Ticket Category')
             .setValue('opt_pick_tickets')
-            .setDescription('Choisir la catégorie où seront créés les salons tickets')
+            .setDescription('Catégorie où seront créés les tickets support')
             .setEmoji('🎫'),
 
         new StringSelectMenuOptionBuilder()
-            .setLabel('📊 Consulter le Statut en Temps Réel')
+            .setLabel('📊 Consulter le Statut en Direct / View Live Status')
             .setValue('opt_view_status')
             .setDescription('Afficher la latence, RAM, CPU et métriques du bot')
             .setEmoji('📊'),
 
         new StringSelectMenuOptionBuilder()
-            .setLabel('📢 Consulter le Changelog Temps Réel')
+            .setLabel('📢 Consulter le Changelog Temps Réel / View Changelog')
             .setValue('opt_view_changelog')
-            .setDescription('Voir le journal des modifications bilingue FR/EN')
+            .setDescription('Afficher le journal des modifications bilingue FR/EN')
             .setEmoji('📢'),
 
         new StringSelectMenuOptionBuilder()
-            .setLabel('🔄 Réinitialiser les réglages par défaut')
+            .setLabel('🔄 Réinitialiser la Configuration / Reset Settings')
             .setValue('opt_reset_default')
             .setDescription('Restaure la configuration initiale recommandée')
             .setEmoji('🔄')
@@ -311,7 +313,7 @@ function buildMasterSelectMenu(config, vConf, isLockdown) {
 module.exports = {
     data: new SlashCommandBuilder()
         .setName('setting')
-        .setDescription('Configuration complète de la sécurité et du serveur')
+        .setDescription('Configuration complète de la sécurité / Complete security dashboard')
         .setDefaultMemberPermissions(PermissionFlagsBits.Administrator),
 
     async execute(interaction, client) {
@@ -327,46 +329,46 @@ module.exports = {
                 buildMasterSelectMenu(config, vConf, isLockdown)
             ];
 
-            // Affichage du sélecteur contextuel de salon ou de rôle (ZÉRO bouton)
+            // Sélecteur contextuel de salon ou rôle (Aucun bouton, 100% natif)
             if (currentPicker === 'log') {
                 components.push(new ActionRowBuilder().addComponents(
                     new ChannelSelectMenuBuilder()
                         .setCustomId('picker_select_log')
-                        .setPlaceholder('📜 Choisir le salon de logs de sécurité...')
+                        .setPlaceholder('📜 Choisir le salon de logs / Select Audit Log Channel...')
                         .setChannelTypes(ChannelType.GuildText)
                 ));
             } else if (currentPicker === 'role') {
                 components.push(new ActionRowBuilder().addComponents(
                     new RoleSelectMenuBuilder()
                         .setCustomId('picker_select_role')
-                        .setPlaceholder('🏷️ Choisir le rôle attribué après vérification...')
+                        .setPlaceholder('🏷️ Choisir le rôle vérifié / Select Verified Member Role...')
                 ));
             } else if (currentPicker === 'welcome') {
                 components.push(new ActionRowBuilder().addComponents(
                     new ChannelSelectMenuBuilder()
                         .setCustomId('picker_select_welcome')
-                        .setPlaceholder('👋 Choisir le salon de bienvenue...')
+                        .setPlaceholder('👋 Choisir le salon de bienvenue / Select Welcome Channel...')
                         .setChannelTypes(ChannelType.GuildText)
                 ));
             } else if (currentPicker === 'leave') {
                 components.push(new ActionRowBuilder().addComponents(
                     new ChannelSelectMenuBuilder()
                         .setCustomId('picker_select_leave')
-                        .setPlaceholder('🚪 Choisir le salon des départs...')
+                        .setPlaceholder('🚪 Choisir le salon des départs / Select Leave Channel...')
                         .setChannelTypes(ChannelType.GuildText)
                 ));
             } else if (currentPicker === 'verify_panel') {
                 components.push(new ActionRowBuilder().addComponents(
                     new ChannelSelectMenuBuilder()
                         .setCustomId('picker_select_verify_panel')
-                        .setPlaceholder('🚀 Choisir le salon où déployer le panneau Captcha...')
+                        .setPlaceholder('🚀 Choisir où déployer le Captcha / Deploy Verification Panel...')
                         .setChannelTypes(ChannelType.GuildText)
                 ));
             } else if (currentPicker === 'ticket') {
                 components.push(new ActionRowBuilder().addComponents(
                     new ChannelSelectMenuBuilder()
                         .setCustomId('picker_select_ticket')
-                        .setPlaceholder('🎫 Choisir la catégorie des tickets...')
+                        .setPlaceholder('🎫 Choisir la catégorie tickets / Select Ticket Category...')
                         .setChannelTypes(ChannelType.GuildCategory)
                 ));
             }
@@ -384,12 +386,15 @@ module.exports = {
         });
 
         const collector = reply.createMessageComponentCollector({
-            time: 25 * 60 * 1000
+            time: 30 * 60 * 1000
         });
 
         collector.on('collect', async (i) => {
             if (i.user.id !== interaction.user.id) {
-                return i.reply({ content: "❌ Seul l'administrateur ayant ouvert ce menu peut l'utiliser.", ephemeral: true });
+                return i.reply({ 
+                    content: "❌ Seul l'administrateur ayant ouvert ce menu peut l'utiliser. / Only the administrator who opened this panel can use it.", 
+                    ephemeral: true 
+                }).catch(() => {});
             }
 
             const id = i.customId;
@@ -400,7 +405,7 @@ module.exports = {
             if (id === 'menu_master_action' && i.values?.length) {
                 const choice = i.values[0];
 
-                // 🛡️ PROTECTION 100% BLINDÉE
+                // 🛡️ PROTECTION 100% MAXIMALE (FULL SHIELD)
                 if (choice === 'opt_full_100') {
                     updateConfig(guild.id, 'antiRaid', true);
                     updateConfig(guild.id, 'antiBot', true);
@@ -426,9 +431,24 @@ module.exports = {
                     const updatedEmbed = await buildSettingsEmbed(guild, client);
                     const updatedComponents = await renderComponents();
 
-                    return i.update({
+                    await i.update({
                         embeds: [updatedEmbed],
                         components: updatedComponents
+                    }).catch(() => {});
+
+                    return i.followUp({
+                        content: 
+                            "🛡️ **Protection Maximale à 100% Activée ! / 100% Maximum Protection Activated!**\n\n" +
+                            "• Anti-Raid : 🟢 Activé / Enabled (Seuil 4 arrivées/15s • Sourdine 1h)\n" +
+                            "• Anti-Bot Rogue : 🟢 Activé / Enabled (Expulsion immédiate des faux bots)\n" +
+                            "• Anti-Nuke : 🟢 Activé / Enabled (Protection salons, rôles et bans)\n" +
+                            "• Anti-Pub & Phishing : 🟢 Activé / Enabled (Blocage invitations et faux liens Nitro)\n" +
+                            "• Anti-Spam & Tokens : 🟢 Activé / Enabled (Anti-flood et fuites de clés)\n" +
+                            "• Mode Nuit 24/7 : 🟢 Activé / Enabled (Surveillance nocturne renforcée 23h-07h)\n" +
+                            "• Quarantaine Comptes : 🟢 Activé / Enabled (Comptes < 3 jours mis en sourdine)\n" +
+                            "• Sanctions Automatiques : 🟢 Paliers stricts (2->10m | 3->1h | 5->Ban)\n" +
+                            "• Alertes Staff : 🟢 Activées / Enabled",
+                        ephemeral: true
                     }).catch(() => {});
                 }
 
@@ -453,9 +473,17 @@ module.exports = {
                     const updatedEmbed = await buildSettingsEmbed(guild, client);
                     const updatedComponents = await renderComponents();
 
-                    return i.update({
+                    await i.update({
                         embeds: [updatedEmbed],
                         components: updatedComponents
+                    }).catch(() => {});
+
+                    return i.followUp({
+                        content: 
+                            "⚡ **Configuration Recommandée Activée ! / Recommended Setup Activated!**\n\n" +
+                            "• Profil standard équilibré pour serveurs communautaires.\n" +
+                            "• Balanced security baseline active on all channels.",
+                        ephemeral: true
                     }).catch(() => {});
                 }
 
@@ -502,7 +530,7 @@ module.exports = {
                     if (data[guild.id]) {
                         for (const ch of guild.channels.cache.values()) {
                             if (ch.type === ChannelType.GuildText) {
-                                await ch.permissionOverwrites.edit(guild.roles.everyone, { SendMessages: null }).catch(() => { });
+                                await ch.permissionOverwrites.edit(guild.roles.everyone, { SendMessages: null }).catch(() => {});
                             }
                         }
                         delete data[guild.id];
@@ -511,7 +539,7 @@ module.exports = {
                         data[guild.id] = {};
                         for (const ch of guild.channels.cache.values()) {
                             if (ch.type === ChannelType.GuildText) {
-                                await ch.permissionOverwrites.edit(guild.roles.everyone, { SendMessages: false }).catch(() => { });
+                                await ch.permissionOverwrites.edit(guild.roles.everyone, { SendMessages: false }).catch(() => {});
                             }
                         }
                         lockdownStore.save(data);
@@ -519,7 +547,7 @@ module.exports = {
                     currentPicker = null;
                 }
 
-                // SÉLECTEURS DE SALONS OU RÔLES
+                // SÉLECTEURS CONTEXTUELS
                 else if (choice === 'opt_pick_logs') {
                     currentPicker = currentPicker === 'log' ? null : 'log';
                 }
@@ -573,7 +601,7 @@ module.exports = {
                     return i.reply({
                         embeds: [statusEmbed],
                         ephemeral: true
-                    });
+                    }).catch(() => {});
                 }
 
                 // CHANGELOG
@@ -586,7 +614,7 @@ module.exports = {
                         embeds: [embed],
                         components: [buttons],
                         ephemeral: true
-                    });
+                    }).catch(() => {});
                 }
 
                 // RÉINITIALISATION
@@ -612,33 +640,38 @@ module.exports = {
             else if (id === 'picker_select_log' && i.values?.length) {
                 updateConfig(guild.id, 'logChannel', i.values[0]);
                 currentPicker = null;
+                i.followUp({ content: `✅ Salon de logs défini sur <#${i.values[0]}> ! / Audit logs channel set to <#${i.values[0]}>!`, ephemeral: true }).catch(() => {});
             }
             else if (id === 'picker_select_role' && i.values?.length) {
                 updateConfig(guild.id, 'verifiedRole', i.values[0]);
                 await vEngine.saveConfig(guild.id, { roleId: i.values[0], enabled: true });
                 currentPicker = null;
+                i.followUp({ content: `✅ Rôle vérifié défini sur <@&${i.values[0]}> ! / Verified role set to <@&${i.values[0]}>!`, ephemeral: true }).catch(() => {});
             }
             else if (id === 'picker_select_welcome' && i.values?.length) {
                 const existing = welcomeConfig.get(guild.id) || {};
                 welcomeConfig.set(guild.id, { ...existing, channelId: i.values[0], enabled: true });
                 currentPicker = null;
+                i.followUp({ content: `✅ Salon de bienvenue défini sur <#${i.values[0]}> ! / Welcome channel set to <#${i.values[0]}>!`, ephemeral: true }).catch(() => {});
             }
             else if (id === 'picker_select_leave' && i.values?.length) {
                 const existing = welcomeConfig.get(guild.id) || {};
                 welcomeConfig.set(guild.id, { ...existing, leaveChannelId: i.values[0], leaveEnabled: true });
                 currentPicker = null;
+                i.followUp({ content: `✅ Salon des départs défini sur <#${i.values[0]}> ! / Leave channel set to <#${i.values[0]}>!`, ephemeral: true }).catch(() => {});
             }
             else if (id === 'picker_select_verify_panel' && i.values?.length) {
                 const targetCh = guild.channels.cache.get(i.values[0]);
                 if (targetCh && targetCh.isTextBased()) {
                     await vEngine.sendVerificationPanel(targetCh);
-                    await i.followUp({ content: `✅ Panneau de vérification Captcha déployé dans <#${targetCh.id}> !`, ephemeral: true }).catch(() => {});
+                    i.followUp({ content: `✅ Panneau de vérification Captcha déployé dans <#${targetCh.id}> ! / Verification panel successfully deployed!`, ephemeral: true }).catch(() => {});
                 }
                 currentPicker = null;
             }
             else if (id === 'picker_select_ticket' && i.values?.length) {
                 updateConfig(guild.id, 'ticketCategory', i.values[0]);
                 currentPicker = null;
+                i.followUp({ content: `✅ Catégorie des tickets définie sur <#${i.values[0]}> ! / Ticket category set to <#${i.values[0]}>!`, ephemeral: true }).catch(() => {});
             }
 
             // MISE À JOUR VISUELLE DIRECTE EN TEMPS RÉEL
@@ -648,7 +681,7 @@ module.exports = {
             await i.update({
                 embeds: [updatedEmbed],
                 components: updatedComponents
-            }).catch(() => { });
+            }).catch(() => {});
         });
     }
 };

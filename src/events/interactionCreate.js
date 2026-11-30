@@ -20,10 +20,6 @@ module.exports = {
         await handleButton(interaction, client);
       }
 
-      else if (interaction.isStringSelectMenu()) {
-        await handleSelectMenu(interaction, client);
-      }
-
       else if (interaction.isModalSubmit()) {
         await handleModal(interaction, client);
       }
@@ -148,17 +144,6 @@ async function handleButton(interaction, client) {
     console.error("❌ Erreur lors du clic sur le bouton :", error);
     return safeReply(interaction, "❌ Impossible de traiter cette action pour le moment.");
   }
-}
-
-// =========================
-// 📜 SELECT MENU HANDLER
-// =========================
-async function handleSelectMenu(interaction, client) {
-  // Optionnel : Vous pouvez ajouter d'autres fonctionnalités interactives ici si nécessaire.
-  await interaction.reply({
-    content: `📌 Choix sélectionné: ${interaction.values.join(", ")}`,
-    ephemeral: true
-  }).catch(() => {});
 }
 
 // =========================
