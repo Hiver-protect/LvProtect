@@ -352,6 +352,59 @@ async function handleMessageSecurity(message, client) {
         return;
     }
 
+    // ==========================================
+    // 🍯 0. POT DE MIEL CUSTOM (HONEYPOT TRAP)
+    // ==========================================
+    if (config.honeypotChannel && message.channel.id === config.honeypotChannel) {
+        if (!isStaff(member)) {
+            await message.delete().catch(() => {});
+            const action = config.honeypotAction || 'ban';
+            let sanctionName = "Bannissement Immédiat";
+
+            try {
+                if (action === 'kick' && member.kickable) {
+                    await member.kick('[ShieldGuard Honeypot] Pris au piège dans le salon pot de miel').catch(() => {});
+                    sanctionName = "Expulsion Immédiate";
+                } else if (action === 'timeout' && member.moderatable) {
+                    await member.timeout(7 * 24 * 60 * 60 * 1000, '[ShieldGuard Honeypot] Pris au piège dans le salon pot de miel').catch(() => {});
+                    sanctionName = "Sourdine 7 jours";
+                } else if (member.bannable) {
+                    await member.ban({ reason: '[ShieldGuard Honeypot] Pris au piège dans le salon pot de miel (Trap Triggered)' }).catch(() => {});
+                    sanctionName = "Bannissement Définitif";
+                }
+            } catch (err) {
+                console.error("Erreur honeypot sanction:", err.message);
+            }
+
+            const honeypotAlert = new EmbedBuilder()
+                .setColor(0xED4245)
+                .setTitle("🍯 ALERTE SÉCURITÉ : Piège Pot de Miel Déclenché !")
+                .setDescription(
+                    `Un raider/selfbot a envoyé un message dans le salon piège <#${config.honeypotChannel}>.\n` +
+                    `Le compte a été neutralisé sur-le-champ.`
+                )
+                .addFields(
+                    { name: "👤 Utilisateur / User", value: `${message.author.tag} (\`${message.author.id}\`)`, inline: true },
+                    { name: "⚖️ Sanction Appliquée", value: `\`${sanctionName}\``, inline: true },
+                    { name: "📅 Création du Compte", value: `<t:${Math.floor(message.author.createdTimestamp / 1000)}:R>`, inline: true },
+                    { name: "💬 Message Intercepté", value: `\`\`\`${message.content.slice(0, 500) || '[Aucun texte]'}\`\`\``, inline: false }
+                )
+                .setThumbnail(message.author.displayAvatarURL({ dynamic: true }))
+                .setFooter({ text: "ShieldGuard Honeypot Engine • Sécurité Maximale 24/7", iconURL: client.user.displayAvatarURL() })
+                .setTimestamp();
+
+            await sendSecurityLog(message.guild, honeypotAlert, client);
+
+            if (config.staffAlerts !== false) {
+                const alertMsg = await message.channel.send({
+                    content: `🍯 **ALERTE PIÈGE :** ${message.author} a déclenché le pot de miel et a été sanctionné (\`${sanctionName}\`).`
+                }).catch(() => null);
+                if (alertMsg) setTimeout(() => alertMsg.delete().catch(() => {}), 6000);
+            }
+            return;
+        }
+    }
+
     if (isStaff(member)) return;
 
     // ==========================================

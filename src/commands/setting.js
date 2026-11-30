@@ -46,7 +46,7 @@ function buildTabEmbed(guild, activeTab, config, vConf, wConf, isLockdown) {
                 { name: '🔑 Permissions', value: 'Intégrations : commandes slash seules', inline: false },
                 { name: '🕐 Fuseau horaire', value: tz, inline: false }
             );
-    } 
+    }
     else if (activeTab === 'arrivees') {
         const captchaLabel = vConf?.enabled ? '🟢 Activé (Vérification obligatoire)' : '🔴 Désactivé';
         const roleLabel = vConf?.roleId ? `<@&${vConf.roleId}>` : '🔴 Aucun rôle configuré';
@@ -67,7 +67,7 @@ function buildTabEmbed(guild, activeTab, config, vConf, wConf, isLockdown) {
                 { name: '👋 Salon de Bienvenue', value: welcomeLabel, inline: false },
                 { name: '🚪 Salon des Départs', value: leaveLabel, inline: false }
             );
-    } 
+    }
     else if (activeTab === 'protection') {
         const antiRaidOn = config.antiRaid !== false;
         const thresh = config.raidThreshold || 6;
@@ -75,21 +75,23 @@ function buildTabEmbed(guild, activeTab, config, vConf, wConf, isLockdown) {
         const linkLabel = config.antiLink !== false ? '🟢 Activé (Suppression automatique des invitations)' : '🔴 Désactivé';
         const spamLabel = config.antiSpam !== false ? '🟢 Activé (Anti-flood, Nitro scam, Token grab)' : '🔴 Désactivé';
         const botLabel = config.antiBot !== false ? '🟢 Activé (Expulsion des faux bots & Anti-nuke)' : '🔴 Désactivé';
+        const honeypotChan = config.honeypotChannel ? `<#${config.honeypotChannel}> (${config.honeypotAction || 'ban'})` : '🔴 Désactivé';
 
         embed
             .setTitle('⚙️ Configuration - Protection')
             .setDescription(
                 '**ShieldGuard v1.0**\n\n' +
-                'Boucliers de défense en temps réel contre les raids, spams, liens suspects et nukes.\n' +
+                'Boucliers de défense en temps réel contre les raids, spams, liens suspects, bots et pièges.\n' +
                 'Tout changement s\'applique immédiatement.'
             )
             .addFields(
                 { name: '🚨 Anti-Raid 24/7', value: raidLabel, inline: false },
                 { name: '🔗 Anti-Pub & Liens', value: linkLabel, inline: false },
                 { name: '📢 Anti-Spam & Phishing', value: spamLabel, inline: false },
-                { name: '🤖 Anti-Bot Rogue & Nuke', value: botLabel, inline: false }
+                { name: '🤖 Anti-Bot Rogue & Nuke', value: botLabel, inline: false },
+                { name: '🍯 Pot de Miel (Honeypot)', value: honeypotChan, inline: false }
             );
-    } 
+    }
     else if (activeTab === 'moderation') {
         const logLabel = config.logChannel ? `<#${config.logChannel}>` : '🔴 Aucun salon configuré';
         const warnLabel = config.warnTiers === 'strict'
@@ -111,7 +113,7 @@ function buildTabEmbed(guild, activeTab, config, vConf, wConf, isLockdown) {
                 { name: '🔒 Confinement d\'urgence (Lockdown)', value: lockLabel, inline: false },
                 { name: '🛡️ Alertes Staff & Hiérarchie', value: alertsLabel, inline: false }
             );
-    } 
+    }
     else if (activeTab === 'utilitaires') {
         const ticketLabel = config.ticketCategory ? `<#${config.ticketCategory}>` : '🔴 Non configurée';
 
@@ -183,10 +185,11 @@ function buildRowModifier(activeTab) {
         );
     } else if (activeTab === 'protection') {
         row.addComponents(
-            new ButtonBuilder().setCustomId('edit_antiraid').setLabel('🚨 Modifier').setStyle(ButtonStyle.Primary),
-            new ButtonBuilder().setCustomId('edit_antilink').setLabel('🔗 Modifier').setStyle(ButtonStyle.Primary),
-            new ButtonBuilder().setCustomId('edit_antispam').setLabel('📢 Modifier').setStyle(ButtonStyle.Primary),
-            new ButtonBuilder().setCustomId('edit_antibot').setLabel('🤖 Modifier').setStyle(ButtonStyle.Primary)
+            new ButtonBuilder().setCustomId('edit_antiraid').setLabel('🚨 Anti-Raid').setStyle(ButtonStyle.Primary),
+            new ButtonBuilder().setCustomId('edit_antilink').setLabel('🔗 Liens').setStyle(ButtonStyle.Primary),
+            new ButtonBuilder().setCustomId('edit_antispam').setLabel('📢 Spam').setStyle(ButtonStyle.Primary),
+            new ButtonBuilder().setCustomId('edit_antibot').setLabel('🤖 Bot/Nuke').setStyle(ButtonStyle.Primary),
+            new ButtonBuilder().setCustomId('edit_honeypot').setLabel('🍯 Pot de Miel').setStyle(ButtonStyle.Primary)
         );
     } else if (activeTab === 'moderation') {
         row.addComponents(
@@ -300,6 +303,13 @@ module.exports = {
                         .setPlaceholder('🚀 Sélectionner où déployer le panneau Captcha...')
                         .setChannelTypes(ChannelType.GuildText)
                 ));
+            } else if (currentPicker === 'honeypot') {
+                components.push(new ActionRowBuilder().addComponents(
+                    new ChannelSelectMenuBuilder()
+                        .setCustomId('picker_honeypot')
+                        .setPlaceholder('🍯 Sélectionner le salon piège Pot de Miel...')
+                        .setChannelTypes(ChannelType.GuildText)
+                ));
             }
 
             return { embeds: [embed], components, ephemeral: true };
@@ -319,7 +329,7 @@ module.exports = {
                 return i.reply({
                     content: "❌ Seul l'administrateur ayant ouvert ce panneau peut l'utiliser.",
                     ephemeral: true
-                }).catch(() => {});
+                }).catch(() => { });
             }
 
             const id = i.customId;
@@ -331,7 +341,7 @@ module.exports = {
                 activeTab = id.replace('tab_', '');
                 currentPicker = null;
                 const nextView = await renderView();
-                return await i.update(nextView).catch(() => {});
+                return await i.update(nextView).catch(() => { });
             }
 
             // ==========================================
@@ -404,7 +414,7 @@ module.exports = {
                         ephemeral: true
                     }).catch(() => { });
 
-                    return await interaction.editReply(nextView).catch(() => {});
+                    return await interaction.editReply(nextView).catch(() => { });
                 } catch {
                     return;
                 }
@@ -425,7 +435,7 @@ module.exports = {
                 return await i.reply({
                     content: '🔑 **Permissions ShieldGuard :**\n• Seuls les administrateurs ont accès au panneau de commande.\n• Toutes les interactions sont gérées par les Slash Commands sécurisées de Discord.',
                     ephemeral: true
-                }).catch(() => {});
+                }).catch(() => { });
             } else if (id === 'edit_fuseau') {
                 const list = ['UTC+0', 'UTC+1', 'UTC+2', 'UTC-5 (EST)'];
                 const cfg = getConfig(guild.id);
@@ -475,6 +485,8 @@ module.exports = {
                 updateConfig(guild.id, 'antiBot', n);
                 updateConfig(guild.id, 'antiNuke', n);
                 currentPicker = null;
+            } else if (id === 'edit_honeypot') {
+                currentPicker = currentPicker === 'honeypot' ? null : 'honeypot';
             }
 
             // ==========================================
@@ -491,7 +503,7 @@ module.exports = {
                 if (data[guild.id]) {
                     for (const ch of guild.channels.cache.values()) {
                         if (ch.type === ChannelType.GuildText) {
-                            await ch.permissionOverwrites.edit(guild.roles.everyone, { SendMessages: null }).catch(() => {});
+                            await ch.permissionOverwrites.edit(guild.roles.everyone, { SendMessages: null }).catch(() => { });
                         }
                     }
                     delete data[guild.id];
@@ -500,7 +512,7 @@ module.exports = {
                     data[guild.id] = {};
                     for (const ch of guild.channels.cache.values()) {
                         if (ch.type === ChannelType.GuildText) {
-                            await ch.permissionOverwrites.edit(guild.roles.everyone, { SendMessages: false }).catch(() => {});
+                            await ch.permissionOverwrites.edit(guild.roles.everyone, { SendMessages: false }).catch(() => { });
                         }
                     }
                     lockdownStore.save(data);
@@ -575,11 +587,15 @@ module.exports = {
                     await vEngine.sendVerificationPanel(ch);
                 }
                 currentPicker = null;
+            } else if (id === 'picker_honeypot' && i.values?.length) {
+                updateConfig(guild.id, 'honeypotChannel', i.values[0]);
+                updateConfig(guild.id, 'honeypotAction', 'ban');
+                currentPicker = null;
             }
 
             // Mise à jour immédiate du panneau sans renvoyer de nouveau message
             const nextView = await renderView();
-            return await i.update(nextView).catch(() => {});
+            return await i.update(nextView).catch(() => { });
         });
     }
 };
