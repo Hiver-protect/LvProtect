@@ -8,7 +8,7 @@ const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
-const { ChannelType, PermissionsBitField } = require('discord.js');
+const { ChannelType, PermissionsBitField, EmbedBuilder } = require('discord.js');
 
 const { getConfig, updateConfig, atomicWriteJson } = require('./guildConfig');
 const welcomeConfig = require('./welcomeConfig');
@@ -306,6 +306,7 @@ function buildGuildDashboardPayload(guild, client) {
         welcome: wConf,
         tickets: tConf,
         autoResponder: triggers,
+        activity: getActivity(guild.id),
         quarantine: quarantined,
         backups: backups.slice(0, 10),
         topInvites,
@@ -320,10 +321,62 @@ function buildGuildDashboardPayload(guild, client) {
 }
 
 // ==========================================
+// 🧾 JOURNAL D'ACTIVITÉ (audit des actions faites depuis le panel web)
+// ==========================================
+const ACTIVITY_PATH = path.join(process.cwd(), 'data', 'web_activity.json');
+let activityCache = null;
+
+function loadActivity() {
+    if (activityCache !== null) return activityCache;
+    try {
+        activityCache = fs.existsSync(ACTIVITY_PATH) ? JSON.parse(fs.readFileSync(ACTIVITY_PATH, 'utf8') || '{}') : {};
+    } catch {
+        activityCache = {};
+    }
+    return activityCache;
+}
+
+function getActivity(guildId, limit = 25) {
+    const all = loadActivity();
+    return (all[guildId] || []).slice(0, limit);
+}
+
+function logActivity(guildId, entry) {
+    const all = loadActivity();
+    const list = all[guildId] || [];
+    list.unshift({ ...entry, at: Date.now() });
+    all[guildId] = list.slice(0, 50);
+    activityCache = all;
+    try { atomicWriteJson(ACTIVITY_PATH, all); } catch {}
+}
+
+const SECTION_LABELS = {
+    security: 'Sécurité', automod: 'Auto-Mod', tickets: 'Tickets Pro', 'voice-logs': 'Vocaux & Logs',
+    welcome: 'Bienvenue & Rôles', community: 'Communauté', actions: 'Action rapide'
+};
+
+// ==========================================
 // 🔁 APPLICATION UNIFIÉE D'UN PATCH SERVEUR (Web HTTP direct OU Queue Sync Render)
 // ==========================================
-async function applyGuildPatch(guild, section, body, client) {
+async function applyGuildPatch(guild, section, body, client, actor = null) {
     const guildId = guild.id;
+
+    if (section === 'actions' && body.action === 'send_announcement') {
+        const channel = guild.channels.cache.get(body.channelId);
+        if (!channel || !channel.isTextBased() || channel.guildId !== guildId) {
+            throw new Error('Salon introuvable ou invalide.');
+        }
+        const title = String(body.title || '').trim().slice(0, 256);
+        const message = String(body.message || '').trim().slice(0, 3500);
+        if (!title && !message) throw new Error('Annonce vide.');
+        const embed = new EmbedBuilder()
+            .setColor(ticketConfig.parseHexColor(body.color, 0xED4245))
+            .setFooter({ text: `ShieldGuard • ${actor || 'Web Dashboard'}` })
+            .setTimestamp();
+        if (title) embed.setTitle(title);
+        if (message) embed.setDescription(message.replace(/\\n/g, '\n'));
+        await channel.send({ embeds: [embed], allowedMentions: { parse: [] } });
+    }
 
     if (section === 'security') {
         const boolKeys = ['antiRaid', 'antiNuke', 'antiBot', 'antiLink', 'antiSpam', 'antiMention', 'protectServer'];
@@ -436,6 +489,12 @@ async function applyGuildPatch(guild, section, body, client) {
         }
     }
 
+    logActivity(guildId, {
+        actor: actor || 'Web Dashboard',
+        section,
+        label: SECTION_LABELS[section] || section,
+        action: section === 'actions' ? (body.action || '') : ''
+    });
     const fresh = buildGuildDashboardPayload(guild, client);
     broadcastEvent('guild_updated', { guildId, timestamp: Date.now() });
     return fresh;
@@ -732,7 +791,7 @@ async function handleRequest(req, res, client) {
         if (req.method === 'PATCH' || req.method === 'POST') {
             try {
                 const body = await readJsonBody(req);
-                const fresh = await applyGuildPatch(guild, section, body, client);
+                const fresh = await applyGuildPatch(guild, section, body, client, sess.user?.global_name || sess.user?.username);
                 return sendJson(req, res, 200, { ok: true, data: fresh });
             } catch (err) {
                 return sendJson(req, res, 400, { error: err.message });

@@ -82,7 +82,7 @@ async function pushToRender(client) {
             const guild = client.guilds.cache.get(cmd.guildId);
             if (guild) {
                 try {
-                    await applyGuildPatch(guild, cmd.section, cmd.payload || {}, client);
+                    await applyGuildPatch(guild, cmd.section, cmd.payload || {}, client, cmd.actorName || null);
                     appliedAny = true;
                     log(`🔄 Synchro Web -> Discord appliquée [${cmd.section}] sur ${guild.name}`);
                 } catch (e) {

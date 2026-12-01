@@ -1,4 +1,4 @@
-const {
+﻿const {
     SlashCommandBuilder,
     EmbedBuilder,
     ActionRowBuilder,
@@ -16,7 +16,7 @@ const ACCENT_COLOR = 0xED4245;
 
 function buildHelpEmbed(category = 'all', guild, client) {
     const isEn = (getLanguage(guild?.id) === 'en');
-    const cmdCount = client?.commands?.size || 34;
+    const cmdCount = client?.commands?.size || 35;
     const embed = new EmbedBuilder()
         .setColor(ACCENT_COLOR)
         .setThumbnail(client.user.displayAvatarURL({ dynamic: true }))
@@ -37,7 +37,7 @@ function buildHelpEmbed(category = 'all', guild, client) {
                     `🛡️ **Security, Quarantine, Auto-Mod & Backup :**\n` +
                     `• </protect:0>, </backup:0>, </quarantine:0>, </automod:0>, </security:0>, </honeypot:0>\n\n` +
                     `🔊 **Private Voice, Logs, Invites & Live Stats :**\n` +
-                    `• </voice:0>, </logs:0>, </invites:0>, </stats:0>, </serverinfo:0>\n\n` +
+                    `• </voice:0>, </logs:0>, </invites:0>, </stats:0>, </serverinfo:0>, </userinfo:0>\n\n` +
                     `🏆 **XP Levels, Starboard, Suggestions & Auto-Responder :**\n` +
                     `• </level:0>, </starboard:0>, </suggest:0>, </autoresponder:0>\n\n` +
                     `🎉 **Engagement, Birthdays, Fun & Daily Utilities :**\n` +
@@ -52,7 +52,7 @@ function buildHelpEmbed(category = 'all', guild, client) {
                     `🛡️ **Sécurité, Quarantaine, Auto-Mod & Sauvegardes :**\n` +
                     `• </protect:0>, </backup:0>, </quarantine:0>, </automod:0>, </security:0>, </honeypot:0>\n\n` +
                     `🔊 **Vocaux Privés, Logs, Invitations & Statistiques :**\n` +
-                    `• </voice:0>, </logs:0>, </invites:0>, </stats:0>, </serverinfo:0>\n\n` +
+                    `• </voice:0>, </logs:0>, </invites:0>, </stats:0>, </serverinfo:0>, </userinfo:0>\n\n` +
                     `🏆 **Niveaux XP, Starboard, Suggestions & Auto-Réponses :**\n` +
                     `• </level:0>, </starboard:0>, </suggest:0>, </autoresponder:0>\n\n` +
                     `🎉 **Animation, Anniversaires, Mini-Jeux & Utilitaires :**\n` +
@@ -146,7 +146,7 @@ function buildHelpComponents(currentCategory = 'all', guild) {
         .setPlaceholder(isEn ? '📖 Select a module to explore...' : '📖 Choisir un module à explorer...')
         .addOptions([
             new StringSelectMenuOptionBuilder()
-                .setLabel(isEn ? 'Overview & All Commands (34)' : 'Vue d\'Ensemble & Toutes les Commandes (34)')
+                .setLabel(isEn ? 'Overview & All Commands (35)' : 'Vue d\'Ensemble & Toutes les Commandes (35)')
                 .setValue('all')
                 .setDescription(isEn ? 'Full summary of ShieldGuard v6.0 MAX' : 'Résumé complet de ShieldGuard v6.0 MAX')
                 .setEmoji('📌')
@@ -225,3 +225,4 @@ module.exports = {
     buildHelpEmbed,
     buildHelpComponents
 };
+

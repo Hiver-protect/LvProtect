@@ -1,4 +1,4 @@
-/**
+﻿/**
  * @file botInfo.js
  * @description Présentation officielle ultra-clean et mise à jour en temps réel de ShieldGuard (Salon : 1577049234497216536)
  */
@@ -55,7 +55,7 @@ function getInviteUrl(client) {
 function buildBotInfoEmbed(client) {
     const totalMembers = client.guilds.cache.reduce((acc, g) => acc + (g.memberCount || 0), 0);
     const totalServers = client.guilds.cache.size;
-    const totalCommands = client.commands.size || 34;
+    const totalCommands = client.commands.size || 35;
     const ping = Math.max(0, Math.round(client.ws.ping));
     const uptimeStamp = Math.floor((Date.now() - (client.uptime || 0)) / 1000);
     const nowStamp = Math.floor(Date.now() / 1000);
@@ -265,3 +265,4 @@ module.exports = {
     buildBotInfoComponents,
     getInviteUrl
 };
+
