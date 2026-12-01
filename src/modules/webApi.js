@@ -441,7 +441,27 @@ async function applyGuildPatch(guild, section, body, client, actor = null) {
             .setTimestamp();
         if (title) embed.setTitle(title);
         if (message) embed.setDescription(message.replace(/\\n/g, '\n'));
+        if (body.image && /^https?:\/\//i.test(String(body.image).trim())) embed.setImage(String(body.image).trim());
         await channel.send({ embeds: [embed], allowedMentions: { parse: [] } });
+    } else if (section === 'actions' && body.action === 'create_poll') {
+        const channel = guild.channels.cache.get(body.channelId);
+        if (channel && channel.isTextBased() && channel.guildId === guildId) {
+            const question = String(body.question || '').trim().slice(0, 250);
+            const options = (Array.isArray(body.options) ? body.options : []).map(o => String(o || '').trim().slice(0, 100)).filter(Boolean).slice(0, 4);
+            if (question && options.length >= 2) {
+                const nums = ['1️⃣', '2️⃣', '3️⃣', '4️⃣'];
+                const embed = new EmbedBuilder()
+                    .setColor(0xED4245)
+                    .setTitle(`📊 ${question}`)
+                    .setDescription(options.map((o, i) => `${nums[i]}  **${o}**`).join('\n\n'))
+                    .setFooter({ text: `Sondage Web Dashboard • ${actor || 'Admin'}` })
+                    .setTimestamp();
+                const msg = await channel.send({ embeds: [embed] }).catch(() => null);
+                if (msg) {
+                    for (let i = 0; i < options.length; i++) await msg.react(nums[i]).catch(() => {});
+                }
+            }
+        }
     }
 
     if (section === 'security') {
