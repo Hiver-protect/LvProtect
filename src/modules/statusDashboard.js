@@ -157,7 +157,7 @@ function buildStatusEmbed(client) {
                 value:
                     `🟢 Vocaux Privés Auto (10 boutons)\n` +
                     `🟢 Logs 6 Catégories & Invite Tracker\n` +
-                    `🟢 Tickets Modal & Auto-Responder\n` +
+                    `🟢 Tickets Pro Studio & Auto-Responder\n` +
                     `🟢 Niveaux, Giveaways, Sondages & Fun`,
                 inline: true
             },

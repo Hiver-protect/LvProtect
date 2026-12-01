@@ -96,7 +96,7 @@ function buildBotInfoEmbed(client) {
                 name: '🔊 Vocaux Privés, Tickets & Auto',
                 value:
                     `• **Vocaux Privés Auto** (\`/voice\`) : *Join-to-Create* + 10 boutons\n` +
-                    `• **Tickets Support** (\`/ticket\`) : formulaire Modal & logs 500 msgs\n` +
+                    `• **Tickets Pro** (\`/ticket auto-setup\`, \`/ticket custom\`) : Studio live, catégories & logs\n` +
                     `• **Auto-Responder** (\`/autoresponder\`), **Auto-Rôles** & **RolePanel**`,
                 inline: true
             },

@@ -127,12 +127,12 @@ function buildHelpEmbed(category = 'all', guild, client) {
                       `• \`/automod badword\`, \`bypass-channel\`, \`bypass-role\`, \`min-age\`, \`status\`.\n` +
                       `• \`/honeypot auto-setup\`, \`set\`, \`status\`, \`disable\` : Instant anti-selfbot trap.\n` +
                       `• \`/moderation\` (16 tools) : \`ban\`, \`unban\`, \`kick\`, \`mute\`, \`unmute\`, \`warn\`, \`warns\`, \`clearwarns\`, \`purge\`, \`lock\`, \`unlock-channel\`, \`lockdown\`, \`unlock\`, \`slowmode\`, \`renew\`, \`whois\`.\n` +
-                      `• \`/setting\`, \`/language\`, \`/ticket\` (with Modal + rename), \`/addrole\`, \`/removerole\`, \`/autoroles\`.`
+                      `• \`/setting\`, \`/language\`, \`/ticket\` (\`auto-setup\`, \`custom\`, \`category-add\`, \`panel\`, \`stats\`), \`/addrole\`, \`/removerole\`, \`/autoroles\`.`
                     : `• \`/security audit\`, \`shield\`, \`status\` : Audit 8 piliers (/100) et Full Shield 100% en 1 clic.\n` +
                       `• \`/automod badword\`, \`bypass-channel\`, \`bypass-role\`, \`min-age\`, \`status\`.\n` +
                       `• \`/honeypot auto-setup\`, \`set\`, \`status\`, \`disable\` : Salon piège anti-selfbots.\n` +
                       `• \`/moderation\` (16 outils) : \`ban\`, \`unban\`, \`kick\`, \`mute\`, \`unmute\`, \`warn\`, \`warns\`, \`clearwarns\`, \`purge\`, \`lock\`, \`unlock-channel\`, \`lockdown\`, \`unlock\`, \`slowmode\`, \`renew\`, \`whois\`.\n` +
-                      `• \`/setting\`, \`/language\`, \`/ticket\` (avec formulaire Modal + rename), \`/addrole\`, \`/removerole\`, \`/autoroles\`.`
+                      `• \`/setting\`, \`/language\`, \`/ticket\` (\`auto-setup\`, \`custom\`, \`category-add\`, \`panel\`, \`stats\`), \`/addrole\`, \`/removerole\`, \`/autoroles\`.`
             );
     }
 

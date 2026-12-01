@@ -121,7 +121,13 @@ async function handleButton(interaction, client) {
     try {
         // --- GESTIONNAIRE DE TICKETS ---
         if (id === "create_ticket") return await ticketManager.openTicketModal(interaction);
+        if (id.startsWith("ticket_open_")) return await ticketManager.openTicketModal(interaction, id.replace("ticket_open_", ""));
+        if (id.startsWith("ticket_custom_")) return await ticketManager.handleCustomButton(interaction, client);
         if (id === "claim_ticket") return await ticketManager.claimTicket(interaction, client);
+        if (id === "unclaim_ticket") return await ticketManager.unclaimTicket(interaction);
+        if (id === "lock_ticket") return await ticketManager.toggleLockTicket(interaction, true);
+        if (id === "unlock_ticket") return await ticketManager.toggleLockTicket(interaction, false);
+        if (id === "rename_ticket_btn") return await ticketManager.openRenameModal(interaction);
         if (id === "close_ticket") return await ticketManager.closeTicket(interaction, client);
         if (id === "confirm_close_ticket") return await ticketManager.confirmClose(interaction, client);
         if (id === "cancel_close_ticket") return await ticketManager.cancelClose(interaction, client);
@@ -328,6 +334,10 @@ async function handleSelect(interaction, client) {
             const components = helpCmd.buildHelpComponents(category, interaction.guild);
             return await interaction.update({ embeds: [embed], components }).catch(() => {});
         }
+        if (id === 'ticket_select_category' && interaction.values?.length) {
+            const ticketManager = require('../modules/ticketManager');
+            return await ticketManager.openTicketModal(interaction, interaction.values[0]);
+        }
     } catch (error) {
         console.error("❌ Erreur lors de la sélection du menu :", error);
         return safeReply(
@@ -369,9 +379,17 @@ async function handleModal(interaction, client) {
         if (id.startsWith('verify_modal_')) {
             return await vEngine.handleModal(interaction, client);
         }
-        if (id === 'modal_create_ticket') {
+        if (id === 'modal_create_ticket' || id.startsWith('modal_create_ticket:')) {
             const ticketManager = require('../modules/ticketManager');
             return await ticketManager.handleCreateModal(interaction, client);
+        }
+        if (id === 'modal_rename_ticket') {
+            const ticketManager = require('../modules/ticketManager');
+            return await ticketManager.handleRenameModal(interaction);
+        }
+        if (id.startsWith('ticket_custom_modal_')) {
+            const ticketManager = require('../modules/ticketManager');
+            return await ticketManager.handleCustomModal(interaction, client);
         }
         if (id.startsWith('vc_modal_')) {
             const tempVoice = require('../modules/tempVoice');
