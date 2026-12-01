@@ -20,6 +20,10 @@ module.exports = {
         await handleButton(interaction, client);
       }
 
+      else if (interaction.isStringSelectMenu()) {
+        await handleSelect(interaction, client);
+      }
+
       else if (interaction.isModalSubmit()) {
         await handleModal(interaction, client);
       }
@@ -146,6 +150,16 @@ async function handleButton(interaction, client) {
       return await botInfo.handleRefreshButton(interaction, client);
     }
 
+    // --- GESTIONNAIRE DE LANGUE RAPIDE ---
+    if (id === 'btn_lang_fr' || id === 'btn_lang_en') {
+      const { setLanguage } = require('../modules/i18n');
+      const langCmd = require('../commands/language');
+      setLanguage(interaction.guild.id, id === 'btn_lang_fr' ? 'fr' : 'en');
+      const embed = langCmd.buildLanguageEmbed(interaction.guild);
+      const row = langCmd.buildLanguageButtons(interaction.guild);
+      return await interaction.update({ embeds: [embed], components: [row] }).catch(() => {});
+    }
+
     // --- GESTIONNAIRE AUDIT DE SÉCURITÉ ---
     if (id === 'btn_audit_refresh') {
       const securityCmd = require('../commands/security');
@@ -179,6 +193,25 @@ async function handleButton(interaction, client) {
   } catch (error) {
     console.error("❌ Erreur lors du clic sur le bouton :", error);
     return safeReply(interaction, "❌ Impossible de traiter cette action pour le moment.");
+  }
+}
+
+// =========================
+// 📋 SELECT MENU HANDLER
+// =========================
+async function handleSelect(interaction, client) {
+  const id = interaction.customId;
+  try {
+    if (id === 'menu_help_category' && interaction.values?.length) {
+      const helpCmd = require('../commands/help');
+      const category = interaction.values[0];
+      const embed = helpCmd.buildHelpEmbed(category, interaction.guild, client);
+      const components = helpCmd.buildHelpComponents(category, interaction.guild);
+      return await interaction.update({ embeds: [embed], components }).catch(() => {});
+    }
+  } catch (error) {
+    console.error("❌ Erreur lors de la sélection du menu :", error);
+    return safeReply(interaction, "❌ Impossible de traiter cette sélection.");
   }
 }
 

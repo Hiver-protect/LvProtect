@@ -427,11 +427,11 @@ async function handleMessageSecurity(message, client) {
     // ==========================================
     const zalgoRegex = /[\u0300-\u036f\u1dc0-\u1dff\u20d0-\u20ff\ufe20-\ufe2f]{4,}/g;
     if (zalgoRegex.test(content)) {
-        await message.delete().catch(() => {});
+        await message.delete().catch(() => { });
         const warnAlert = await message.channel.send({
             content: `⚠️ ${message.author}, le texte glitché (Zalgo) est interdit sur le serveur.`
         }).catch(() => null);
-        if (warnAlert) setTimeout(() => warnAlert.delete().catch(() => {}), 4000);
+        if (warnAlert) setTimeout(() => warnAlert.delete().catch(() => { }), 4000);
         return;
     }
 

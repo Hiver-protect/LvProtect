@@ -141,5 +141,8 @@ module.exports = {
                 components: [updatedRow]
             }).catch(() => {});
         });
-    }
+    },
+
+    buildLanguageEmbed,
+    buildLanguageButtons
 };

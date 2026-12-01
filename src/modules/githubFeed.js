@@ -3,7 +3,7 @@
  * @description Flux d'activité GitHub en temps réel (Salon : 1577049234497216540)
  */
 
-const { EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle } = require('discord.js');
+const { EmbedBuilder } = require('discord.js');
 const fs = require('fs');
 const path = require('path');
 const { exec } = require('child_process');
@@ -169,6 +169,27 @@ function buildFeedEmbed(commit) {
 }
 
 /**
+ * Nettoie rétroactivement tous les anciens boutons GitHub présents sur les messages du salon
+ */
+async function cleanOldButtons(client) {
+    try {
+        const channel = await client.channels.fetch(FEED_CHANNEL_ID).catch(() => null);
+        if (!channel || !channel.isTextBased()) return;
+        const messages = await channel.messages.fetch({ limit: 50 }).catch(() => null);
+        if (!messages) return;
+
+        for (const msg of messages.values()) {
+            if (msg.author.id === client.user?.id && msg.components && msg.components.length > 0) {
+                await msg.edit({ components: [] }).catch(() => {});
+                log(`[Nettoyage] Boutons GitHub supprimés du message ${msg.id}`);
+            }
+        }
+    } catch (err) {
+        log(`Erreur nettoyage anciens boutons: ${err.message}`);
+    }
+}
+
+/**
  * Vérifie et publie le commit s'il est nouveau
  */
 async function checkAndSendFeed(client, force = false) {
@@ -176,6 +197,9 @@ async function checkAndSendFeed(client, force = false) {
     isChecking = true;
 
     try {
+        // Nettoyage proactif de tout ancien bouton résiduel dans le salon
+        await cleanOldButtons(client).catch(() => {});
+
         const commit = await getLatestCommit();
         if (!commit || !commit.fullSha) {
             isChecking = false;
@@ -196,6 +220,7 @@ async function checkAndSendFeed(client, force = false) {
 
         const embed = buildFeedEmbed(commit);
 
+        // Publication SANS aucun bouton pour un style 100% pur et moderne
         await channel.send({ embeds: [embed] });
 
         saveLastFeedData({
@@ -219,6 +244,9 @@ async function checkAndSendFeed(client, force = false) {
  */
 function startGitHubFeed(client) {
     log(`Initialisation du flux GitHub sur le salon ${FEED_CHANNEL_ID}...`);
+
+    // Nettoyage immédiat au démarrage des anciens messages contenant des boutons
+    cleanOldButtons(client).catch(() => {});
 
     checkAndSendFeed(client).catch(() => {});
 

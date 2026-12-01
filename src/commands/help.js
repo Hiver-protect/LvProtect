@@ -324,5 +324,8 @@ module.exports = {
                 }).catch(() => {});
             }
         });
-    }
+    },
+
+    buildHelpEmbed,
+    buildHelpComponents
 };

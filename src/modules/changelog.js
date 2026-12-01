@@ -160,10 +160,35 @@ function saveLastChangelogData(data) {
 }
 
 /**
+ * Nettoie les anciens boutons GitHub dans le salon changelog
+ */
+async function cleanOldChangelogButtons(client) {
+    try {
+        const channel = await client.channels.fetch(CHANGELOG_CHANNEL_ID).catch(() => null);
+        if (!channel || !channel.isTextBased()) return;
+        const messages = await channel.messages.fetch({ limit: 50 }).catch(() => null);
+        if (!messages) return;
+
+        for (const msg of messages.values()) {
+            if (msg.author.id === client.user?.id && msg.components && msg.components.length > 0) {
+                const hasGitHub = msg.components.some(row =>
+                    row.components.some(btn => btn.url && btn.url.includes('github.com'))
+                );
+                if (hasGitHub) {
+                    await msg.edit({ components: [getChangelogButtons()] }).catch(() => {});
+                }
+            }
+        }
+    } catch {}
+}
+
+/**
  * Envoie le changelog au salon dédié (1577049234497216538)
  */
 async function postChangelogToChannel(client, force = false) {
     try {
+        await cleanOldChangelogButtons(client).catch(() => {});
+
         const commitInfo = await getLatestCommitDetails();
         const lastData = loadLastChangelogData();
 

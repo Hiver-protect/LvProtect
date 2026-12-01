@@ -27,7 +27,7 @@ const log = {
  */
 async function checkForUpdates() {
     try {
-        await execAsync(`git config --global --add safe.directory /home/container 2>/dev/null; git fetch origin ${CONFIG.branch}`);
+        await execAsync(`git config --global --add safe.directory "*" 2>/dev/null || true; git fetch origin ${CONFIG.branch}`);
         const { stdout: local } = await execAsync('git rev-parse HEAD');
         const { stdout: remote } = await execAsync(`git rev-parse origin/${CONFIG.branch}`);
 
