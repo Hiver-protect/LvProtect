@@ -8,7 +8,25 @@ const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
-const { ChannelType, PermissionsBitField, EmbedBuilder } = require('discord.js');
+const { ChannelType, PermissionsBitField, PermissionFlagsBits, EmbedBuilder } = require('discord.js');
+
+const DANGEROUS_PERMISSIONS = [
+    PermissionFlagsBits.Administrator,
+    PermissionFlagsBits.ManageGuild,
+    PermissionFlagsBits.ManageRoles,
+    PermissionFlagsBits.ManageChannels,
+    PermissionFlagsBits.ManageWebhooks,
+    PermissionFlagsBits.BanMembers,
+    PermissionFlagsBits.KickMembers,
+    PermissionFlagsBits.ModerateMembers,
+    PermissionFlagsBits.ManageMessages,
+    PermissionFlagsBits.MentionEveryone
+];
+
+function isDangerousRole(role) {
+    if (!role || role.managed) return true;
+    return Boolean(role.permissions?.any?.(DANGEROUS_PERMISSIONS));
+}
 
 const { getConfig, updateConfig, atomicWriteJson } = require('./guildConfig');
 const welcomeConfig = require('./welcomeConfig');
@@ -533,14 +551,9 @@ async function applyGuildPatch(guild, section, body, client, actor = null) {
         }
         welcomeConfig.set(guildId, nextW);
         if (body.autoroles && typeof body.autoroles === 'object') {
-            const { PermissionFlagsBits } = require('discord.js');
             const isSafeRole = (rid) => {
                 const r = guild.roles.cache.get(rid);
-                if (!r || r.managed || r.id === guild.id) return false;
-                if (r.permissions.has(PermissionFlagsBits.Administrator)
-                    || r.permissions.has(PermissionFlagsBits.ManageGuild)
-                    || r.permissions.has(PermissionFlagsBits.BanMembers)) return false;
-                return true;
+                return Boolean(r && r.id !== guild.id && !isDangerousRole(r));
             };
             updateConfig(guildId, 'autoroles', {
                 members: Array.isArray(body.autoroles.members) ? body.autoroles.members.filter(isSafeRole).slice(0, 10) : [],
@@ -785,13 +798,10 @@ async function applyGuildPatch(guild, section, body, client, actor = null) {
         } else if (body.action === 'deploy_role_menu' && body.channelId && Array.isArray(body.roleIds)) {
             const targetCh = guild.channels.cache.get(body.channelId);
             if (targetCh && targetCh.isTextBased()) {
-                const { ActionRowBuilder, ButtonBuilder, ButtonStyle, PermissionFlagsBits } = require('discord.js');
+                const { ActionRowBuilder, ButtonBuilder, ButtonStyle } = require('discord.js');
                 const validRoles = body.roleIds
                     .map(id => guild.roles.cache.get(id))
-                    .filter(r => r && !r.managed && r.id !== guild.id
-                        && !r.permissions.has(PermissionFlagsBits.Administrator)
-                        && !r.permissions.has(PermissionFlagsBits.ManageGuild)
-                        && !r.permissions.has(PermissionFlagsBits.BanMembers))
+                    .filter(r => r && r.id !== guild.id && !isDangerousRole(r))
                     .slice(0, 5);
                 if (validRoles.length > 0) {
                     const title = String(body.title || '🎭 Choisissez vos Rôles').trim().slice(0, 120);
