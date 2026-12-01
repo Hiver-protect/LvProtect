@@ -143,6 +143,7 @@ module.exports = {
             require('../modules/statusDashboard').refreshDashboard(client, true).catch(() => {});
             require('../modules/botInfo').publishBotInfo(client, true).catch(() => {});
             try { require('../modules/webApi').broadcastStats(client); } catch {}
+            require('../modules/liveStatsPublisher').publishLiveStats(client).catch(() => {});
 
         } catch (error) {
             console.error("Erreur lors de l'event guildCreate:", error);

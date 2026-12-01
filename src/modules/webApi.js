@@ -190,6 +190,7 @@ function buildStatsPayload(client) {
         events: totalEvents,
         ping,
         uptimeMs: client?.uptime || 0,
+        startedAt: client?.uptime ? (Date.now() - client.uptime) : Date.now(),
         ramBotMB: Math.round(process.memoryUsage().heapUsed / 1024 / 1024),
         ramHostPercent: Math.min(100, Math.round((usedMem / totalMem) * 100)),
         cpuLoad: Number(os.loadavg()[0].toFixed(2)),
@@ -749,7 +750,7 @@ function startWebApi(client, portOverride = null) {
     }
     if (server) return server;
 
-    const port = Number(portOverride ?? process.env.WEB_PORT ?? process.env.PORT ?? 3000);
+    const port = Number(portOverride ?? process.env.WEB_PORT ?? process.env.SERVER_PORT ?? process.env.PORT ?? 3000);
     server = http.createServer((req, res) => {
         handleRequest(req, res, client).catch(err => {
             log(`Erreur requête HTTP: ${err.message}`);
@@ -763,14 +764,14 @@ function startWebApi(client, portOverride = null) {
         log(`⚠️ Impossible de démarrer l'API Web sur le port ${port}: ${err.message}`);
     });
 
-    server.listen(port, () => {
-        log(`✅ API Temps Réel & Dashboard actifs sur le port ${port} (SSE /api/stream)`);
+    server.listen(port, '0.0.0.0', () => {
+        log(`✅ API Temps Réel & Dashboard actifs sur le port ${port} (SSE /api/stream 3s)`);
     });
     if (typeof server.unref === 'function') server.unref();
 
     sseInterval = setInterval(() => {
         broadcastStats(client);
-    }, 5000);
+    }, 3000);
     if (client?._intervals) client._intervals.add(sseInterval);
     if (typeof sseInterval.unref === 'function') sseInterval.unref();
 

@@ -126,6 +126,7 @@ module.exports = {
             require('../modules/birthdayManager').startBirthdayWatcher(client);
             await require('../modules/inviteTracker').initInviteTracker(client);
             require('../modules/webApi').startWebApi(client);
+            require('../modules/liveStatsPublisher').startLiveStatsPublisher(client);
         } catch (e) {
             console.error(`⚠️ Erreur initialisation watchers v6.0: ${e.message}`);
         }
