@@ -1,12 +1,16 @@
 const { Events, EmbedBuilder } = require('discord.js');
 const welcomeConfig = require('../modules/welcomeConfig');
+const advancedLogger = require('../modules/advancedLogger');
 const { getLanguage } = require('../modules/i18n');
 
 module.exports = {
     name: Events.GuildMemberRemove,
 
-    async execute(member) {
+    async execute(member, client) {
         try {
+            // Log de départ avancé (catégorie Membres)
+            await advancedLogger.logMemberLeave(member, client);
+
             const guild = member.guild;
             const wConf = welcomeConfig.get(guild.id);
             if (!wConf) return;

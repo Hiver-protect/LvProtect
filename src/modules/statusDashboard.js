@@ -95,7 +95,7 @@ function buildStatusEmbed(client) {
     const totalMembers = client.guilds.cache.reduce((acc, g) => acc + (g.memberCount || 0), 0);
     const totalServers = client.guilds.cache.size;
     const totalChannels = client.channels.cache.size;
-    const totalCommands = client.commands.size || 11;
+    const totalCommands = client.commands.size || 15;
     const ping = client.ws.ping;
     const uptimeStamp = Math.floor((Date.now() - (client.uptime || 0)) / 1000);
     const nowStamp = Math.floor(Date.now() / 1000);
@@ -121,13 +121,13 @@ function buildStatusEmbed(client) {
                 value: 
                     `\`\`\`yaml\n` +
                     `Anti-Raid 24/7        : [🟢 Actif - Seuil adaptatif 15s]\n` +
-                    `Anti-Bot Rogue & Nuke : [🟢 Verrouillé - Expulsion auto]\n` +
-                    `Pot de Miel (Honeypot): [🟢 En Veille - Piège anti-selfbot]\n` +
-                    `Filtre Liens & Scams  : [🟢 Strict - Phishing/Nitro/Token]\n` +
-                    `Audit & Score Sécu    : [🛡️ Grade S/A/B/C/F - /security]\n` +
-                    `Mode Nuit Watchdog    : [🟢 24/7 - Surveillance nocturne]\n` +
-                    `Système de Captcha    : [🟢 Opérationnel - Vérification]\n` +
-                    `Auto-Modération       : [⚖️ Paliers & Warns Graduels]\n` +
+                    `Protection Serveur    : [🛡️ Salons/Catégories/Serveur - /protect]\n` +
+                    `Sauvegardes (Backup)  : [💾 Snapshots & Restauration - /backup]\n` +
+                    `Vocaux Privés Auto    : [🔊 Join-to-Create + Panel - /voice]\n` +
+                    `Logs Avancés (6 Cat.) : [📜 Messages/Vocal/Serveur - /logs]\n` +
+                    `Pot de Miel (Honeypot): [🍯 En Veille - Piège anti-selfbot]\n` +
+                    `Captcha Visuel PNG    : [🔐 Sessions serveur sécurisées]\n` +
+                    `Audit & Score Sécu    : [📊 Grade S/A/B/C/F - /security]\n` +
                     `Multilangue (FR / EN) : [🌐 Actif serveur-large - /language]\n` +
                     `\`\`\``,
                 inline: false

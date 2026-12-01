@@ -52,14 +52,8 @@ if (typeof memoryPruner.unref === 'function') memoryPruner.unref();
 async function sendSecurityLog(guild, embed, client) {
     try {
         if (!guild) return;
-        const config = getConfig(guild.id);
-        const logId = config.logChannel || process.env.LOG_CHANNEL_ID;
-        if (!logId) return;
-
-        const channel = guild.channels.cache.get(logId) || (await client.channels.fetch(logId).catch(() => null));
-        if (channel && channel.isTextBased()) {
-            await channel.send({ embeds: [embed] }).catch(() => { });
-        }
+        const { sendCategoryLog } = require('./advancedLogger');
+        await sendCategoryLog(guild, 'security', embed, client);
     } catch (err) {
         console.error("Erreur sendSecurityLog:", err.message);
     }
@@ -877,7 +871,8 @@ async function handleMessageUpdate(oldMsg, newMsg, client) {
         )
         .setTimestamp();
 
-    await sendSecurityLog(newMsg.guild, editEmbed, client);
+    const { sendCategoryLog } = require('./advancedLogger');
+    await sendCategoryLog(newMsg.guild, 'messages', editEmbed, client);
 }
 
 /**

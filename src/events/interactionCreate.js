@@ -25,6 +25,8 @@ module.exports = {
                 await handleButton(interaction, client);
             } else if (interaction.isStringSelectMenu()) {
                 await handleSelect(interaction, client);
+            } else if (interaction.isUserSelectMenu()) {
+                await handleUserSelect(interaction, client);
             } else if (interaction.isModalSubmit()) {
                 await handleModal(interaction, client);
             }
@@ -116,6 +118,55 @@ async function handleButton(interaction, client) {
         }
         if (id.startsWith('verify_btn_')) {
             return await vEngine.handleButton(interaction, client);
+        }
+
+        // --- GESTIONNAIRE SALONS VOCAUX PRIVÉS (TempVoice) ---
+        if (id.startsWith('vc_')) {
+            const tempVoice = require('../modules/tempVoice');
+            return await tempVoice.handleButton(interaction, client);
+        }
+
+        // --- GESTIONNAIRE RESTAURATION BACKUP (/backup load) ---
+        if (id === 'btn_backup_cancel') {
+            return await interaction.update({
+                content: isEn ? '❌ Backup restoration cancelled.' : '❌ Restauration de sauvegarde annulée.',
+                embeds: [],
+                components: []
+            }).catch(() => {});
+        }
+        if (id.startsWith('btn_backup_confirm_')) {
+            if (!interaction.guild || !interaction.member?.permissions?.has(PermissionsBitField.Flags.Administrator)) {
+                return safeReply(interaction, isEn ? '❌ Only server Administrators can restore backups.' : '❌ Seuls les administrateurs peuvent restaurer une sauvegarde.');
+            }
+            const parts = id.replace('btn_backup_confirm_', '').split('_');
+            const backupId = parts[0];
+            const clearBefore = parts[1] === '1';
+
+            if (clearBefore && interaction.user.id !== interaction.guild.ownerId) {
+                return safeReply(interaction, isEn ? '❌ Only the Server Owner can perform a destructive wipe & restore.' : '❌ Seul le Propriétaire du serveur peut exécuter une restauration avec suppression.');
+            }
+
+            await interaction.update({
+                content: isEn ? `⏳ Restoring backup \`${backupId}\`... Please wait.` : `⏳ Restauration de la sauvegarde \`${backupId}\` en cours... Veuillez patienter.`,
+                embeds: [],
+                components: []
+            }).catch(() => {});
+
+            const backupManager = require('../modules/backupManager');
+            try {
+                const { stats } = await backupManager.restoreBackup(interaction.guild, backupId, clearBefore);
+                return await interaction.followUp({
+                    content: isEn
+                        ? `✅ **Backup \`${backupId}\` restored!**\n• Roles created: \`${stats.rolesCreated}\`\n• Categories created: \`${stats.categoriesCreated}\`\n• Channels created: \`${stats.channelsCreated}\``
+                        : `✅ **Sauvegarde \`${backupId}\` restaurée avec succès !**\n• Rôles créés : \`${stats.rolesCreated}\`\n• Catégories créées : \`${stats.categoriesCreated}\`\n• Salons créés : \`${stats.channelsCreated}\``,
+                    ephemeral: true
+                }).catch(() => {});
+            } catch (bErr) {
+                return await interaction.followUp({
+                    content: isEn ? `❌ Restore failed: ${bErr.message}` : `❌ Échec de la restauration : ${bErr.message}`,
+                    ephemeral: true
+                }).catch(() => {});
+            }
         }
 
         // --- GESTIONNAIRE DASHBOARD STATUT ---
@@ -224,6 +275,26 @@ async function handleSelect(interaction, client) {
 }
 
 // =========================
+// 👤 USER SELECT MENU HANDLER
+// =========================
+async function handleUserSelect(interaction, client) {
+    const id = interaction.customId;
+    const isEn = getLanguage(interaction.guildId) === 'en';
+    try {
+        if (id.startsWith('vc_select_')) {
+            const tempVoice = require('../modules/tempVoice');
+            return await tempVoice.handleUserSelect(interaction, client);
+        }
+    } catch (error) {
+        console.error("❌ Erreur lors de la sélection d'utilisateur :", error);
+        return safeReply(
+            interaction,
+            isEn ? "❌ Unable to process this user selection." : "❌ Impossible de traiter cette sélection."
+        );
+    }
+}
+
+// =========================
 // 📝 MODAL HANDLER
 // =========================
 async function handleModal(interaction, client) {
@@ -234,6 +305,10 @@ async function handleModal(interaction, client) {
     try {
         if (id.startsWith('verify_modal_')) {
             return await vEngine.handleModal(interaction, client);
+        }
+        if (id.startsWith('vc_modal_')) {
+            const tempVoice = require('../modules/tempVoice');
+            return await tempVoice.handleModal(interaction, client);
         }
     } catch (error) {
         console.error("❌ Erreur lors de la soumission du modal :", error);

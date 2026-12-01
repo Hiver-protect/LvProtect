@@ -87,5 +87,15 @@ module.exports = {
         } catch (e) {
             console.error(`❌ Erreur publication bot-info: ${e.message}`);
         }
+
+        // =========================
+        // 🔊 NETTOYAGE SALONS VOCAUX PRIVÉS VIDES
+        // =========================
+        try {
+            const tempVoice = require('../modules/tempVoice');
+            await tempVoice.cleanupEmptyTempChannels(client);
+        } catch (e) {
+            console.error(`⚠️ Erreur nettoyage tempVoice: ${e.message}`);
+        }
     }
 };

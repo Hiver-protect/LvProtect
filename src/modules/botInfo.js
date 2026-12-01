@@ -56,7 +56,7 @@ function getInviteUrl(client) {
 function buildBotInfoEmbed(client) {
     const totalMembers = client.guilds.cache.reduce((acc, g) => acc + (g.memberCount || 0), 0);
     const totalServers = client.guilds.cache.size;
-    const totalCommands = client.commands.size || 11;
+    const totalCommands = client.commands.size || 15;
     const ping = client.ws.ping;
     const botTag = client.user?.tag || "ShieldGuard#0000";
     const avatar = client.user?.displayAvatarURL({ dynamic: true, size: 512 });
@@ -69,22 +69,20 @@ function buildBotInfoEmbed(client) {
             `**ShieldGuard** est un bot de cyber-sécurité nouvelle génération conçu pour offrir une défense impénétrable, autonome et réactive 24/7 sur Discord. Inspiré des standards les plus stricts de RaidProtect, il garantit la tranquillité d'esprit de vos membres et administrateurs.\n\n` +
             `━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\n` +
             `### 🛡️ Piliers de Sécurité & Fonctionnalités Clés\n\n` +
-            `• **🚨 Anti-Raid 24/7 & Anti-Mass Join**\n` +
-            `  └ Analyse les flux d'arrivées en continu (< 15s). Déclenche instantanément des timeouts, expulsions ou un confinement d'urgence automatique.\n\n` +
-            `• **🍯 Piège Pot de Miel (Honeypot)**\n` +
-            `  └ Salon piège invisible pour les humains qui capture les selfbots et raiders dès leur premier message, avec bannissement immédiat (\`/honeypot\`).\n\n` +
-            `• **🤖 Anti-Bot Rogue & Protection Anti-Nuke**\n` +
-            `  └ Bloque et expulse tout bot non certifié ou non autorisé. Prévient les suppressions massives de salons, rôles ou bannissements abusifs.\n\n` +
-            `• **🔒 Vérification Captcha à l'Arrivée**\n` +
-            `  └ Système de sas d'entrée interactif avec boutons et fenêtres modales Discord anti-bots avec attribution sécurisée de rôle vérifié.\n\n` +
-            `• **📊 Audit de Sécurité en Direct (/security)**\n` +
-            `  └ Analyse les défenses du serveur, attribue un Score sur 100 et un Grade (**Grade S**, A, B, C, F) et active en 1 clic le **Full Shield 100%**.\n\n` +
-            `• **🔨 Modération Avancée (15 outils)**\n` +
-            `  └ Bannissement, expulsion, mute, purge, lockdown, système d'avertissements (warns) avec escalade disciplinaire automatique.\n\n` +
-            `• **🌐 100% Bilingue (Français 🇫🇷 / English 🇬🇧)**\n` +
-            `  └ Interface, commandes, embeds et alertes s'adaptant à la langue du serveur via la commande \`/language\`.\n\n` +
-            `• **🎫 Centre de Support & Billetterie (/ticket)**\n` +
-            `  └ Panneaux d'assistance, prise en charge (claim) par le staff et export automatique de retranscriptions.\n\n` +
+            `• **🚨 Anti-Raid 24/7 & Anti-Nuke**\n` +
+            `  └ Analyse les arrivées en continu (< 15s), expulse les bots non autorisés et neutralise les attaques.\n\n` +
+            `• **🔒 Protection Salons, Catégories & Serveur (/protect)**\n` +
+            `  └ Verrouille vos salons, catégories et paramètres serveur avec rollback & auto-restauration instantanée.\n\n` +
+            `• **💾 Sauvegardes & Restauration Complètes (/backup)**\n` +
+            `  └ Créez des snapshots complets (rôles, catégories, salons, permissions) et restaurez en 1 clic.\n\n` +
+            `• **🔊 Salons Vocaux Privés Automatiques (/voice)**\n` +
+            `  └ Join-to-Create avec panneau interactif (Lock, Hide, Rename, Limit, Permit, Kick, Claim) et auto-suppression.\n\n` +
+            `• **📜 Logs Avancés Multi-Catégories (/logs)**\n` +
+            `  └ 6 flux dédiés : Messages, Membres, Vocal, Modération, Serveur & Sécurité (\`/logs auto-setup\`).\n\n` +
+            `• **🍯 Pot de Miel (/honeypot) & Captcha Visuel PNG**\n` +
+            `  └ Salon piège anti-selfbots et vérification Captcha image sécurisée.\n\n` +
+            `• **📊 Audit (/security), Modération (/moderation), Tickets (/ticket) & 100% Bilingue FR/EN (/language)**\n` +
+            `  └ Score sur 100 (Grade S–F), 14 outils de modération, billetterie et interface FR/EN.\n\n` +
             `━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━`
         )
         .addFields(

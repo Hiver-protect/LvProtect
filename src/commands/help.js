@@ -1,8 +1,8 @@
-const { 
-    SlashCommandBuilder, 
-    EmbedBuilder, 
-    ActionRowBuilder, 
-    ButtonBuilder, 
+const {
+    SlashCommandBuilder,
+    EmbedBuilder,
+    ActionRowBuilder,
+    ButtonBuilder,
     ButtonStyle,
     StringSelectMenuBuilder,
     StringSelectMenuOptionBuilder
@@ -16,200 +16,171 @@ const ACCENT_COLOR = 0xED4245;
 
 function buildHelpEmbed(category = 'all', guild, client) {
     const isEn = (getLanguage(guild?.id) === 'en');
+    const cmdCount = client?.commands?.size || 15;
     const embed = new EmbedBuilder()
         .setColor(ACCENT_COLOR)
         .setThumbnail(client.user.displayAvatarURL({ dynamic: true }))
-        .setFooter({ 
-            text: isEn ? "ShieldGuard Core Security • 24/7 Maximum Protection" : "ShieldGuard Core Security • Sécurité Maximale 24/7", 
-            iconURL: client.user.displayAvatarURL() 
+        .setFooter({
+            text: isEn ? "ShieldGuard v3.0 Core Security • 24/7 Maximum Protection" : "ShieldGuard v3.0 Core Security • Sécurité Maximale 24/7",
+            iconURL: client.user.displayAvatarURL()
         })
         .setTimestamp();
 
     if (category === 'all') {
         embed
-            .setTitle(isEn ? "🛡️ ShieldGuard • Help & Documentation Center" : "🛡️ ShieldGuard • Centre d'Aide & Documentation")
+            .setTitle(isEn ? "🛡️ ShieldGuard v3.0 • Help & Documentation Center" : "🛡️ ShieldGuard v3.0 • Centre d'Aide & Documentation")
             .setDescription(
                 isEn
-                    ? `⚡ **Proactive 24/7 Protection, Anti-Raid, Moderation, Tickets & Security Audit**\n` +
-                      `*ShieldGuard protects your server with 11 advanced slash commands and real-time defense layers.*\n\n` +
+                    ? `⚡ **Proactive 24/7 Protection, Backups, Server Guard, TempVoice, Advanced Logs & Moderation**\n` +
+                      `*ShieldGuard protects your server with ${cmdCount} advanced slash commands and real-time defense engines.*\n\n` +
                       `━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\n` +
-                      `📌 **MODULES OVERVIEW :**\n\n` +
-                      `🛡️ **Security & Auditing :**\n` +
-                      `• </security audit:0> — Comprehensive server threat scan with visual score (/100) & Grade.\n` +
-                      `• </security shield:0> — Instant 1-click Full Shield 100% activation.\n` +
-                      `• </honeypot:0> — Automatic trap channel deployment against selfbots & raiders.\n\n` +
+                      `🛡️ **Security, Guard & Backup :**\n` +
+                      `• </protect:0> — Lock & auto-restore channels, categories, roles & server settings + Whitelist.\n` +
+                      `• </backup:0> — Full server snapshots (roles, categories, channels, permissions) & safe restore.\n` +
+                      `• </security:0> — Deep server audit score (/100, Grade S–F) & 1-click Full Shield 100%.\n` +
+                      `• </honeypot:0> — Automated trap channel against selfbots & raiders.\n\n` +
+                      `🔊 **Private Voice & Advanced Logs :**\n` +
+                      `• </voice:0> — Auto Private Voice rooms (Join-to-Create) with interactive control panel.\n` +
+                      `• </logs:0> — Multi-category logging (Messages, Members, Voice, Mod, Server, Security).\n\n` +
                       `⚙️ **Configuration & Language :**\n` +
-                      `• </setting:0> — Interactive 5-tab dashboard (General, Arrivals, Protection, Moderation, Utils).\n` +
-                      `• </language:0> — Live bilingual server toggle (French 🇫🇷 / English 🇬🇧).\n\n` +
-                      `🔨 **Moderation & Sanctions :**\n` +
-                      `• </moderation:0> — Complete moderation suite (\`ban\`, \`kick\`, \`mute\`, \`warn\`, \`lockdown\`, \`purge\`...).\n\n` +
-                      `🏷️ **Roles & Arrivals :**\n` +
-                      `• </addrole:0> & </removerole:0> — Safe role assignment with hierarchy enforcement.\n` +
-                      `• </autoroles:0> — Automated roles on member join (Humans / Bots / Both).\n\n` +
-                      `🎫 **Support & Ticketing :**\n` +
-                      `• </ticket:0> — Ticket panels, staff claiming, secure transcripts & closure.\n\n` +
-                      `📢 **System & Feeds :**\n` +
-                      `• </changelog:0> — Real-time bilingual update logs & releases.\n` +
-                      `• </help:0> — Interactive command guide & documentation.\n\n` +
+                      `• </setting:0> — 5-tab interactive dashboard.\n` +
+                      `• </language:0> — Live server bilingual toggle (FR 🇫🇷 / EN 🇬🇧).\n\n` +
+                      `🔨 **Moderation, Roles & Tickets :**\n` +
+                      `• </moderation:0> — 14 moderation tools (\`ban\`, \`kick\`, \`mute\`, \`warn\`, \`lockdown\`, \`purge\`...).\n` +
+                      `• </ticket:0>, </addrole:0>, </removerole:0>, </autoroles:0>, </changelog:0>, </help:0>.\n\n` +
                       `━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n` +
                       `💡 *Use the dropdown menu below to inspect each module in detail.*`
-                    : `⚡ **Protection Proactive 24/7, Anti-Raid, Modération, Tickets & Audit de Sécurité**\n` +
-                      `*ShieldGuard sécurise votre serveur avec 11 commandes puissantes et des boucliers temps réel.*\n\n` +
+                    : `⚡ **Protection Proactive 24/7, Backups, Protection Serveur, Vocaux Privés Auto & Logs Avancés**\n` +
+                      `*ShieldGuard sécurise votre serveur avec ${cmdCount} commandes slash puissantes et des boucliers temps réel.*\n\n` +
                       `━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\n` +
-                      `📌 **SOMMAIRE DES MODULES :**\n\n` +
-                      `🛡️ **Sécurité & Audit :**\n` +
-                      `• </security audit:0> — Audit approfondi des défenses avec score (/100) et Grade.\n` +
-                      `• </security shield:0> — Activation immédiate en 1 clic du bouclier Full Shield 100%.\n` +
-                      `• </honeypot:0> — Déploiement et gestion du salon piège (Pot de Miel) anti-selfbots.\n\n` +
+                      `🛡️ **Sécurité, Protection & Sauvegardes :**\n` +
+                      `• </protect:0> — Protection salons, catégories, rôles & serveur avec auto-restauration + Whitelist.\n` +
+                      `• </backup:0> — Sauvegardes complètes du serveur (rôles, catégories, salons) et restauration sécurisée.\n` +
+                      `• </security:0> — Audit complet (Score /100, Grade S–F) et activation Full Shield 100%.\n` +
+                      `• </honeypot:0> — Salon piège anti-selfbots & raiders (Pot de Miel).\n\n` +
+                      `🔊 **Vocaux Privés Auto & Logs Avancés :**\n` +
+                      `• </voice:0> — Salons vocaux privés automatiques (Join-to-Create) avec panneau interactif complet.\n` +
+                      `• </logs:0> — Logs avancés multi-catégories (Messages, Membres, Vocal, Modération, Serveur, Sécurité).\n\n` +
                       `⚙️ **Configuration & Langue :**\n` +
-                      `• </setting:0> — Panneau interactif avec 5 onglets, bordure rouge et réactivité instantanée.\n` +
-                      `• </language:0> — Bascule instantanée de la langue du serveur (Français 🇫🇷 / English 🇬🇧).\n\n` +
-                      `🔨 **Modération & Sanctions :**\n` +
-                      `• </moderation:0> — 15 outils complets (\`ban\`, \`kick\`, \`mute\`, \`warn\`, \`lockdown\`, \`purge\`...).\n\n` +
-                      `🏷️ **Gestion des Rôles :**\n` +
-                      `• </addrole:0> — Attribution sécurisée avec contrôle de hiérarchie.\n` +
-                      `• </removerole:0> — Retrait sécurisé avec logs d'audit.\n` +
-                      `• </autoroles:0> — Rôles automatiques à l'arrivée (humains et/ou bots).\n\n` +
-                      `🎫 **Assistance & Tickets :**\n` +
-                      `• </ticket:0> — Déploiement du panneau de support, gestion et clôture de tickets.\n\n` +
-                      `📢 **Informations Système :**\n` +
-                      `• </changelog:0> — Journal des mises à jour bilingue FR/EN en direct.\n` +
-                      `• </help:0> — Affiche ce menu d'aide complet.\n\n` +
+                      `• </setting:0> — Panneau interactif 5 onglets (Général, Arrivées, Protection, Modération, Utilitaires).\n` +
+                      `• </language:0> — Bascule instantanée Français 🇫🇷 / English 🇬🇧.\n\n` +
+                      `🔨 **Modération, Rôles & Tickets :**\n` +
+                      `• </moderation:0> — 14 outils complets (\`ban\`, \`kick\`, \`mute\`, \`warn\`, \`lockdown\`, \`purge\`...).\n` +
+                      `• </ticket:0>, </addrole:0>, </removerole:0>, </autoroles:0>, </changelog:0>, </help:0>.\n\n` +
                       `━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n` +
                       `💡 *Utilisez le menu déroulant ci-dessous pour explorer chaque catégorie en détail.*`
             );
-    } 
-    else if (category === 'config') {
+    } else if (category === 'protect_backup') {
+        embed
+            .setTitle(isEn ? "💾 Module : Backups (/backup) & Server Guard (/protect)" : "💾 Module : Sauvegardes (/backup) & Protection Serveur (/protect)")
+            .setDescription(
+                isEn
+                    ? `**💾 Server Backup Engine (\`/backup\`) :**\n` +
+                      `• \`/backup create [name]\` : Save a complete server snapshot (roles, categories, channels & permissions).\n` +
+                      `• \`/backup list\` & \`/backup info <id>\` : Inspect saved snapshots.\n` +
+                      `• \`/backup load <id> [vider_avant]\` : Safely restore missing elements or full rebuild (with confirmation).\n` +
+                      `• \`/backup delete <id>\` : Remove an old snapshot.\n\n` +
+                      `**🔒 Channel, Category & Server Guard (\`/protect\`) :**\n` +
+                      `• \`/protect server <true/false>\` : Anti-server rename, anti-webhook nuke, anti-privilege escalation.\n` +
+                      `• \`/protect channel <salon>\` : Auto-recreates channel on unauthorized deletion & rolls back unauthorized edits.\n` +
+                      `• \`/protect category <categorie>\` : Locks an entire category and ALL its child channels.\n` +
+                      `• \`/protect whitelist <add/remove/list>\` : Authorize trusted admins (Owner only).\n` +
+                      `• \`/protect status\` : View all active shields.`
+                    : `**💾 Moteur de Sauvegarde (\`/backup\`) :**\n` +
+                      `• \`/backup create [nom]\` : Crée une sauvegarde complète (rôles, catégories, salons et permissions).\n` +
+                      `• \`/backup list\` & \`/backup info <id>\` : Consulter les sauvegardes enregistrées.\n` +
+                      `• \`/backup load <id> [vider_avant]\` : Restaurer en mode sécurisé ou complet (avec bouton de confirmation).\n` +
+                      `• \`/backup delete <id>\` : Supprimer une sauvegarde.\n\n` +
+                      `**🔒 Protection Salon, Catégorie & Serveur (\`/protect\`) :**\n` +
+                      `• \`/protect server <activer>\` : Anti-rename serveur, anti-webhook, anti-escalade de rôles et anti-spam salons.\n` +
+                      `• \`/protect channel <salon>\` : Recrée automatiquement le salon si supprimé et annule toute modification non autorisée.\n` +
+                      `• \`/protect category <categorie>\` : Protège toute une catégorie ainsi que tous les salons à l'intérieur.\n` +
+                      `• \`/protect whitelist <add/remove/list>\` : Gérer la liste blanche (Propriétaire uniquement).\n` +
+                      `• \`/protect status\` : Afficher l'état complet des protections.`
+            );
+    } else if (category === 'voice_logs') {
+        embed
+            .setTitle(isEn ? "🔊 Module : Auto Private Voice (/voice) & Advanced Logs (/logs)" : "🔊 Module : Vocaux Privés (/voice) & Logs Avancés (/logs)")
+            .setDescription(
+                isEn
+                    ? `**🔊 Automatic Private Voice (\`/voice\`) :**\n` +
+                      `• \`/voice setup [categorie] [nom_hub]\` : Creates the Join-to-Create hub voice channel.\n` +
+                      `• Joining the hub auto-creates a private room + interactive control panel (**Lock, Unlock, Hide, Show, Rename, Limit, Permit, Kick, Claim**).\n` +
+                      `• Empty rooms are automatically deleted.\n` +
+                      `• \`/voice status\` & \`/voice disable\` : Inspect or disable TempVoice.\n\n` +
+                      `**📜 Advanced Multi-Category Logs (\`/logs\`) :**\n` +
+                      `• \`/logs auto-setup\` : Auto-creates a staff-only category with 6 dedicated log channels.\n` +
+                      `• \`/logs set <type> <salon>\` : Route \`messages\`, \`members\`, \`voice\`, \`moderation\`, \`server\`, \`security\` or \`all\`.\n` +
+                      `• \`/logs toggle <type> <true/false>\` : Enable/disable any category.\n` +
+                      `• \`/logs status\` : View all bound log channels.`
+                    : `**🔊 Salons Vocaux Privés Automatiques (\`/voice\`) :**\n` +
+                      `• \`/voice setup [categorie] [nom_hub]\` : Déploie automatiquement le salon Hub (Join-to-Create).\n` +
+                      `• Rejoindre le Hub crée un salon vocal privé + un panneau interactif (**Verrouiller, Ouvrir, Cacher, Afficher, Renommer, Limite, Autoriser, Expulser, Claim**).\n` +
+                      `• Suppression automatique dès que le salon est vide.\n` +
+                      `• \`/voice status\` & \`/voice disable\` : Consulter ou désactiver le système.\n\n` +
+                      `**📜 Logs Avancés Multi-Catégories (\`/logs\`) :**\n` +
+                      `• \`/logs auto-setup\` : Crée automatiquement une catégorie privée avec 6 salons de logs dédiés.\n` +
+                      `• \`/logs set <type> <salon>\` : Configurer \`messages\`, \`members\`, \`voice\`, \`moderation\`, \`server\`, \`security\` ou \`all\`.\n` +
+                      `• \`/logs toggle <type> <activer>\` : Activer ou désactiver une catégorie.\n` +
+                      `• \`/logs status\` : Voir la configuration complète des logs.`
+            );
+    } else if (category === 'config') {
         embed
             .setTitle(isEn ? "⚙️ Module : Configuration & Language" : "⚙️ Module : Configuration & Langue")
             .setDescription(
                 isEn
-                    ? `Manage all ShieldGuard settings dynamically:\n\n` +
-                      `• </setting:0> :\n` +
-                      `  └ Opens the 5-tab dashboard: **General**, **Arrivals**, **Protection**, **Moderation**, **Utilities**.\n` +
-                      `  └ One-click toggles for Full Shield 100%, welcome messages, captcha, logs channel and timezones.\n\n` +
-                      `• </language:0> :\n` +
-                      `  └ Change the guild language between **Français 🇫🇷** and **English 🇬🇧** in real time.\n\n` +
-                      `• </honeypot auto-setup:0> :\n` +
-                      `  └ Automatically creates the \`#🍯・honeypot\` trap channel with restrictive permissions.\n\n` +
-                      `• </honeypot set:0> :\n` +
-                      `  └ Assign an existing channel as a honeypot with instant action (\`ban\`, \`kick\`, \`timeout\`).`
-                    : `Gérez l'ensemble des modules de ShieldGuard sans redémarrer le bot :\n\n` +
-                      `• </setting:0> :\n` +
-                      `  └ Ouvre le tableau de bord avec les 5 onglets : **Général**, **Arrivées**, **Protection**, **Modération**, **Utilitaires**.\n` +
-                      `  └ Permet d'activer en 1 clic le **Full Shield 100%** ou de personnaliser vos messages d'accueil.\n\n` +
-                      `• </language:0> :\n` +
-                      `  └ Bascule instantanément la langue du serveur entre **Français 🇫🇷** et **English 🇬🇧**.\n\n` +
-                      `• </honeypot auto-setup:0> :\n` +
-                      `  └ Crée et configure automatiquement le salon piège \`#🍯・ne-pas-écrire\` avec les permissions idéales.\n\n` +
-                      `• </honeypot set:0> :\n` +
-                      `  └ Désigne un salon existant comme piège avec sanction au choix (\`ban\`, \`kick\`, \`timeout\`).`
+                    ? `• </setting:0> : Opens the 5-tab interactive dashboard (General, Arrivals, Protection, Moderation, Utilities).\n` +
+                      `• </language:0> : Switch guild language between **Français 🇫🇷** and **English 🇬🇧** live.\n` +
+                      `• </honeypot auto-setup:0> : Auto-creates the anti-selfbot trap channel.\n` +
+                      `• </honeypot set:0> : Configure any channel as a honeypot (\`ban\`, \`kick\`, \`timeout\`).`
+                    : `• </setting:0> : Tableau de bord interactif 5 onglets (Général, Arrivées, Protection, Modération, Utilitaires).\n` +
+                      `• </language:0> : Bascule instantanée de la langue du serveur (**Français 🇫🇷** / **English 🇬🇧**).\n` +
+                      `• </honeypot auto-setup:0> : Crée automatiquement le salon piège \`#🍯・ne-pas-écrire\`.\n` +
+                      `• </honeypot set:0> : Désigne un salon existant comme piège (\`ban\`, \`kick\`, \`timeout\`).`
             );
-    }
-    else if (category === 'security') {
+    } else if (category === 'security') {
         embed
             .setTitle(isEn ? "🛡️ Module : Security Audit & 24/7 Defense" : "🛡️ Module : Audit de Sécurité & Boucliers 24/7")
             .setDescription(
                 isEn
-                    ? `ShieldGuard operates uninterrupted defensive layers:\n\n` +
-                      `• </security audit:0> :\n` +
-                      `  └ Runs a full audit of active defenses, evaluates vulnerabilities, and calculates your Security Score.\n\n` +
-                      `• </security shield:0> :\n` +
-                      `  └ Instant lock into maximum defense mode with strict anti-raid thresholds.\n\n` +
-                      `• **Dynamic Anti-Raid :** Neutralizes mass join waves (> 4 or 6 in 15s) with auto-timeouts or expulsions.\n` +
-                      `• **Anti-Rogue Bot :** Instant kick for unauthorized unverified bot invites.\n` +
-                      `• **Anti-Nuke :** Detects and prevents malicious channel or role mass deletions by compromised admins.\n` +
-                      `• **Anti-Phishing & Anti-Nitro :** Instant removal of fake Steam links, Nitro scams, IP loggers.\n` +
-                      `• **Night Mode Watchdog :** Automatic defensive escalation between 11 PM and 7 AM.`
-                    : `Les défenses de ShieldGuard fonctionnent en continu en arrière-plan :\n\n` +
-                      `• </security audit:0> :\n` +
-                      `  └ Analyse toutes vos protections actives, calcule votre Score (/100) et liste les vulnérabilités.\n\n` +
-                      `• </security shield:0> :\n` +
-                      `  └ Verrouille en 1 clic toutes les défenses au niveau maximal.\n\n` +
-                      `• **Anti-Raid Dynamique :** Détecte les vagues d'arrivées massives (> 4 ou 6 en 15s) et sanctionne les raiders.\n` +
-                      `• **Anti-Bot Rogue :** Expulsion immédiate de tout bot non vérifié ou non certifié invité sans autorisation.\n` +
-                      `• **Anti-Nuke :** Détection et blocage des suppressions massives de salons, rôles ou bans abusifs.\n` +
-                      `• **Anti-Phishing & Anti-Nitro :** Blocage instantané des faux liens Steam, Nitro gratuit, IP loggers.\n` +
-                      `• **Mode Nuit Automatique :** Renforcement automatique des contrôles entre 23h et 07h du matin.`
+                    ? `• </security audit:0> : Full server defense scan, visual Score (/100) & Grade (S–F).\n` +
+                      `• </security shield:0> : 1-click Full Shield 100% activation.\n` +
+                      `• **Dynamic Anti-Raid & Night Mode** : Adaptive thresholds, account-age check, auto-lockdown.\n` +
+                      `• **Visual PNG Captcha** : Server-side single-use verification sessions.\n` +
+                      `• **Anti-Nuke, Anti-Bot, Anti-Phishing & Anti-Token Leak** : Active 24/7.`
+                    : `• </security audit:0> : Analyse des défenses, Score visuel (/100) et Grade (S–F).\n` +
+                      `• </security shield:0> : Activation en 1 clic du Full Shield 100%.\n` +
+                      `• **Anti-Raid Dynamique & Mode Nuit** : Seuils adaptatifs, âge du compte, confinement automatique.\n` +
+                      `• **Captcha Visuel PNG** : Sessions serveur à usage unique sécurisées.\n` +
+                      `• **Anti-Nuke, Anti-Bot, Anti-Phishing & Anti-Token Leak** : Actifs 24/7.`
             );
-    }
-    else if (category === 'moderation') {
+    } else if (category === 'moderation') {
         embed
             .setTitle(isEn ? "🔨 Module : Moderation Suite (/moderation)" : "🔨 Module : Modération Complète (/moderation)")
             .setDescription(
                 isEn
-                    ? `The </moderation:0> suite includes 15 powerful tools:\n\n` +
-                      `• \`/moderation ban <member> [reason]\` : Permanent ban with message purge.\n` +
-                      `• \`/moderation kick <member> [reason]\` : Immediate server kick.\n` +
-                      `• \`/moderation mute <member> <duration> [reason]\` : Timeout (1m, 5m, 10m, 1h, 1d, 1w).\n` +
-                      `• \`/moderation unmute <member> [reason]\` : Lift timeout.\n` +
-                      `• \`/moderation warn <member> <reason>\` : Disciplinary warn with auto-escalation.\n` +
-                      `• \`/moderation warns <member>\` & \`clearwarns\` : Inspect and reset user warnings.\n` +
-                      `• \`/moderation purge <count> [filter]\` : Mass clean up to 100 messages.\n` +
-                      `• \`/moderation lockdown\` & \`unlock\` : Emergency text channels lockdown.\n` +
-                      `• \`/moderation unban <userId>\` : Revoke server ban by ID.`
-                    : `La commande </moderation:0> regroupe 15 outils avancés :\n\n` +
-                      `• \`/moderation ban <membre> [raison]\` : Bannissement avec purge des messages.\n` +
-                      `• \`/moderation kick <membre> [raison]\` : Expulsion immédiate.\n` +
-                      `• \`/moderation mute <membre> <duree> [raison]\` : Mise en sourdine (1m, 5m, 10m, 1h, 1j, 1sem).\n` +
-                      `• \`/moderation unmute <membre> [raison]\` : Levée de sourdine.\n` +
-                      `• \`/moderation warn <membre> <raison>\` : Avertissement avec escalade automatique des sanctions.\n` +
-                      `• \`/moderation warns <membre>\` & \`clearwarns\` : Consultation et remise à zéro des avertissements.\n` +
-                      `• \`/moderation purge <nombre> [cible]\` : Nettoyage massif de messages (jusqu'à 100).\n` +
-                      `• \`/moderation lockdown\` & \`unlock\` : Verrouillage et déverrouillage d'urgence des salons.\n` +
-                      `• \`/moderation unban <id>\` : Débannir un membre par son identifiant.`
+                    ? `14 complete moderation tools:\n` +
+                      `• \`ban\`, \`unban\`, \`kick\`, \`mute\`, \`unmute\`\n` +
+                      `• \`warn\`, \`warns\`, \`clearwarns\` (auto-escalation synchronized with \`/setting\`)\n` +
+                      `• \`purge\`, \`slowmode\`, \`renew\`, \`whois\`\n` +
+                      `• \`lockdown\` & \`unlock\` (preserves read-only channel permissions!)`
+                    : `14 outils complets de modération :\n` +
+                      `• \`ban\`, \`unban\`, \`kick\`, \`mute\`, \`unmute\`\n` +
+                      `• \`warn\`, \`warns\`, \`clearwarns\` (escalade auto synchronisée avec \`/setting\`)\n` +
+                      `• \`purge\`, \`slowmode\`, \`renew\`, \`whois\`\n` +
+                      `• \`lockdown\` & \`unlock\` (préserve les permissions d'origine de chaque salon !)`
             );
-    }
-    else if (category === 'tickets') {
+    } else if (category === 'tickets_roles') {
         embed
-            .setTitle(isEn ? "🎫 Module : Support & Ticket System" : "🎫 Module : Système de Support & Tickets")
+            .setTitle(isEn ? "🎫 Module : Tickets (/ticket) & Roles (/autoroles)" : "🎫 Module : Tickets (/ticket) & Rôles (/autoroles)")
             .setDescription(
                 isEn
-                    ? `Enterprise-grade ticketing system for community support:\n\n` +
-                      `• </ticket panel:0> :\n` +
-                      `  └ Sends the interactive embed with the \`[Open a Ticket]\` button in the selected channel.\n\n` +
-                      `• </ticket close:0> :\n` +
-                      `  └ Closes the current ticket with safety confirmation.\n\n` +
-                      `• </ticket add:0> & </ticket remove:0> :\n` +
-                      `  └ Adds or removes specific members to/from the private ticket room.\n\n` +
-                      `• **Advanced Features :**\n` +
-                      `  └ Staff claiming button (\`🙋‍♂️ Claim\`).\n` +
-                      `  └ Automatic text & HTML transcript export with direct audit log integration.`
-                    : `Un système de billetterie complet pour le support utilisateur :\n\n` +
-                      `• </ticket panel:0> :\n` +
-                      `  └ Envoie l'embed interactif avec le bouton \`[Ouvrir un ticket]\` dans le salon de votre choix.\n\n` +
-                      `• </ticket close:0> :\n` +
-                      `  └ Clôture le ticket en cours avec confirmation anti-fausse manipulation.\n\n` +
-                      `• </ticket add:0> & </ticket remove:0> :\n` +
-                      `  └ Ajoute ou retire un membre spécifique dans le salon privé du ticket.\n\n` +
-                      `• **Fonctionnalités avancées :**\n` +
-                      `  └ Prise en charge (\`🙋‍♂️ Claim\`) par un membre du staff.\n` +
-                      `  └ Génération et sauvegarde automatique des retranscriptions (Logs texte complets).`
-            );
-    }
-    else if (category === 'roles') {
-        embed
-            .setTitle(isEn ? "🏷️ Module : Automated Roles & Arrivals" : "🏷️ Module : Rôles Automatiques & Arrivées")
-            .setDescription(
-                isEn
-                    ? `Smart role assignment and onboarding management:\n\n` +
-                      `• </addrole:0> :\n` +
-                      `  └ Assigns a role with strict bot and moderator hierarchy validation.\n\n` +
-                      `• </removerole:0> :\n` +
-                      `  └ Removes a role with audit logging.\n\n` +
-                      `• </autoroles add:0> :\n` +
-                      `  └ Configures roles awarded upon joining (Targets: Humans only, Bots only, or Both).\n\n` +
-                      `• </autoroles list:0> & </autoroles clear:0> :\n` +
-                      `  └ View or reset your server's auto-role configuration.`
-                    : `Gestion intelligente des rôles et de l'intégration des membres :\n\n` +
-                      `• </addrole:0> :\n` +
-                      `  └ Attribue un rôle avec vérification stricte de la hiérarchie du bot et du modérateur.\n\n` +
-                      `• </removerole:0> :\n` +
-                      `  └ Retire un rôle avec traçabilité complète dans les logs d'audit.\n\n` +
-                      `• </autoroles add:0> :\n` +
-                      `  └ Configure les rôles attribués dès l'arrivée (Cibles : Humains seuls, Bots seuls, ou Tous).\n\n` +
-                      `• </autoroles list:0> & </autoroles clear:0> :\n` +
-                      `  └ Visualisez ou modifiez vos configurations d'autorôles.`
+                    ? `• </ticket panel:0>, \`close\`, \`add\`, \`remove\` : Private support rooms with staff role, claiming & 500-msg transcripts.\n` +
+                      `• </addrole:0> & </removerole:0> : Hierarchy-validated role management.\n` +
+                      `• </autoroles add:0>, \`remove\`, \`list\`, \`clear\` : Automatic roles on join (Humans / Bots / Both).`
+                    : `• </ticket panel:0>, \`close\`, \`add\`, \`remove\` : Support privé avec rôle staff, prise en charge et transcriptions 500 messages.\n` +
+                      `• </addrole:0> & </removerole:0> : Attribution/retrait sécurisé avec contrôle de hiérarchie.\n` +
+                      `• </autoroles add:0>, \`remove\`, \`list\`, \`clear\` : Rôles automatiques à l'arrivée (Humains / Bots / Tous).`
             );
     }
 
@@ -223,41 +194,47 @@ function buildHelpComponents(currentCategory = 'all', guild) {
         .setPlaceholder(isEn ? '📖 Select a module to explore...' : '📖 Choisir un module à explorer...')
         .addOptions([
             new StringSelectMenuOptionBuilder()
-                .setLabel(isEn ? 'Overview & All Commands (11)' : 'Vue d\'Ensemble & Toutes les Commandes (11)')
+                .setLabel(isEn ? 'Overview & All Commands (15)' : 'Vue d\'Ensemble & Toutes les Commandes (15)')
                 .setValue('all')
-                .setDescription(isEn ? 'Full summary of all ShieldGuard commands' : 'Résumé complet des 11 commandes de ShieldGuard')
+                .setDescription(isEn ? 'Full summary of ShieldGuard v3.0 commands' : 'Résumé complet des 15 commandes de ShieldGuard v3.0')
                 .setEmoji('📌')
                 .setDefault(currentCategory === 'all'),
             new StringSelectMenuOptionBuilder()
+                .setLabel(isEn ? 'Backups & Server Guard (/backup & /protect)' : 'Backups & Protection Serveur (/backup & /protect)')
+                .setValue('protect_backup')
+                .setDescription(isEn ? 'Server snapshots, channel/category lock & rollback' : 'Sauvegardes complètes, protection salons/catégories/serveur')
+                .setEmoji('💾')
+                .setDefault(currentCategory === 'protect_backup'),
+            new StringSelectMenuOptionBuilder()
+                .setLabel(isEn ? 'Private Voice & Advanced Logs (/voice & /logs)' : 'Vocaux Privés & Logs Avancés (/voice & /logs)')
+                .setValue('voice_logs')
+                .setDescription(isEn ? 'Auto TempVoice rooms and 6-category audit logs' : 'Salons vocaux privés auto et logs multi-catégories')
+                .setEmoji('🔊')
+                .setDefault(currentCategory === 'voice_logs'),
+            new StringSelectMenuOptionBuilder()
                 .setLabel(isEn ? 'Security & Audit (/security)' : 'Sécurité & Audit (/security)')
                 .setValue('security')
-                .setDescription(isEn ? 'Threat score, anti-raid, rogue bots & night mode' : 'Score /100, anti-raid, anti-bot rogue et mode nuit')
+                .setDescription(isEn ? 'Threat score, anti-raid, captcha & night mode' : 'Score /100, anti-raid, captcha visuel et mode nuit')
                 .setEmoji('🛡️')
                 .setDefault(currentCategory === 'security'),
             new StringSelectMenuOptionBuilder()
                 .setLabel(isEn ? 'Configuration (/setting & /language)' : 'Configuration (/setting & /language)')
                 .setValue('config')
-                .setDescription(isEn ? '5-tab panel, honeypot and bilingual settings' : 'Panneau 5 onglets, pot de miel et multilangue')
+                .setDescription(isEn ? '5-tab panel, honeypot and bilingual toggle' : 'Panneau 5 onglets, pot de miel et multilangue')
                 .setEmoji('⚙️')
                 .setDefault(currentCategory === 'config'),
             new StringSelectMenuOptionBuilder()
-                .setLabel(isEn ? 'Moderation (/moderation [15 tools])' : 'Modération (/moderation [15 outils])')
+                .setLabel(isEn ? 'Moderation (/moderation [14 tools])' : 'Modération (/moderation [14 outils])')
                 .setValue('moderation')
-                .setDescription(isEn ? 'Bans, mutes, warns, lockdown, purge and sanctions' : 'Sanctions, warns, mutes, bans, purge et lockdown')
+                .setDescription(isEn ? 'Bans, mutes, warns, safe lockdown & purge' : 'Sanctions, warns, mutes, bans, purge et lockdown')
                 .setEmoji('🔨')
                 .setDefault(currentCategory === 'moderation'),
             new StringSelectMenuOptionBuilder()
-                .setLabel(isEn ? 'Support & Tickets (/ticket)' : 'Support & Tickets (/ticket)')
-                .setValue('tickets')
-                .setDescription(isEn ? 'Support panels, claiming and transcript logs' : 'Panneaux de support, claiming et retranscriptions')
+                .setLabel(isEn ? 'Tickets & Roles (/ticket & /autoroles)' : 'Tickets & Rôles (/ticket & /autoroles)')
+                .setValue('tickets_roles')
+                .setDescription(isEn ? 'Support tickets, transcripts & automatic roles' : 'Billetterie support, transcriptions et autorôles')
                 .setEmoji('🎫')
-                .setDefault(currentCategory === 'tickets'),
-            new StringSelectMenuOptionBuilder()
-                .setLabel(isEn ? 'Roles & Arrivals (/autoroles)' : 'Rôles & Arrivées (/autoroles)')
-                .setValue('roles')
-                .setDescription(isEn ? 'Automatic assignment and hierarchy management' : 'Attribution automatique et gestion des rôles')
-                .setEmoji('🏷️')
-                .setDefault(currentCategory === 'roles')
+                .setDefault(currentCategory === 'tickets_roles')
         ]);
 
     const selectRow = new ActionRowBuilder().addComponents(select);
