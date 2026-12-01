@@ -410,15 +410,28 @@ async function handleMessageSecurity(message, client) {
     // ==========================================
     // 🎣 2. ANTI-PHISHING, SCAMS & LIENS SUSPECTS
     // ==========================================
-    const scamRegex = /(discorcl|dlscord|discoord|discort|discord-app|discord-nitro|free-nitro|steamcommunty|steamcommnunity|steam-nitro|grabify|iplogger|2no\.co|yip\.su|leak\.sx|bit\.ly|tinyurl\.com|cutt\.ly|is\.gd)/i;
+    const scamRegex = /(discorcl|dlscord|discoord|discort|discord-app|discord-nitro|free-nitro|nitro-gift|discord-drop|discord-claim|discord-gifts|steamcommunty|steamcommnunity|steam-nitro|grabify|iplogger|2no\.co|yip\.su|leak\.sx|bit\.ly|tinyurl\.com|cutt\.ly|is\.gd|shorturl\.at)/i;
     if (scamRegex.test(content)) {
         await message.delete().catch(() => { });
         await applyAutoModSanction(member, "Diffusion de lien frauduleux / phishing", client);
 
         const warnMsg = await message.channel.send({
-            content: `🚨 ${message.author}, les liens malveillants, réducteurs ou suspects sont interdits.`
+            content: `🚨 ${message.author}, les liens malveillants, réducteurs d'URL ou suspects sont strictement interdits.`
         }).catch(() => null);
         if (warnMsg) setTimeout(() => warnMsg.delete().catch(() => { }), 5000);
+        return;
+    }
+
+    // ==========================================
+    // 🧬 2.5 ANTI-ZALGO & TEXTE GLITCHÉ
+    // ==========================================
+    const zalgoRegex = /[\u0300-\u036f\u1dc0-\u1dff\u20d0-\u20ff\ufe20-\ufe2f]{4,}/g;
+    if (zalgoRegex.test(content)) {
+        await message.delete().catch(() => {});
+        const warnAlert = await message.channel.send({
+            content: `⚠️ ${message.author}, le texte glitché (Zalgo) est interdit sur le serveur.`
+        }).catch(() => null);
+        if (warnAlert) setTimeout(() => warnAlert.delete().catch(() => {}), 4000);
         return;
     }
 

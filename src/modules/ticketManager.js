@@ -30,10 +30,11 @@ module.exports = {
         }
 
         // Vérification anti-spam : l'utilisateur a-t-il déjà un ticket ouvert ?
+        const safeUsername = interaction.user.username.toLowerCase().replace(/[^a-z0-9_-]/g, '-').slice(0, 20) || 'user';
         const existingChannel = guild.channels.cache.find(c => 
             c.type === ChannelType.GuildText && 
             c.parentId === category.id && 
-            c.name === `ticket-${interaction.user.username.toLowerCase()}`
+            (c.topic?.includes(interaction.user.id) || c.name === `ticket-${safeUsername}`)
         );
 
         if (existingChannel) {
@@ -48,7 +49,7 @@ module.exports = {
         try {
             // 2. Création du salon avec des permissions restrictives
             const channel = await guild.channels.create({
-                name: `ticket-${interaction.user.username}`,
+                name: `ticket-${safeUsername}`,
                 type: ChannelType.GuildText,
                 parent: category.id,
                 topic: `Ticket ouvert par ${interaction.user.tag} (${interaction.user.id})`,
@@ -278,6 +279,20 @@ module.exports = {
             .setTimestamp();
 
         await this.sendLog(guild, client, logEmbed, transcriptAttachment);
+
+        // Envoi automatique de la transcription en DM au créateur du ticket
+        const creatorMatch = channel.topic?.match(/\((\d{17,20})\)/);
+        if (creatorMatch && creatorMatch[1] && transcriptAttachment) {
+            try {
+                const creator = await client.users.fetch(creatorMatch[1]).catch(() => null);
+                if (creator) {
+                    await creator.send({
+                        content: `📂 **Voici la transcription de ton ticket fermé sur ${guild.name} :**`,
+                        files: [transcriptAttachment]
+                    }).catch(() => null);
+                }
+            } catch {}
+        }
 
         // Supprimer le salon après 5 secondes de délai de sécurité
         setTimeout(async () => {

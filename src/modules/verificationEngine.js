@@ -204,10 +204,14 @@ module.exports = {
         const expected = interaction.customId.split('_')[2];
         const input = interaction.fields.getTextInputValue('captcha_input')?.trim();
         const config = await this.getConfig(interaction.guildId);
+        const { getLanguage } = require('./i18n');
+        const isEn = (getLanguage(interaction.guildId) === 'en');
 
-        if (input !== expected) {
+        if (input?.toUpperCase() !== expected?.toUpperCase()) {
             return interaction.reply({ 
-                content: "❌ Code incorrect ! Clique à nouveau sur le bouton pour réessayer.", 
+                content: isEn 
+                    ? "❌ Incorrect security code! Click the button to try again." 
+                    : "❌ Code de sécurité incorrect ! Cliquez à nouveau sur le bouton pour réessayer.", 
                 ephemeral: true 
             });
         }
@@ -215,7 +219,9 @@ module.exports = {
         const role = interaction.guild.roles.cache.get(config.roleId);
         if (!role) {
             return interaction.reply({ 
-                content: "⚠️ Le rôle de vérification n'a pas été trouvé. Veuillez contacter un administrateur.", 
+                content: isEn
+                    ? "⚠️ The verified role could not be found. Please contact an administrator."
+                    : "⚠️ Le rôle de vérification n'a pas été trouvé. Veuillez contacter un administrateur.", 
                 ephemeral: true 
             });
         }
@@ -224,7 +230,9 @@ module.exports = {
         const botMember = interaction.guild.members.me;
         if (!botMember.permissions.has(PermissionsBitField.Flags.ManageRoles) || botMember.roles.highest.position <= role.position) {
             return interaction.reply({
-                content: "❌ Le bot n'a pas les permissions suffisantes pour attribuer ce rôle (vérifiez la hiérarchie des rôles).",
+                content: isEn
+                    ? "❌ The bot lacks permissions to grant this role (check role hierarchy in server settings)."
+                    : "❌ Le bot n'a pas les permissions suffisantes pour attribuer ce rôle (vérifiez la hiérarchie des rôles).",
                 ephemeral: true
             });
         }

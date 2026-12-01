@@ -110,7 +110,6 @@ function buildBotInfoEmbed(client) {
                 inline: true
             }
         )
-        .setImage("https://media.discordapp.net/attachments/1577049234497216539/banner.png") // Fallback stylisé
         .setThumbnail(avatar)
         .setFooter({ 
             text: `${botTag} • Système de Protection & Surveillance 24/7`, 
