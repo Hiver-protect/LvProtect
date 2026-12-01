@@ -67,10 +67,10 @@ function getChangelogButtons() {
             .setStyle(ButtonStyle.Link)
             .setURL(SUPPORT_URL),
         new ButtonBuilder()
-            .setLabel('Dépôt GitHub')
-            .setEmoji('🐙')
+            .setLabel('Documentation')
+            .setEmoji('📖')
             .setStyle(ButtonStyle.Link)
-            .setURL(GITHUB_URL)
+            .setURL(SUPPORT_URL)
     );
 }
 

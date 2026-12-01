@@ -357,19 +357,19 @@ async function handleMessageSecurity(message, client) {
     // ==========================================
     if (config.honeypotChannel && message.channel.id === config.honeypotChannel) {
         if (!isStaff(member)) {
-            await message.delete().catch(() => {});
+            await message.delete().catch(() => { });
             const action = config.honeypotAction || 'ban';
             let sanctionName = "Bannissement Immédiat";
 
             try {
                 if (action === 'kick' && member.kickable) {
-                    await member.kick('[ShieldGuard Honeypot] Pris au piège dans le salon pot de miel').catch(() => {});
+                    await member.kick('[ShieldGuard Honeypot] Pris au piège dans le salon pot de miel').catch(() => { });
                     sanctionName = "Expulsion Immédiate";
                 } else if (action === 'timeout' && member.moderatable) {
-                    await member.timeout(7 * 24 * 60 * 60 * 1000, '[ShieldGuard Honeypot] Pris au piège dans le salon pot de miel').catch(() => {});
+                    await member.timeout(7 * 24 * 60 * 60 * 1000, '[ShieldGuard Honeypot] Pris au piège dans le salon pot de miel').catch(() => { });
                     sanctionName = "Sourdine 7 jours";
                 } else if (member.bannable) {
-                    await member.ban({ reason: '[ShieldGuard Honeypot] Pris au piège dans le salon pot de miel (Trap Triggered)' }).catch(() => {});
+                    await member.ban({ reason: '[ShieldGuard Honeypot] Pris au piège dans le salon pot de miel (Trap Triggered)' }).catch(() => { });
                     sanctionName = "Bannissement Définitif";
                 }
             } catch (err) {
@@ -399,7 +399,7 @@ async function handleMessageSecurity(message, client) {
                 const alertMsg = await message.channel.send({
                     content: `🍯 **ALERTE PIÈGE :** ${message.author} a déclenché le pot de miel et a été sanctionné (\`${sanctionName}\`).`
                 }).catch(() => null);
-                if (alertMsg) setTimeout(() => alertMsg.delete().catch(() => {}), 6000);
+                if (alertMsg) setTimeout(() => alertMsg.delete().catch(() => { }), 6000);
             }
             return;
         }

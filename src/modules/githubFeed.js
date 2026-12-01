@@ -168,26 +168,6 @@ function buildFeedEmbed(commit) {
     return embed;
 }
 
-function buildFeedButtons(commit) {
-    return new ActionRowBuilder().addComponents(
-        new ButtonBuilder()
-            .setLabel('Voir le Commit')
-            .setEmoji('🔗')
-            .setStyle(ButtonStyle.Link)
-            .setURL(commit.commitUrl),
-        new ButtonBuilder()
-            .setLabel('Dépôt GitHub')
-            .setEmoji('🐙')
-            .setStyle(ButtonStyle.Link)
-            .setURL(GITHUB_REPO_URL),
-        new ButtonBuilder()
-            .setLabel('Historique des Commits')
-            .setEmoji('📜')
-            .setStyle(ButtonStyle.Link)
-            .setURL(`${GITHUB_REPO_URL}/commits/${BRANCH}`)
-    );
-}
-
 /**
  * Vérifie et publie le commit s'il est nouveau
  */
@@ -215,9 +195,8 @@ async function checkAndSendFeed(client, force = false) {
         }
 
         const embed = buildFeedEmbed(commit);
-        const buttons = buildFeedButtons(commit);
 
-        await channel.send({ embeds: [embed], components: [buttons] });
+        await channel.send({ embeds: [embed] });
 
         saveLastFeedData({
             lastSha: commit.fullSha,

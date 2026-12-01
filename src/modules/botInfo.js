@@ -124,7 +124,7 @@ function buildBotInfoEmbed(client) {
 function buildBotInfoComponents(client) {
     const inviteUrl = getInviteUrl(client);
 
-    const row1 = new ActionRowBuilder().addComponents(
+    const row = new ActionRowBuilder().addComponents(
         new ButtonBuilder()
             .setLabel("Inviter ShieldGuard sur votre Serveur")
             .setEmoji("➕")
@@ -139,23 +139,15 @@ function buildBotInfoComponents(client) {
             .setLabel("Documentation")
             .setEmoji("📖")
             .setStyle(ButtonStyle.Link)
-            .setURL(DOCS_URL)
-    );
-
-    const row2 = new ActionRowBuilder().addComponents(
+            .setURL(DOCS_URL),
         new ButtonBuilder()
             .setCustomId("btn_botinfo_refresh")
             .setLabel("Actualiser les Statistiques")
             .setEmoji("🔄")
-            .setStyle(ButtonStyle.Primary),
-        new ButtonBuilder()
-            .setLabel("Dépôt GitHub")
-            .setEmoji("🐙")
-            .setStyle(ButtonStyle.Link)
-            .setURL(GITHUB_URL)
+            .setStyle(ButtonStyle.Primary)
     );
 
-    return [row1, row2];
+    return [row];
 }
 
 /**
