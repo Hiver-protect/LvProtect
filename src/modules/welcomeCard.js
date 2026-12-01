@@ -59,6 +59,39 @@ function drawCoverImage(ctx, img, w, h) {
     ctx.drawImage(img, dx, dy, dw, dh);
 }
 
+const DEFAULT_CLOUD_BG = {
+    aurora:   'https://images.unsplash.com/photo-1483347756197-71ef80e95f73?auto=format&fit=crop&w=1024&q=80',
+    crimson:  'https://images.unsplash.com/photo-1550745165-9bc0b252726f?auto=format&fit=crop&w=1024&q=80',
+    cyber:    'https://images.unsplash.com/photo-1519608487953-e999c86e7455?auto=format&fit=crop&w=1024&q=80',
+    sunset:   'https://images.unsplash.com/photo-1495616811223-4d98c6e9c869?auto=format&fit=crop&w=1024&q=80',
+    emerald:  'https://images.unsplash.com/photo-1511497584788-876760111969?auto=format&fit=crop&w=1024&q=80',
+    midnight: 'https://images.unsplash.com/photo-1462331940025-496dfbfc7564?auto=format&fit=crop&w=1024&q=80'
+};
+
+async function renderCloudWelcomeCard({ username, title, subtitle, avatarUrl, backgroundUrl, backgroundTheme }) {
+    try {
+        const bg = (backgroundUrl && /^https?:\/\//i.test(String(backgroundUrl).trim()))
+            ? String(backgroundUrl).trim()
+            : (DEFAULT_CLOUD_BG[backgroundTheme] || DEFAULT_CLOUD_BG.aurora);
+        const av = (avatarUrl && /^https?:\/\//i.test(String(avatarUrl).trim()))
+            ? String(avatarUrl).trim().replace(/\.webp(\?|$)/i, '.png$1')
+            : 'https://cdn.discordapp.com/embed/avatars/0.png';
+        const t1 = String(title || 'BIENVENUE').trim().slice(0, 28).toUpperCase();
+        const t2 = String(username || 'MEMBRE').trim().slice(0, 28).toUpperCase();
+        const t3 = String(subtitle || '').trim().slice(0, 50) || 'ShieldGuard';
+
+        const url = `https://api.popcat.xyz/welcomecard?background=${encodeURIComponent(bg)}&text1=${encodeURIComponent(t1)}&text2=${encodeURIComponent(t2)}&text3=${encodeURIComponent(t3)}&avatar=${encodeURIComponent(av)}`;
+        const res = await fetch(url);
+        if (!res.ok) return null;
+        const ct = res.headers.get('content-type') || '';
+        if (!ct.includes('image')) return null;
+        const buf = Buffer.from(await res.arrayBuffer());
+        return buf.length > 2000 ? buf : null;
+    } catch {
+        return null;
+    }
+}
+
 async function renderWelcomeCard({
     username = 'Membre',
     title = 'BIENVENUE',
@@ -72,7 +105,9 @@ async function renderWelcomeCard({
     overlayOpacity = 42
 } = {}) {
     const lib = getCaptchaLib();
-    if (!lib) return null;
+    if (!lib) {
+        return await renderCloudWelcomeCard({ username, title, subtitle, avatarUrl, backgroundUrl, backgroundTheme });
+    }
     const { Captcha, resolveImage } = lib;
 
     const W = 1024;
