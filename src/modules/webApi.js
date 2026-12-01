@@ -636,28 +636,44 @@ async function applyGuildPatch(guild, section, body, client, actor = null) {
                     : (wConf.message || 'Bienvenue {user} sur **{server}** !'));
 
                 const useCard = isLeave ? wConf.leaveCardEnabled !== false : wConf.cardEnabled !== false;
+                const bgUrl = isLeave ? (wConf.leaveCardBackgroundUrl || '') : (wConf.cardBackgroundUrl || '');
+                const cardTitle = rep(isLeave ? (wConf.leaveCardTitle || 'AU REVOIR') : (wConf.cardTitle || 'BIENVENUE'));
+                const cardSub = rep(isLeave ? (wConf.leaveCardSubtitle ?? '{server}') : (wConf.cardSubtitle ?? 'Membre #{count}'));
+                const cardAccent = isLeave ? (wConf.leaveCardAccent || '#ED4245') : (wConf.cardAccent || '#ED4245');
+
+                let pngBuf = null;
                 if (useCard) {
                     try {
-                        const pngBuf = await renderWelcomeCard({
+                        pngBuf = await renderWelcomeCard({
                             username: testName,
-                            title: rep(isLeave ? (wConf.leaveCardTitle || 'AU REVOIR') : (wConf.cardTitle || 'BIENVENUE')),
-                            subtitle: rep(isLeave ? (wConf.leaveCardSubtitle ?? '{server}') : (wConf.cardSubtitle ?? 'Membre #{count}')),
+                            title: cardTitle,
+                            subtitle: cardSub,
                             avatarUrl: testAvatar,
-                            backgroundUrl: isLeave ? (wConf.leaveCardBackgroundUrl || '') : (wConf.cardBackgroundUrl || ''),
+                            backgroundUrl: bgUrl,
                             backgroundTheme: isLeave ? (wConf.leaveCardTheme || 'crimson') : (wConf.cardTheme || 'aurora'),
                             accentColor: isLeave ? (wConf.leaveCardAccent || '#ED4245') : (wConf.cardAccent || '#FFFFFF'),
                             titleColor: wConf.cardTitleColor || '#FFFFFF',
                             cardStyle: wConf.cardStyle || 'classic',
                             overlayOpacity: wConf.cardOverlay ?? 42
                         });
-                        const att = new AttachmentBuilder(pngBuf, { name: isLeave ? 'test-goodbye.png' : 'test-welcome.png' });
-                        await targetCh.send({ content: `🧪 *(Test Dashboard)* ${msgText}`, files: [att] });
                     } catch (e) {
                         console.error('[WEB-API] test_welcome card error:', e.message);
-                        await targetCh.send({ content: `🧪 *(Test Dashboard)* ${msgText}` }).catch(() => {});
                     }
+                }
+
+                if (pngBuf) {
+                    const att = new AttachmentBuilder(pngBuf, { name: isLeave ? 'test-goodbye.png' : 'test-welcome.png' });
+                    await targetCh.send({ content: `🧪 *(Test Dashboard)* ${msgText}`, files: [att] });
                 } else {
-                    await targetCh.send({ content: `🧪 *(Test Dashboard)* ${msgText}` }).catch(() => {});
+                    const fallbackEmbed = new EmbedBuilder()
+                        .setColor(ticketConfig.parseHexColor(cardAccent, 0xED4245))
+                        .setTitle(`${cardTitle} • ${testName}`)
+                        .setDescription(msgText)
+                        .setFooter({ text: cardSub || guild.name })
+                        .setTimestamp();
+                    if (testAvatar) fallbackEmbed.setThumbnail(testAvatar);
+                    if (bgUrl && /^https?:\/\//i.test(bgUrl)) fallbackEmbed.setImage(bgUrl);
+                    await targetCh.send({ content: `🧪 *(Test Dashboard)* ${msgText}`, embeds: [fallbackEmbed] });
                 }
             }
         } else if (body.action === 'test_security_alert' || body.action === 'test_log') {

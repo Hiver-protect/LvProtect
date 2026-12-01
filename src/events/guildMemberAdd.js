@@ -84,8 +84,21 @@ module.exports = {
                                 cardStyle: wConf.cardStyle || 'classic',
                                 overlayOpacity: wConf.cardOverlay ?? 42
                             });
-                            const attachment = new AttachmentBuilder(pngBuffer, { name: 'welcome-card.png' });
-                            await wChannel.send({ content: welcomeText, files: [attachment] }).catch(() => {});
+                            if (pngBuffer) {
+                                const attachment = new AttachmentBuilder(pngBuffer, { name: 'welcome-card.png' });
+                                await wChannel.send({ content: welcomeText, files: [attachment] }).catch(() => {});
+                            } else {
+                                const fb = new EmbedBuilder()
+                                    .setColor(isBot ? 0x5865F2 : 0xED4245)
+                                    .setTitle(`${isBot ? (isEn ? '🤖 NEW BOT' : '🤖 NOUVEAU BOT') : replaceVars(wConf.cardTitle || (isEn ? 'WELCOME' : 'BIENVENUE'))} • ${member.displayName || member.user.username}`)
+                                    .setDescription(welcomeText)
+                                    .setThumbnail(member.user.displayAvatarURL({ dynamic: true, size: 256 }))
+                                    .setFooter({ text: isBot ? `🤖 Bot • #${guild.memberCount}` : replaceVars(wConf.cardSubtitle ?? `Membre #${guild.memberCount}`) })
+                                    .setTimestamp();
+                                const bg = wConf.cardBackgroundUrl || wConf.image || '';
+                                if (bg && /^https?:\/\//i.test(bg)) fb.setImage(bg);
+                                await wChannel.send({ content: welcomeText, embeds: [fb] }).catch(() => {});
+                            }
                         } catch {
                             await wChannel.send({ content: welcomeText }).catch(() => {});
                         }

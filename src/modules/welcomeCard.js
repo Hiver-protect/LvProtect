@@ -1,9 +1,24 @@
 /**
  * @file welcomeCard.js
  * @description Générateur de cartes graphiques PNG 16:9 personnalisables (Bienvenue & Départ) style Discord pro.
+ * Charge captcha-canvas paresseusement pour éviter tout crash si skia.node (binaire natif) est incompatible sur l'hôte.
  */
 
-const { Captcha, resolveImage } = require('captcha-canvas');
+let captchaLib = null;
+let captchaLoadFailed = false;
+
+function getCaptchaLib() {
+    if (captchaLoadFailed) return null;
+    if (captchaLib) return captchaLib;
+    try {
+        captchaLib = require('captcha-canvas');
+        return captchaLib;
+    } catch (e) {
+        captchaLoadFailed = true;
+        console.warn('[WELCOME-CARD] captcha-canvas indisponible sur cet OS (fallback Embed HD actif):', e.message);
+        return null;
+    }
+}
 
 const CARD_THEMES = {
     aurora:   ['#0F2027', '#203A43', '#2C5364'],
@@ -56,6 +71,10 @@ async function renderWelcomeCard({
     cardStyle = 'classic',
     overlayOpacity = 42
 } = {}) {
+    const lib = getCaptchaLib();
+    if (!lib) return null;
+    const { Captcha, resolveImage } = lib;
+
     const W = 1024;
     const H = 450;
     const cap = new Captcha(W, H);

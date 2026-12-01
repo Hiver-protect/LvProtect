@@ -61,8 +61,21 @@ module.exports = {
                         cardStyle: wConf.cardStyle || 'classic',
                         overlayOpacity: wConf.cardOverlay ?? 42
                     });
-                    const attachment = new AttachmentBuilder(pngBuffer, { name: 'goodbye-card.png' });
-                    await channel.send({ content: leaveText, files: [attachment] }).catch(() => {});
+                    if (pngBuffer) {
+                        const attachment = new AttachmentBuilder(pngBuffer, { name: 'goodbye-card.png' });
+                        await channel.send({ content: leaveText, files: [attachment] }).catch(() => {});
+                    } else {
+                        const fb = new EmbedBuilder()
+                            .setColor(isBot ? 0x5865F2 : 0xED4245)
+                            .setTitle(`${isBot ? (isEn ? '🤖 BOT REMOVED' : '🤖 BOT RETIRÉ') : replaceVars(wConf.leaveCardTitle || (isEn ? 'GOODBYE' : 'AU REVOIR'))} • ${user.username}`)
+                            .setDescription(leaveText)
+                            .setThumbnail(user.displayAvatarURL({ dynamic: true, size: 256 }))
+                            .setFooter({ text: guild.name })
+                            .setTimestamp();
+                        const bg = wConf.leaveCardBackgroundUrl || '';
+                        if (bg && /^https?:\/\//i.test(bg)) fb.setImage(bg);
+                        await channel.send({ content: leaveText, embeds: [fb] }).catch(() => {});
+                    }
                 } catch {
                     await channel.send({ content: leaveText }).catch(() => {});
                 }
