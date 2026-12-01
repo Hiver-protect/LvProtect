@@ -619,7 +619,8 @@ async function applyGuildPatch(guild, section, body, client, actor = null) {
                 const { AttachmentBuilder } = require('discord.js');
                 const { renderWelcomeCard } = require('./welcomeCard');
                 const testName = String(body.username || actor || 'Membre').slice(0, 32);
-                const testAvatar = body.avatarUrl || guild.iconURL({ extension: 'png', size: 256 }) || client.user.displayAvatarURL({ extension: 'png', size: 256 });
+                const rawAv = body.avatarUrl || guild.iconURL({ extension: 'png', size: 256 }) || client.user.displayAvatarURL({ extension: 'png', size: 256 });
+                const testAvatar = rawAv ? String(rawAv).replace(/\.webp(\?|$)/i, '.png$1') : null;
                 const rep = (s) => String(s || '')
                     .replace(/{user}/g, `**@${testName}**`)
                     .replace(/{username}/g, testName)
@@ -633,20 +634,25 @@ async function applyGuildPatch(guild, section, body, client, actor = null) {
 
                 const useCard = isLeave ? wConf.leaveCardEnabled !== false : wConf.cardEnabled !== false;
                 if (useCard) {
-                    const pngBuf = await renderWelcomeCard({
-                        username: testName,
-                        title: rep(isLeave ? (wConf.leaveCardTitle || 'AU REVOIR') : (wConf.cardTitle || 'BIENVENUE')),
-                        subtitle: rep(isLeave ? (wConf.leaveCardSubtitle ?? '{server}') : (wConf.cardSubtitle ?? 'Membre #{count}')),
-                        avatarUrl: testAvatar,
-                        backgroundUrl: isLeave ? (wConf.leaveCardBackgroundUrl || '') : (wConf.cardBackgroundUrl || ''),
-                        backgroundTheme: isLeave ? (wConf.leaveCardTheme || 'crimson') : (wConf.cardTheme || 'aurora'),
-                        accentColor: isLeave ? (wConf.leaveCardAccent || '#ED4245') : (wConf.cardAccent || '#FFFFFF'),
-                        titleColor: wConf.cardTitleColor || '#FFFFFF',
-                        cardStyle: wConf.cardStyle || 'classic',
-                        overlayOpacity: wConf.cardOverlay ?? 42
-                    });
-                    const att = new AttachmentBuilder(pngBuf, { name: isLeave ? 'test-goodbye.png' : 'test-welcome.png' });
-                    await targetCh.send({ content: `🧪 *(Test Dashboard)* ${msgText}`, files: [att] }).catch(() => {});
+                    try {
+                        const pngBuf = await renderWelcomeCard({
+                            username: testName,
+                            title: rep(isLeave ? (wConf.leaveCardTitle || 'AU REVOIR') : (wConf.cardTitle || 'BIENVENUE')),
+                            subtitle: rep(isLeave ? (wConf.leaveCardSubtitle ?? '{server}') : (wConf.cardSubtitle ?? 'Membre #{count}')),
+                            avatarUrl: testAvatar,
+                            backgroundUrl: isLeave ? (wConf.leaveCardBackgroundUrl || '') : (wConf.cardBackgroundUrl || ''),
+                            backgroundTheme: isLeave ? (wConf.leaveCardTheme || 'crimson') : (wConf.cardTheme || 'aurora'),
+                            accentColor: isLeave ? (wConf.leaveCardAccent || '#ED4245') : (wConf.cardAccent || '#FFFFFF'),
+                            titleColor: wConf.cardTitleColor || '#FFFFFF',
+                            cardStyle: wConf.cardStyle || 'classic',
+                            overlayOpacity: wConf.cardOverlay ?? 42
+                        });
+                        const att = new AttachmentBuilder(pngBuf, { name: isLeave ? 'test-goodbye.png' : 'test-welcome.png' });
+                        await targetCh.send({ content: `🧪 *(Test Dashboard)* ${msgText}`, files: [att] });
+                    } catch (e) {
+                        console.error('[WEB-API] test_welcome card error:', e.message);
+                        await targetCh.send({ content: `🧪 *(Test Dashboard)* ${msgText}` }).catch(() => {});
+                    }
                 } else {
                     await targetCh.send({ content: `🧪 *(Test Dashboard)* ${msgText}` }).catch(() => {});
                 }
