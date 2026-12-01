@@ -59,11 +59,26 @@ async function pushToRender(client) {
         const secret = (process.env.SYNC_SECRET || '').trim();
         if (secret) headers['X-Sync-Secret'] = secret;
 
+        const commandsList = [];
+        for (const cmd of (client.commands?.values?.() || [])) {
+            try {
+                const j = cmd.data?.toJSON?.();
+                if (!j?.name) continue;
+                const subs = (j.options || []).filter(o => o.type === 1).map(o => ({ name: o.name, description: o.description }));
+                commandsList.push({
+                    name: j.name,
+                    description: j.description || '',
+                    descriptionEn: j.description_localizations?.['en-US'] || j.description || '',
+                    subcommands: subs
+                });
+            } catch {}
+        }
+
         const acksToSend = [...pendingAckIds];
         const res = await fetch(url, {
             method: 'POST',
             headers,
-            body: JSON.stringify({ ...stats, guildSummaries, ackIds: acksToSend })
+            body: JSON.stringify({ ...stats, guildSummaries, commandsList, ackIds: acksToSend })
         });
         if (!res.ok) return false;
 
