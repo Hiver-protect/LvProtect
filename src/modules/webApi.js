@@ -564,7 +564,9 @@ async function applyGuildPatch(guild, section, body, client, actor = null) {
         } else if (body.action === 'sync_ticket_panel') {
             await ticketConfig.syncLivePanel(guild, client).catch(() => {});
         } else if (body.action === 'create_backup' && typeof backupManager.createBackup === 'function') {
-            await backupManager.createBackup(guild, `web-${Date.now()}`).catch(() => {});
+            await backupManager.createBackup(guild, `Snapshot ${new Date().toLocaleDateString('fr-FR')}`).catch(() => {});
+        } else if (body.action === 'delete_backup' && body.backupId && typeof backupManager.deleteBackup === 'function') {
+            backupManager.deleteBackup(guildId, String(body.backupId));
         } else if (body.action === 'toggle_lockdown') {
             if (typeof lockdownStore.isLocked === 'function' && lockdownStore.isLocked(guildId)) {
                 await lockdownStore.unlockGuild(guild).catch(() => {});
