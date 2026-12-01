@@ -136,6 +136,12 @@ async function handleButton(interaction, client) {
             return await vEngine.handleButton(interaction, client);
         }
 
+        // --- GESTIONNAIRE SUGGESTIONS (/suggest) ---
+        if (id.startsWith('sug_up_') || id.startsWith('sug_down_')) {
+            const suggestManager = require('../modules/suggestManager');
+            return await suggestManager.handleVoteButton(interaction, client);
+        }
+
         // --- GESTIONNAIRE GIVEAWAYS (/giveaway) ---
         if (id.startsWith('gw_join_')) {
             const giveawayManager = require('../modules/giveawayManager');

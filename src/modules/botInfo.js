@@ -56,7 +56,7 @@ function getInviteUrl(client) {
 function buildBotInfoEmbed(client) {
     const totalMembers = client.guilds.cache.reduce((acc, g) => acc + (g.memberCount || 0), 0);
     const totalServers = client.guilds.cache.size;
-    const totalCommands = client.commands.size || 23;
+    const totalCommands = client.commands.size || 28;
     const ping = client.ws.ping;
     const botTag = client.user?.tag || "ShieldGuard#0000";
     const avatar = client.user?.displayAvatarURL({ dynamic: true, size: 512 });
@@ -77,8 +77,10 @@ function buildBotInfoEmbed(client) {
             `  └ Snapshots complets avec autocomplétion native et restauration sécurisée.\n\n` +
             `• **🔊 Vocaux Privés Auto (/voice), Logs 6 Catégories (/logs) & Compteurs (/stats)**\n` +
             `  └ Join-to-Create (10 boutons), logs dédiés (Messages, Membres, Vocal, Mod, Serveur, Sécurité) et compteurs en direct.\n\n` +
-            `• **🎉 Communauté & Animation (/giveaway, /poll, /rolepanel, /announce, /utility)**\n` +
-            `  └ Concours automatiques, sondages en direct, panneaux de rôles boutons, annonces Embed, snipe, avatar et diagnostics.\n\n` +
+            `• **🎉 Communauté, Niveaux & Animation (/level, /starboard, /suggest, /giveaway, /poll, /rolepanel)**\n` +
+            `  └ Cartes de rang XP + rôles récompenses, Hall of Fame ⭐, suggestions votables, concours auto, sondages live et panneaux de rôles.\n\n` +
+            `• **🧰 Utilitaires, Rappels & AFK (/remind, /afk, /announce, /serverinfo, /utility)**\n` +
+            `  └ Rappels persistants, AFK intelligent, annonces Embed, snipe, avatar HD, bannière et diagnostics en direct.\n\n` +
             `• **🍯 Pot de Miel (/honeypot), Captcha Visuel PNG, Audit (/security), Modération (/moderation), Tickets (/ticket) & Bilingue FR/EN**\n` +
             `  └ Score /100 (Grade S–F), 14 outils de modération, billetterie 500 messages et interface 100% FR/EN.\n\n` +
             `━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━`

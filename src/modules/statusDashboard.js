@@ -95,7 +95,7 @@ function buildStatusEmbed(client) {
     const totalMembers = client.guilds.cache.reduce((acc, g) => acc + (g.memberCount || 0), 0);
     const totalServers = client.guilds.cache.size;
     const totalChannels = client.channels.cache.size;
-    const totalCommands = client.commands.size || 23;
+    const totalCommands = client.commands.size || 28;
     const ping = client.ws.ping;
     const uptimeStamp = Math.floor((Date.now() - (client.uptime || 0)) / 1000);
     const nowStamp = Math.floor(Date.now() / 1000);
@@ -125,7 +125,8 @@ function buildStatusEmbed(client) {
                     `Sauvegardes (Backup)  : [💾 Snapshots + Autocomplete - /backup]\n` +
                     `Vocaux Privés Auto    : [🔊 Join-to-Create + 10 boutons - /voice]\n` +
                     `Logs Avancés (6 Cat.) : [📜 Messages/Vocal/Serveur - /logs]\n` +
-                    `Communauté & Stats    : [🎉 Giveaways/Polls/Roles/Stats]\n` +
+                    `Communauté & Engagement: [🎉 Giveaways/Polls/Suggest/Starboard]\n` +
+                    `Niveaux XP & Utilitaires: [🏆 /level, /remind, /afk, /stats]\n` +
                     `Captcha Visuel PNG    : [🔐 Sessions serveur sécurisées]\n` +
                     `Audit & Score Sécu    : [📊 8 Piliers Grade S–F - /security]\n` +
                     `Multilangue (FR / EN) : [🌐 Actif serveur-large - /language]\n` +

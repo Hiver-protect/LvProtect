@@ -1,0 +1,260 @@
+const {
+    SlashCommandBuilder,
+    PermissionFlagsBits,
+    ChannelType
+} = require('discord.js');
+const levelManager = require('../modules/levelManager');
+const { getConfig, updateConfig } = require('../modules/guildConfig');
+const { getLanguage } = require('../modules/i18n');
+const { COLORS, DIVIDER, progressBar, styledEmbed } = require('../modules/uiTheme');
+
+const MEDALS = ['🥇', '🥈', '🥉'];
+
+module.exports = {
+    data: new SlashCommandBuilder()
+        .setName('level')
+        .setDescription('Système d\'XP, niveaux, cartes de rang, classement Top 10 et rôles récompenses')
+        .setDescriptionLocalizations({
+            'en-US': 'XP leveling system, rank cards, Top 10 leaderboard and automatic role rewards',
+            'en-GB': 'XP leveling system, rank cards, Top 10 leaderboard and automatic role rewards'
+        })
+
+        // 1. RANK
+        .addSubcommand(sub =>
+            sub.setName('rank')
+                .setDescription('Afficher votre carte de niveau, XP et classement sur le serveur')
+                .setDescriptionLocalizations({
+                    'en-US': 'Display your level, XP progress bar and server rank card',
+                    'en-GB': 'Display your level, XP progress bar and server rank card'
+                })
+                .addUserOption(opt =>
+                    opt.setName('membre')
+                        .setDescription('Membre à consulter (vous par défaut)')
+                        .setDescriptionLocalizations({ 'en-US': 'Member to inspect (default: yourself)', 'en-GB': 'Member to inspect (default: yourself)' })
+                        .setRequired(false)))
+
+        // 2. LEADERBOARD
+        .addSubcommand(sub =>
+            sub.setName('leaderboard')
+                .setDescription('Afficher le classement Top 10 des membres les plus actifs du serveur')
+                .setDescriptionLocalizations({
+                    'en-US': 'Display the Top 10 most active members leaderboard',
+                    'en-GB': 'Display the Top 10 most active members leaderboard'
+                }))
+
+        // 3. REWARD
+        .addSubcommand(sub =>
+            sub.setName('reward')
+                .setDescription('Configurer les rôles récompenses attribués automatiquement par niveau (Admin)')
+                .setDescriptionLocalizations({
+                    'en-US': 'Configure automatic role rewards granted at specific levels (Admin)',
+                    'en-GB': 'Configure automatic role rewards granted at specific levels (Admin)'
+                })
+                .addStringOption(opt =>
+                    opt.setName('action')
+                        .setDescription('Action à effectuer')
+                        .setDescriptionLocalizations({ 'en-US': 'Action to perform', 'en-GB': 'Action to perform' })
+                        .setRequired(true)
+                        .addChoices(
+                            { name: '➕ Ajouter / Add', value: 'add' },
+                            { name: '➖ Retirer / Remove', value: 'remove' },
+                            { name: '📋 Liste / List', value: 'list' }
+                        ))
+                .addIntegerOption(opt =>
+                    opt.setName('niveau')
+                        .setDescription('Palier de niveau (1 à 100)')
+                        .setDescriptionLocalizations({ 'en-US': 'Target level milestone (1 to 100)', 'en-GB': 'Target level milestone (1 to 100)' })
+                        .setMinValue(1)
+                        .setMaxValue(100)
+                        .setRequired(false))
+                .addRoleOption(opt =>
+                    opt.setName('role')
+                        .setDescription('Rôle à attribuer automatiquement')
+                        .setDescriptionLocalizations({ 'en-US': 'Role to grant automatically', 'en-GB': 'Role to grant automatically' })
+                        .setRequired(false)))
+
+        // 4. CHANNEL
+        .addSubcommand(sub =>
+            sub.setName('channel')
+                .setDescription('Définir le salon dédié aux annonces de passage de niveau (Admin)')
+                .setDescriptionLocalizations({
+                    'en-US': 'Set a dedicated channel for level-up announcements (Admin)',
+                    'en-GB': 'Set a dedicated channel for level-up announcements (Admin)'
+                })
+                .addChannelOption(opt =>
+                    opt.setName('salon')
+                        .setDescription('Salon cible (laissez vide pour annoncer dans le salon actuel)')
+                        .setDescriptionLocalizations({ 'en-US': 'Target channel (leave empty for current channel)', 'en-GB': 'Target channel (leave empty for current channel)' })
+                        .addChannelTypes(ChannelType.GuildText)
+                        .setRequired(false)))
+
+        // 5. TOGGLE
+        .addSubcommand(sub =>
+            sub.setName('toggle')
+                .setDescription('Activer ou désactiver le système de niveaux sur ce serveur (Admin)')
+                .setDescriptionLocalizations({
+                    'en-US': 'Enable or disable the XP leveling system on this server (Admin)',
+                    'en-GB': 'Enable or disable the XP leveling system on this server (Admin)'
+                })
+                .addBooleanOption(opt =>
+                    opt.setName('activer')
+                        .setDescription('Activer (True) ou désactiver (False)')
+                        .setDescriptionLocalizations({ 'en-US': 'Enable (True) or disable (False)', 'en-GB': 'Enable (True) or disable (False)' })
+                        .setRequired(true)))
+
+        // 6. RESET
+        .addSubcommand(sub =>
+            sub.setName('reset')
+                .setDescription('Réinitialiser l\'XP et le niveau d\'un membre (Admin)')
+                .setDescriptionLocalizations({
+                    'en-US': 'Reset a member\'s XP and level (Admin)',
+                    'en-GB': 'Reset a member\'s XP and level (Admin)'
+                })
+                .addUserOption(opt =>
+                    opt.setName('membre')
+                        .setDescription('Membre à réinitialiser')
+                        .setDescriptionLocalizations({ 'en-US': 'Member to reset', 'en-GB': 'Member to reset' })
+                        .setRequired(true))),
+
+    async execute(interaction, client) {
+        const sub = interaction.options.getSubcommand();
+        const guild = interaction.guild;
+        const isEn = getLanguage(guild.id) === 'en';
+        const config = getConfig(guild.id) || {};
+        const isAdmin = interaction.member.permissions.has(PermissionFlagsBits.Administrator);
+
+        // 1. RANK CARD
+        if (sub === 'rank') {
+            const target = interaction.options.getUser('membre') || interaction.user;
+            const profile = levelManager.getUserProfile(guild.id, target.id);
+            const rank = levelManager.getUserRank(guild.id, target.id);
+            const needed = levelManager.xpNeededForLevel(profile.level);
+            const { bar, percent } = progressBar(profile.xp, needed, 14);
+
+            const embed = styledEmbed(client, {
+                color: COLORS.ACCENT,
+                title: `🏆 ${isEn ? 'Rank Card' : 'Carte de Niveau'} • ${target.username}`,
+                description:
+                    `### ${isEn ? 'Level' : 'Niveau'} \`${profile.level}\`  •  ${isEn ? 'Rank' : 'Rang'} \`${rank ? `#${rank}` : 'N/A'}\`\n\n` +
+                    `✨ **${isEn ? 'Progress' : 'Progression'} :** \`${profile.xp.toLocaleString()} / ${needed.toLocaleString()} XP\` (**${percent}%**)\n` +
+                    `\`${bar}\`\n\n` +
+                    `${DIVIDER}\n` +
+                    `📊 **${isEn ? 'Total XP' : 'XP Cumulé'} :** \`${(profile.totalXp || 0).toLocaleString()}\`  •  💬 **Messages :** \`${(profile.messages || 0).toLocaleString()}\``
+            }).setThumbnail(target.displayAvatarURL({ dynamic: true, size: 256 }));
+
+            return interaction.reply({ embeds: [embed] });
+        }
+
+        // 2. LEADERBOARD
+        if (sub === 'leaderboard') {
+            const top = levelManager.getLeaderboard(guild.id, 10);
+            if (!top.length) {
+                return interaction.reply({
+                    content: isEn ? '📭 No XP activity recorded on this server yet!' : '📭 Aucune activité XP enregistrée sur ce serveur pour le moment !',
+                    ephemeral: true
+                });
+            }
+
+            const lines = top.map((entry, idx) => {
+                const medal = MEDALS[idx] || `\`#${idx + 1}\``;
+                return `${medal} <@${entry.userId}> — **Lvl \`${entry.level}\`** • \`${(entry.totalXp || 0).toLocaleString()} XP\` (${entry.messages || 0} msgs)`;
+            });
+
+            const embed = styledEmbed(client, {
+                color: COLORS.GOLD,
+                title: isEn ? `🏆 ${guild.name} • Top 10 Leaderboard` : `🏆 ${guild.name} • Classement Top 10`,
+                description: `${DIVIDER}\n\n${lines.join('\n\n')}\n\n${DIVIDER}`
+            }).setThumbnail(guild.iconURL({ dynamic: true }));
+
+            return interaction.reply({ embeds: [embed] });
+        }
+
+        // Commandes réservées aux administrateurs
+        if (!isAdmin) {
+            return interaction.reply({
+                content: isEn ? '❌ Only server Administrators can configure the XP system.' : '❌ Seuls les administrateurs peuvent configurer le système de niveaux.',
+                ephemeral: true
+            });
+        }
+
+        // 3. REWARD
+        if (sub === 'reward') {
+            const action = interaction.options.getString('action');
+            const lvl = interaction.options.getInteger('niveau');
+            const role = interaction.options.getRole('role');
+            const rewards = { ...(config.levelRewards || {}) };
+
+            if (action === 'list') {
+                const entries = Object.entries(rewards).sort((a, b) => Number(a[0]) - Number(b[0]));
+                const text = entries.length
+                    ? entries.map(([l, rId]) => `• **${isEn ? 'Level' : 'Niveau'} \`${l}\`** → <@&${rId}>`).join('\n')
+                    : (isEn ? '*No level role rewards configured yet.*' : '*Aucun rôle récompense configuré.*');
+
+                return interaction.reply({
+                    embeds: [styledEmbed(client, { title: isEn ? '🎁 Level Role Rewards' : '🎁 Rôles Récompenses par Niveau', description: text })],
+                    ephemeral: true
+                });
+            }
+
+            if (!lvl) {
+                return interaction.reply({ content: isEn ? '❌ Please specify a level number.' : '❌ Veuillez spécifier un palier de niveau.', ephemeral: true });
+            }
+
+            if (action === 'add') {
+                if (!role) return interaction.reply({ content: isEn ? '❌ Please specify a role.' : '❌ Veuillez spécifier un rôle.', ephemeral: true });
+                if (role.managed || role.position >= guild.members.me.roles.highest.position) {
+                    return interaction.reply({ content: isEn ? '❌ Role is managed or above my highest role.' : '❌ Ce rôle est géré par une intégration ou au-dessus de mon rôle.', ephemeral: true });
+                }
+                rewards[String(lvl)] = role.id;
+                updateConfig(guild.id, 'levelRewards', rewards);
+                return interaction.reply({
+                    content: isEn ? `✅ Members reaching **Level ${lvl}** will automatically receive ${role}!` : `✅ Les membres atteignant le **Niveau ${lvl}** recevront automatiquement ${role} !`,
+                    ephemeral: true
+                });
+            }
+
+            if (action === 'remove') {
+                delete rewards[String(lvl)];
+                updateConfig(guild.id, 'levelRewards', rewards);
+                return interaction.reply({
+                    content: isEn ? `🗑️ Removed role reward for **Level ${lvl}**.` : `🗑️ Récompense retirée pour le **Niveau ${lvl}**.`,
+                    ephemeral: true
+                });
+            }
+        }
+
+        // 4. CHANNEL
+        if (sub === 'channel') {
+            const chan = interaction.options.getChannel('salon');
+            updateConfig(guild.id, 'levelChannel', chan ? chan.id : null);
+            return interaction.reply({
+                content: chan
+                    ? (isEn ? `✅ Level-up announcements will be posted in ${chan}.` : `✅ Les annonces de niveau seront envoyées dans ${chan}.`)
+                    : (isEn ? '✅ Level-up announcements set back to active chat channels.' : '✅ Les annonces de niveau s\'afficheront dans le salon actif.'),
+                ephemeral: true
+            });
+        }
+
+        // 5. TOGGLE
+        if (sub === 'toggle') {
+            const enable = interaction.options.getBoolean('activer');
+            updateConfig(guild.id, 'levelsEnabled', enable);
+            return interaction.reply({
+                content: enable
+                    ? (isEn ? '🟢 XP & Leveling system **enabled**!' : '🟢 Système d\'XP et de niveaux **activé** !')
+                    : (isEn ? '🔴 XP & Leveling system **disabled**.' : '🔴 Système d\'XP et de niveaux **désactivé**.'),
+                ephemeral: true
+            });
+        }
+
+        // 6. RESET
+        if (sub === 'reset') {
+            const target = interaction.options.getUser('membre');
+            levelManager.resetUser(guild.id, target.id);
+            return interaction.reply({
+                content: isEn ? `🧹 XP and level reset for **${target.tag}**.` : `🧹 XP et niveau réinitialisés pour **${target.tag}**.`,
+                ephemeral: true
+            });
+        }
+    }
+};

@@ -99,14 +99,15 @@ module.exports = {
         }
 
         // =========================
-        // 🎉 VEILLES GIVEAWAYS, SONDAGES & COMPTEURS STATS
+        // 🎉 VEILLES GIVEAWAYS, SONDAGES, RAPPELS & COMPTEURS STATS
         // =========================
         try {
             require('../modules/giveawayManager').startGiveawayWatcher(client);
             require('../modules/pollManager').startPollWatcher(client);
+            require('../modules/reminderManager').startReminderWatcher(client);
             require('../modules/serverStats').startStatsWatcher(client);
         } catch (e) {
-            console.error(`⚠️ Erreur initialisation watchers v4.0: ${e.message}`);
+            console.error(`⚠️ Erreur initialisation watchers v5.0: ${e.message}`);
         }
     }
 };

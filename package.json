@@ -1,7 +1,7 @@
 {
   "name": "shieldguard-bot",
-  "version": "4.0.0",
-  "description": "ShieldGuard v4.0 — Suite complète Discord 24/7 : Anti-Raid, Auto-Mod, ServerGuard, Backups, Vocaux Privés Auto, Logs 6 Catégories, Giveaways, Sondages, Rôles Boutons, Compteurs Stats, Captcha Visuel, Modération & Tickets FR/EN.",
+  "version": "5.0.0",
+  "description": "ShieldGuard v5.0 Ultimate — Suite complète Discord 24/7 : Anti-Raid, Auto-Mod, ServerGuard, Backups, Vocaux Privés, Logs 6 Catégories, Niveaux XP, Starboard, Suggestions, Giveaways, Sondages, Rappels, AFK, Captcha Visuel, Modération & Tickets FR/EN.",
   "main": "src/index.js",
   "scripts": {
     "start": "node src/index.js",

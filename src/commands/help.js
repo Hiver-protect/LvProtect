@@ -16,135 +16,119 @@ const ACCENT_COLOR = 0xED4245;
 
 function buildHelpEmbed(category = 'all', guild, client) {
     const isEn = (getLanguage(guild?.id) === 'en');
-    const cmdCount = client?.commands?.size || 23;
+    const cmdCount = client?.commands?.size || 28;
     const embed = new EmbedBuilder()
         .setColor(ACCENT_COLOR)
         .setThumbnail(client.user.displayAvatarURL({ dynamic: true }))
         .setFooter({
-            text: isEn ? "ShieldGuard v4.0 Core Security • 24/7 Maximum Protection" : "ShieldGuard v4.0 Core Security • Sécurité Maximale 24/7",
+            text: isEn ? "ShieldGuard v5.0 Ultimate • 24/7 Protection & Community" : "ShieldGuard v5.0 Ultimate • Protection & Communauté 24/7",
             iconURL: client.user.displayAvatarURL()
         })
         .setTimestamp();
 
     if (category === 'all') {
         embed
-            .setTitle(isEn ? "🛡️ ShieldGuard v4.0 • Help & Documentation Center" : "🛡️ ShieldGuard v4.0 • Centre d'Aide & Documentation")
+            .setTitle(isEn ? "🛡️ ShieldGuard v5.0 • Command & Documentation Center" : "🛡️ ShieldGuard v5.0 • Centre de Commandes & Aide")
             .setDescription(
                 isEn
-                    ? `⚡ **All-in-One Security, ServerGuard, Backups, TempVoice, Advanced Logs, Giveaways, Polls & Moderation**\n` +
+                    ? `⚡ **All-in-One Proactive Security, Backups, TempVoice, Advanced Logs, Levels, Starboard & Community Suite**\n` +
                       `*ShieldGuard powers your server with **${cmdCount} slash commands** and 24/7 real-time engines.*\n\n` +
                       `━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\n` +
                       `🛡️ **Security, Guard, Auto-Mod & Backup :**\n` +
-                      `• </protect:0> — Lock & auto-restore channels, categories, roles & server settings.\n` +
-                      `• </backup:0> — Complete server snapshots with autocomplete & safe restore.\n` +
-                      `• </automod:0> — Banned words filter, channel/role bypasses & min account age.\n` +
-                      `• </security:0> & </honeypot:0> — 100-pt Audit Score, Full Shield & anti-selfbot trap.\n\n` +
+                      `• </protect:0>, </backup:0>, </automod:0>, </security:0>, </honeypot:0>\n\n` +
                       `🔊 **Private Voice, Logs & Live Stats :**\n` +
-                      `• </voice:0> — Auto Private Voice rooms (Join-to-Create) + 10-button control panel.\n` +
-                      `• </logs:0> — 6-category real-time audit logs (\`/logs auto-setup\`).\n` +
-                      `• </stats:0> — Live server voice counters (Members, Humans, Boosts).\n\n` +
-                      `🎉 **Community & Engagement :**\n` +
-                      `• </giveaway:0>, </poll:0>, </rolepanel:0>, </announce:0>, </ticket:0>, </serverinfo:0>, </utility:0>.\n\n` +
-                      `⚙️ **Config, Roles & Moderation :**\n` +
-                      `• </setting:0>, </language:0>, </moderation:0> (14 tools), </addrole:0>, </removerole:0>, </autoroles:0>, </changelog:0>.\n\n` +
+                      `• </voice:0>, </logs:0>, </stats:0>, </serverinfo:0>\n\n` +
+                      `🏆 **XP Levels, Starboard & Suggestions :**\n` +
+                      `• </level:0>, </starboard:0>, </suggest:0>\n\n` +
+                      `🎉 **Engagement & Daily Utilities :**\n` +
+                      `• </giveaway:0>, </poll:0>, </rolepanel:0>, </announce:0>, </remind:0>, </afk:0>, </utility:0>\n\n` +
+                      `⚙️ **Config, Moderation, Tickets & Roles :**\n` +
+                      `• </setting:0>, </language:0>, </moderation:0> (14 tools), </ticket:0>, </addrole:0>, </removerole:0>, </autoroles:0>, </changelog:0>, </help:0>\n\n` +
                       `━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n` +
-                      `💡 *Use the dropdown menu below to inspect each module in detail.*`
-                    : `⚡ **Sécurité 24/7, Protection Serveur, Backups, Vocaux Privés, Logs Avancés, Giveaways, Sondages & Modération**\n` +
+                      `💡 *Select any category in the dropdown menu below for detailed commands.*`
+                    : `⚡ **Sécurité 24/7, Protection Serveur, Backups, Vocaux Privés, Logs, Niveaux XP, Starboard & Communauté**\n` +
                       `*ShieldGuard équipe votre serveur avec **${cmdCount} commandes slash** et des moteurs temps réel.*\n\n` +
                       `━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\n` +
                       `🛡️ **Sécurité, Protection, Auto-Mod & Sauvegardes :**\n` +
-                      `• </protect:0> — Protection salons, catégories, permissions, rôles & serveur avec rollback.\n` +
-                      `• </backup:0> — Sauvegardes complètes avec autocomplétion et restauration sécurisée.\n` +
-                      `• </automod:0> — Filtre mots interdits, exceptions salons/rôles et âge minimum de compte.\n` +
-                      `• </security:0> & </honeypot:0> — Audit /100, Full Shield 100% et piège pot de miel.\n\n` +
+                      `• </protect:0>, </backup:0>, </automod:0>, </security:0>, </honeypot:0>\n\n` +
                       `🔊 **Vocaux Privés, Logs Avancés & Statistiques :**\n` +
-                      `• </voice:0> — Salons vocaux privés automatiques + panneau interactif (10 boutons).\n` +
-                      `• </logs:0> — 6 catégories de logs en temps réel (\`/logs auto-setup\`).\n` +
-                      `• </stats:0> — Compteurs automatiques en haut du serveur (Membres, Humains, Boosts).\n\n` +
-                      `🎉 **Communauté & Animation :**\n` +
-                      `• </giveaway:0>, </poll:0>, </rolepanel:0>, </announce:0>, </ticket:0>, </serverinfo:0>, </utility:0>.\n\n` +
-                      `⚙️ **Configuration, Rôles & Modération :**\n` +
-                      `• </setting:0>, </language:0>, </moderation:0> (14 outils), </addrole:0>, </removerole:0>, </autoroles:0>, </changelog:0>.\n\n` +
+                      `• </voice:0>, </logs:0>, </stats:0>, </serverinfo:0>\n\n` +
+                      `🏆 **Niveaux XP, Starboard & Suggestions :**\n` +
+                      `• </level:0>, </starboard:0>, </suggest:0>\n\n` +
+                      `🎉 **Animation & Utilitaires Quotidiens :**\n` +
+                      `• </giveaway:0>, </poll:0>, </rolepanel:0>, </announce:0>, </remind:0>, </afk:0>, </utility:0>\n\n` +
+                      `⚙️ **Configuration, Modération, Tickets & Rôles :**\n` +
+                      `• </setting:0>, </language:0>, </moderation:0> (14 outils), </ticket:0>, </addrole:0>, </removerole:0>, </autoroles:0>, </changelog:0>, </help:0>\n\n` +
                       `━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n` +
-                      `💡 *Utilisez le menu déroulant ci-dessous pour explorer chaque catégorie en détail.*`
+                      `💡 *Choisissez une catégorie dans le menu déroulant ci-dessous pour voir les détails.*`
             );
     } else if (category === 'protect_backup') {
         embed
-            .setTitle(isEn ? "💾 Module : Backups (/backup) & Server Guard (/protect)" : "💾 Module : Sauvegardes (/backup) & Protection Serveur (/protect)")
+            .setTitle(isEn ? "💾 Module : Backups (/backup) & Server Guard (/protect)" : "💾 Module : Sauvegardes (/backup) & Protection (/protect)")
             .setDescription(
                 isEn
-                    ? `**💾 Server Backup Engine (\`/backup\`) :**\n` +
-                      `• \`/backup create [nom]\`, \`list\`, \`info <id>\`, \`load <id> [vider_avant]\`, \`delete <id>\` (with live autocomplete!).\n\n` +
-                      `**🔒 Channel, Category, Role & Server Guard (\`/protect\`) :**\n` +
-                      `• \`/protect server <true/false>\` : Anti-rename, anti-webhook, anti-escalation & deleted role auto-restore.\n` +
-                      `• \`/protect channel <salon>\` & \`category <categorie>\` : Auto-recreates deleted channels & rolls back edits + permissions.\n` +
-                      `• \`/protect whitelist <add/remove/list>\` & \`status\`.`
-                    : `**💾 Moteur de Sauvegarde (\`/backup\`) :**\n` +
-                      `• \`/backup create [nom]\`, \`list\`, \`info <id>\`, \`load <id> [vider_avant]\`, \`delete <id>\` (avec autocomplétion !).\n\n` +
-                      `**🔒 Protection Salon, Catégorie, Rôles & Serveur (\`/protect\`) :**\n` +
-                      `• \`/protect server <activer>\` : Anti-rename, anti-webhook, anti-escalade & auto-restauration de rôle supprimé.\n` +
-                      `• \`/protect channel <salon>\` & \`category <categorie>\` : Recrée tout salon supprimé et annule toute modification/permission.\n` +
-                      `• \`/protect whitelist <add/remove/list>\` & \`status\`.`
+                    ? `• \`/backup create\`, \`list\`, \`info\`, \`load\`, \`delete\` : Full server snapshots with native autocomplete & DM restore summary.\n` +
+                      `• \`/protect server\`, \`channel\`, \`category\`, \`whitelist\`, \`status\` : Auto-restore deleted channels/roles & rollback unauthorized edits + permissions.`
+                    : `• \`/backup create\`, \`list\`, \`info\`, \`load\`, \`delete\` : Sauvegardes complètes avec autocomplétion et rapport MP.\n` +
+                      `• \`/protect server\`, \`channel\`, \`category\`, \`whitelist\`, \`status\` : Auto-restauration des salons/rôles supprimés et rollback des modifications + permissions.`
             );
     } else if (category === 'voice_logs') {
         embed
             .setTitle(isEn ? "🔊 Module : Private Voice (/voice), Logs (/logs) & Stats (/stats)" : "🔊 Module : Vocaux Privés (/voice), Logs (/logs) & Stats (/stats)")
             .setDescription(
                 isEn
-                    ? `• \`/voice setup\`, \`status\`, \`disable\` : Join-to-Create private voice rooms with Lock, Unlock, Hide, Show, Rename, Limit, Permit, Kick, Transfer & Claim.\n` +
+                    ? `• \`/voice setup\`, \`status\`, \`disable\` : Join-to-Create private voice rooms with 10 interactive buttons (Lock, Hide, Rename, Limit, Permit, Kick, Transfer, Claim).\n` +
                       `• \`/logs auto-setup\`, \`set\`, \`toggle\`, \`status\` : 6 dedicated log channels (Messages, Members, Voice, Moderation, Server, Security).\n` +
                       `• \`/stats setup\`, \`refresh\`, \`disable\` : Auto-updating voice counters (Members, Humans, Boosts).`
-                    : `• \`/voice setup\`, \`status\`, \`disable\` : Vocaux privés automatiques avec Verrouiller, Ouvrir, Cacher, Afficher, Renommer, Limite, Autoriser, Expulser, Transférer & Claim.\n` +
+                    : `• \`/voice setup\`, \`status\`, \`disable\` : Vocaux privés automatiques avec 10 boutons interactifs (Verrouiller, Cacher, Renommer, Limite, Autoriser, Expulser, Transférer, Claim).\n` +
                       `• \`/logs auto-setup\`, \`set\`, \`toggle\`, \`status\` : 6 salons de logs dédiés (Messages, Membres, Vocal, Modération, Serveur, Sécurité).\n` +
-                      `• \`/stats setup\`, \`refresh\`, \`disable\` : Compteurs vocaux automatiques (Membres, Humains, Boosts).`
+                      `• \`/stats setup\`, \`refresh\`, \`disable\` : Compteurs automatiques en haut du serveur (Membres, Humains, Boosts).`
             );
-    } else if (category === 'community') {
+    } else if (category === 'levels_community') {
         embed
-            .setTitle(isEn ? "🎉 Module : Giveaways, Polls, Role Panels, Announcements & Utilities" : "🎉 Module : Giveaways, Sondages, Rôles Boutons, Annonces & Utilitaires")
+            .setTitle(isEn ? "🏆 Module : Levels (/level), Starboard (/starboard) & Suggestions (/suggest)" : "🏆 Module : Niveaux (/level), Starboard (/starboard) & Suggestions (/suggest)")
             .setDescription(
                 isEn
-                    ? `• \`/giveaway start\`, \`end\`, \`reroll\`, \`list\` : Persistent giveaways with live countdown, required role & auto winner draw.\n` +
-                      `• \`/poll create\`, \`end\` : Live interactive polls with progress bars & auto-close timer.\n` +
-                      `• \`/rolepanel create\` : Deploy self-assignable role button panels (with staff role safety block).\n` +
-                      `• \`/announce embed\`, \`say\` : Official styled announcement embeds with optional ping & banner.\n` +
-                      `• \`/serverinfo\` : Complete server & ShieldGuard defense dashboard.\n` +
-                      `• \`/utility ping\`, \`avatar\`, \`banner\`, \`snipe\`, \`invite\`.`
-                    : `• \`/giveaway start\`, \`end\`, \`reroll\`, \`list\` : Concours persistants avec compte à rebours, rôle requis et tirage automatique.\n` +
-                      `• \`/poll create\`, \`end\` : Sondages interactifs en direct avec barres de progression et clôture auto.\n` +
-                      `• \`/rolepanel create\` : Panneaux de rôles par boutons (avec blocage sécurité des rôles staff).\n` +
-                      `• \`/announce embed\`, \`say\` : Annonces officielles en Embed personnalisé avec mention et bannière.\n` +
-                      `• \`/serverinfo\` : Tableau de bord complet du serveur et de sa sécurité.\n` +
-                      `• \`/utility ping\`, \`avatar\`, \`banner\`, \`snipe\`, \`invite\`.`
+                    ? `• \`/level rank\`, \`leaderboard\`, \`reward\`, \`channel\`, \`toggle\`, \`reset\` : Styled XP rank cards, Top 10 leaderboard & automatic role rewards.\n` +
+                      `• \`/starboard setup\`, \`status\`, \`disable\` : Automatic ⭐ Hall of Fame showcasing top community messages.\n` +
+                      `• \`/suggest setup\`, \`send\`, \`approve\`, \`reject\` : Live voting cards, auto discussion threads & staff review notifications.`
+                    : `• \`/level rank\`, \`leaderboard\`, \`reward\`, \`channel\`, \`toggle\`, \`reset\` : Cartes de rang XP stylisées, Top 10 et rôles récompenses automatiques.\n` +
+                      `• \`/starboard setup\`, \`status\`, \`disable\` : Hall of Fame automatique des meilleurs messages ⭐.\n` +
+                      `• \`/suggest setup\`, \`send\`, \`approve\`, \`reject\` : Cartes de vote en direct, fil de discussion auto et décisions staff notifiées en MP.`
             );
-    } else if (category === 'security') {
+    } else if (category === 'events_tools') {
         embed
-            .setTitle(isEn ? "🛡️ Module : Security Audit, Auto-Mod & 24/7 Defense" : "🛡️ Module : Audit Sécurité, Auto-Mod & Boucliers 24/7")
+            .setTitle(isEn ? "🎉 Module : Giveaways, Polls, Role Panels, Reminders, AFK & Tools" : "🎉 Module : Giveaways, Sondages, Rôles Boutons, Rappels, AFK & Outils")
             .setDescription(
                 isEn
-                    ? `• \`/security audit\`, \`shield\`, \`status\` : 8-pillar 100-pt Audit Score (Grade S–F) & 1-click Full Shield.\n` +
-                      `• \`/automod badword\`, \`bypass-channel\`, \`bypass-role\`, \`min-age\`, \`status\` : Custom profanity filter, bypass rules & anti-alt age check.\n` +
-                      `• \`/honeypot auto-setup\`, \`set\`, \`status\`, \`disable\` : Instant anti-selfbot trap channel.\n` +
-                      `• **Visual PNG Captcha**, **Anti-Raid 24/7**, **Anti-Nuke**, **Anti-Phishing** & **Night Mode**.`
-                    : `• \`/security audit\`, \`shield\`, \`status\` : Audit 8 piliers (/100, Grade S–F) et Full Shield en 1 clic.\n` +
-                      `• \`/automod badword\`, \`bypass-channel\`, \`bypass-role\`, \`min-age\`, \`status\` : Mots interdits, exceptions et âge minimum de compte.\n` +
-                      `• \`/honeypot auto-setup\`, \`set\`, \`status\`, \`disable\` : Salon piège anti-selfbots instantané.\n` +
-                      `• **Captcha Visuel PNG**, **Anti-Raid 24/7**, **Anti-Nuke**, **Anti-Phishing** & **Mode Nuit**.`
+                    ? `• \`/giveaway start\`, \`end\`, \`reroll\`, \`list\` : Persistent giveaways with live countdown & required role.\n` +
+                      `• \`/poll create\`, \`end\` : Live interactive polls with real-time percentage bars.\n` +
+                      `• \`/rolepanel create\` : Persistent button self-roles (blocks staff roles).\n` +
+                      `• \`/remind set\`, \`list\`, \`cancel\` : Persistent personal reminders.\n` +
+                      `• \`/afk [reason]\` : Smart AFK status with mention alerts.\n` +
+                      `• \`/announce\`, \`/serverinfo\`, \`/utility\` (\`ping\`, \`avatar\`, \`banner\`, \`snipe\`, \`invite\`).`
+                    : `• \`/giveaway start\`, \`end\`, \`reroll\`, \`list\` : Concours persistants avec tirage auto et rôle requis.\n` +
+                      `• \`/poll create\`, \`end\` : Sondages en direct avec barres de pourcentage.\n` +
+                      `• \`/rolepanel create\` : Panneaux de rôles par boutons sécurisés.\n` +
+                      `• \`/remind set\`, \`list\`, \`cancel\` : Rappels personnels persistants.\n` +
+                      `• \`/afk [raison]\` : Statut AFK intelligent avec notification aux mentions.\n` +
+                      `• \`/announce\`, \`/serverinfo\`, \`/utility\` (\`ping\`, \`avatar\`, \`banner\`, \`snipe\`, \`invite\`).`
             );
-    } else if (category === 'moderation') {
+    } else if (category === 'security_mod') {
         embed
-            .setTitle(isEn ? "🔨 Module : Moderation (/moderation) & Config (/setting)" : "🔨 Module : Modération (/moderation) & Config (/setting)")
+            .setTitle(isEn ? "🛡️ Module : Security, Auto-Mod, Moderation, Tickets & Config" : "🛡️ Module : Sécurité, Auto-Mod, Modération, Tickets & Config")
             .setDescription(
                 isEn
-                    ? `• \`/moderation\` (14 tools): \`ban\`, \`unban\`, \`kick\`, \`mute\`, \`unmute\`, \`warn\`, \`warns\`, \`clearwarns\`, \`purge\`, \`lockdown\`, \`unlock\`, \`slowmode\`, \`renew\`, \`whois\`.\n` +
-                      `• \`/setting\` : 5-tab interactive dashboard.\n` +
-                      `• \`/language\` : Live bilingual server switch (FR / EN).\n` +
-                      `• \`/ticket panel\`, \`close\`, \`add\`, \`remove\` : Private tickets with staff role & 500-msg transcripts.\n` +
-                      `• \`/addrole\`, \`/removerole\`, \`/autoroles\`.`
-                    : `• \`/moderation\` (14 outils) : \`ban\`, \`unban\`, \`kick\`, \`mute\`, \`unmute\`, \`warn\`, \`warns\`, \`clearwarns\`, \`purge\`, \`lockdown\`, \`unlock\`, \`slowmode\`, \`renew\`, \`whois\`.\n` +
-                      `• \`/setting\` : Tableau de bord interactif 5 onglets.\n` +
-                      `• \`/language\` : Bascule bilingue en direct (FR / EN).\n` +
-                      `• \`/ticket panel\`, \`close\`, \`add\`, \`remove\` : Tickets privés avec rôle staff et transcriptions 500 messages.\n` +
-                      `• \`/addrole\`, \`/removerole\`, \`/autoroles\`.`
+                    ? `• \`/security audit\`, \`shield\`, \`status\` : 8-pillar 100-pt Audit Score & 1-click Full Shield.\n` +
+                      `• \`/automod badword\`, \`bypass-channel\`, \`bypass-role\`, \`min-age\`, \`status\`.\n` +
+                      `• \`/honeypot auto-setup\`, \`set\`, \`status\`, \`disable\` : Instant anti-selfbot trap.\n` +
+                      `• \`/moderation\` (14 tools) : \`ban\`, \`unban\`, \`kick\`, \`mute\`, \`unmute\`, \`warn\`, \`warns\`, \`clearwarns\`, \`purge\`, \`lockdown\`, \`unlock\`, \`slowmode\`, \`renew\`, \`whois\`.\n` +
+                      `• \`/setting\`, \`/language\`, \`/ticket\`, \`/addrole\`, \`/removerole\`, \`/autoroles\`.`
+                    : `• \`/security audit\`, \`shield\`, \`status\` : Audit 8 piliers (/100) et Full Shield 100% en 1 clic.\n` +
+                      `• \`/automod badword\`, \`bypass-channel\`, \`bypass-role\`, \`min-age\`, \`status\`.\n` +
+                      `• \`/honeypot auto-setup\`, \`set\`, \`status\`, \`disable\` : Salon piège anti-selfbots.\n` +
+                      `• \`/moderation\` (14 outils) : \`ban\`, \`unban\`, \`kick\`, \`mute\`, \`unmute\`, \`warn\`, \`warns\`, \`clearwarns\`, \`purge\`, \`lockdown\`, \`unlock\`, \`slowmode\`, \`renew\`, \`whois\`.\n` +
+                      `• \`/setting\`, \`/language\`, \`/ticket\`, \`/addrole\`, \`/removerole\`, \`/autoroles\`.`
             );
     }
 
@@ -158,13 +142,13 @@ function buildHelpComponents(currentCategory = 'all', guild) {
         .setPlaceholder(isEn ? '📖 Select a module to explore...' : '📖 Choisir un module à explorer...')
         .addOptions([
             new StringSelectMenuOptionBuilder()
-                .setLabel(isEn ? 'Overview & All Commands (23)' : 'Vue d\'Ensemble & Toutes les Commandes (23)')
+                .setLabel(isEn ? 'Overview & All Commands (28)' : 'Vue d\'Ensemble & Toutes les Commandes (28)')
                 .setValue('all')
-                .setDescription(isEn ? 'Full summary of ShieldGuard v4.0' : 'Résumé complet de ShieldGuard v4.0')
+                .setDescription(isEn ? 'Full summary of ShieldGuard v5.0 Ultimate' : 'Résumé complet de ShieldGuard v5.0 Ultimate')
                 .setEmoji('📌')
                 .setDefault(currentCategory === 'all'),
             new StringSelectMenuOptionBuilder()
-                .setLabel(isEn ? 'Backups & Server Guard (/backup & /protect)' : 'Backups & Protection Serveur (/backup & /protect)')
+                .setLabel(isEn ? 'Backups & Server Guard (/backup & /protect)' : 'Backups & Protection (/backup & /protect)')
                 .setValue('protect_backup')
                 .setDescription(isEn ? 'Snapshots, autocomplete restore & rollback guard' : 'Sauvegardes, restauration auto & protection rollback')
                 .setEmoji('💾')
@@ -176,23 +160,23 @@ function buildHelpComponents(currentCategory = 'all', guild) {
                 .setEmoji('🔊')
                 .setDefault(currentCategory === 'voice_logs'),
             new StringSelectMenuOptionBuilder()
-                .setLabel(isEn ? 'Community (/giveaway, /poll, /rolepanel, /announce)' : 'Communauté (/giveaway, /poll, /rolepanel, /announce)')
-                .setValue('community')
-                .setDescription(isEn ? 'Giveaways, live polls, role buttons, snipe & tools' : 'Concours, sondages, rôles boutons, snipe et outils')
+                .setLabel(isEn ? 'Levels, Starboard & Suggestions (/level, /starboard, /suggest)' : 'Niveaux, Starboard & Suggestions (/level, /starboard, /suggest)')
+                .setValue('levels_community')
+                .setDescription(isEn ? 'XP rank cards, role rewards, Hall of Fame & votes' : 'Cartes XP, rôles récompenses, Hall of Fame & votes')
+                .setEmoji('🏆')
+                .setDefault(currentCategory === 'levels_community'),
+            new StringSelectMenuOptionBuilder()
+                .setLabel(isEn ? 'Giveaways, Polls, Reminders & AFK' : 'Giveaways, Sondages, Rappels & AFK')
+                .setValue('events_tools')
+                .setDescription(isEn ? 'Giveaways, polls, role panels, reminders, AFK & tools' : 'Concours, sondages, rôles boutons, rappels, AFK et outils')
                 .setEmoji('🎉')
-                .setDefault(currentCategory === 'community'),
+                .setDefault(currentCategory === 'events_tools'),
             new StringSelectMenuOptionBuilder()
-                .setLabel(isEn ? 'Security & Auto-Mod (/security, /automod, /honeypot)' : 'Sécurité & Auto-Mod (/security, /automod, /honeypot)')
-                .setValue('security')
-                .setDescription(isEn ? 'Audit /100, badwords filter, bypasses & captcha' : 'Audit /100, mots interdits, exceptions et captcha')
+                .setLabel(isEn ? 'Security, Auto-Mod, Moderation & Config' : 'Sécurité, Auto-Mod, Modération & Config')
+                .setValue('security_mod')
+                .setDescription(isEn ? 'Audit /100, badwords, 14 mod tools, tickets & /setting' : 'Audit /100, mots interdits, 14 outils mod, tickets & /setting')
                 .setEmoji('🛡️')
-                .setDefault(currentCategory === 'security'),
-            new StringSelectMenuOptionBuilder()
-                .setLabel(isEn ? 'Moderation, Tickets & Config (/moderation, /setting)' : 'Modération, Tickets & Config (/moderation, /setting)')
-                .setValue('moderation')
-                .setDescription(isEn ? '14 mod tools, tickets, autoroles & bilingual panel' : '14 outils mod, tickets, autorôles et panneau FR/EN')
-                .setEmoji('🔨')
-                .setDefault(currentCategory === 'moderation')
+                .setDefault(currentCategory === 'security_mod')
         ]);
 
     const selectRow = new ActionRowBuilder().addComponents(select);

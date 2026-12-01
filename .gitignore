@@ -25,6 +25,10 @@ data/verification_config.json
 data/temp_voice.json
 data/giveaways.json
 data/polls.json
+data/levels.json
+data/suggestions.json
+data/reminders.json
+data/starboard.json
 data/backups/
 data/*.tmp
 
