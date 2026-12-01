@@ -43,6 +43,7 @@ module.exports = {
             // Mise à jour instantanée en temps réel des salons Statut (539) & Infos (536)
             require('../modules/statusDashboard').refreshDashboard(client, true).catch(() => {});
             require('../modules/botInfo').publishBotInfo(client, true).catch(() => {});
+            try { require('../modules/webApi').broadcastStats(client); } catch {}
         } catch (err) {
             console.error("Erreur guildDelete:", err.message);
         }

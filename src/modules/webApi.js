@@ -1,0 +1,805 @@
+/**
+ * @file webApi.js
+ * @description API HTTP temps réel (SSE), authentification Discord OAuth2, profils utilisateurs & gestion complète des serveurs ShieldGuard (zéro dépendance externe).
+ */
+
+const http = require('http');
+const crypto = require('crypto');
+const fs = require('fs');
+const path = require('path');
+const os = require('os');
+const { ChannelType, PermissionsBitField } = require('discord.js');
+
+const { getConfig, updateConfig, atomicWriteJson } = require('./guildConfig');
+const welcomeConfig = require('./welcomeConfig');
+const ticketConfig = require('./ticketConfig');
+const autoResponder = require('./autoResponder');
+const quarantineManager = require('./quarantineManager');
+const backupManager = require('./backupManager');
+const inviteTracker = require('./inviteTracker');
+const levelManager = require('./levelManager');
+const lockdownStore = require('./lockdownStore');
+const { getLanguage, setLanguage } = require('./i18n');
+
+const PROFILES_PATH = path.join(process.cwd(), 'data', 'web_profiles.json');
+const SUPPORT_URL = 'https://discord.gg/xzFhXQU9WR';
+const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 7 jours
+
+let server = null;
+let sseInterval = null;
+const sseClients = new Set();
+const sessions = new Map();
+const oauthStates = new Map();
+let profilesCache = null;
+
+const SESSION_SECRET = process.env.SESSION_SECRET
+    || crypto.createHash('sha256').update(process.env.DISCORD_TOKEN || 'shieldguard-web-secret').digest('hex');
+
+const log = (m) => console.log(`\x1b[36m[WEB-API]\x1b[0m ${m}`);
+
+// ==========================================
+// 💾 STOCKAGE PROFILS UTILISATEURS (ATOMIQUE)
+// ==========================================
+function loadProfiles() {
+    if (profilesCache !== null) return profilesCache;
+    try {
+        if (!fs.existsSync(PROFILES_PATH)) {
+            atomicWriteJson(PROFILES_PATH, {});
+            profilesCache = {};
+            return profilesCache;
+        }
+        profilesCache = JSON.parse(fs.readFileSync(PROFILES_PATH, 'utf8') || '{}');
+    } catch {
+        profilesCache = {};
+    }
+    return profilesCache;
+}
+
+function getUserProfilePrefs(userId) {
+    const all = loadProfiles();
+    return all[userId] || {
+        lang: 'fr',
+        accent: '#ED4245',
+        compact: false,
+        bio: '',
+        pinnedGuilds: [],
+        updatedAt: null
+    };
+}
+
+function updateUserProfilePrefs(userId, patch) {
+    const all = loadProfiles();
+    const current = getUserProfilePrefs(userId);
+    const allowedAccent = /^#[0-9a-fA-F]{6}$/.test(patch.accent || '') ? patch.accent : current.accent;
+    const updated = {
+        lang: patch.lang === 'en' ? 'en' : (patch.lang === 'fr' ? 'fr' : current.lang),
+        accent: allowedAccent,
+        compact: typeof patch.compact === 'boolean' ? patch.compact : current.compact,
+        bio: typeof patch.bio === 'string' ? patch.bio.trim().slice(0, 220) : current.bio,
+        pinnedGuilds: Array.isArray(patch.pinnedGuilds) ? patch.pinnedGuilds.slice(0, 12).map(String) : current.pinnedGuilds,
+        updatedAt: Date.now()
+    };
+    all[userId] = updated;
+    profilesCache = all;
+    try {
+        atomicWriteJson(PROFILES_PATH, all);
+    } catch (e) {
+        log(`Erreur sauvegarde web_profiles: ${e.message}`);
+    }
+    return updated;
+}
+
+// ==========================================
+// 🔐 SESSIONS SIGNÉES HMAC
+// ==========================================
+function createSession(user, guilds) {
+    const sid = crypto.randomBytes(24).toString('hex');
+    const sig = crypto.createHmac('sha256', SESSION_SECRET).update(sid).digest('hex').slice(0, 24);
+    const token = `${sid}.${sig}`;
+    sessions.set(sid, {
+        user,
+        guilds,
+        createdAt: Date.now(),
+        expiresAt: Date.now() + SESSION_TTL_MS
+    });
+    return token;
+}
+
+function getSessionFromReq(req) {
+    let token = null;
+    const auth = req.headers.authorization || '';
+    if (auth.startsWith('Bearer ')) {
+        token = auth.slice(7).trim();
+    } else if (req.headers.cookie) {
+        const match = req.headers.cookie.match(/(?:^|;\s*)sg_session=([^;]+)/);
+        if (match) token = decodeURIComponent(match[1]);
+    }
+    if (!token || !token.includes('.')) return null;
+
+    const [sid, sig] = token.split('.');
+    const expected = crypto.createHmac('sha256', SESSION_SECRET).update(sid).digest('hex').slice(0, 24);
+    if (sig !== expected) return null;
+
+    const sess = sessions.get(sid);
+    if (!sess) return null;
+    if (Date.now() > sess.expiresAt) {
+        sessions.delete(sid);
+        return null;
+    }
+    return { sid, ...sess };
+}
+
+function hasManagePermission(permBitfieldStr) {
+    try {
+        const bits = BigInt(permBitfieldStr || '0');
+        const ADMIN = 0x8n;
+        const MANAGE_GUILD = 0x20n;
+        return (bits & ADMIN) === ADMIN || (bits & MANAGE_GUILD) === MANAGE_GUILD;
+    } catch {
+        return false;
+    }
+}
+
+function userCanManageGuild(session, guildId, client) {
+    if (!session) return false;
+    const oauthGuild = (session.guilds || []).find(g => g.id === guildId);
+    if (oauthGuild && (oauthGuild.owner || hasManagePermission(oauthGuild.permissions))) {
+        return true;
+    }
+    const liveGuild = client?.guilds?.cache?.get(guildId);
+    if (liveGuild) {
+        if (liveGuild.ownerId === session.user?.id) return true;
+        const member = liveGuild.members.cache.get(session.user?.id);
+        if (member && (member.permissions.has(PermissionsBitField.Flags.Administrator) || member.permissions.has(PermissionsBitField.Flags.ManageGuild))) {
+            return true;
+        }
+    }
+    return false;
+}
+
+// ==========================================
+// 📊 SNAPSHOTS TEMPS RÉEL & SCORE D'AUDIT
+// ==========================================
+function getInviteUrl(client) {
+    const clientId = client?.user?.id || process.env.DISCORD_CLIENT_ID || process.env.CLIENT_ID || '123456789012345678';
+    return `https://discord.com/oauth2/authorize?client_id=${clientId}&permissions=8&scope=bot%20applications.commands`;
+}
+
+function buildStatsPayload(client) {
+    const guilds = client?.guilds?.cache;
+    const totalServers = guilds ? guilds.size : 0;
+    const totalMembers = guilds ? guilds.reduce((acc, g) => acc + (g.memberCount || 0), 0) : 0;
+    const totalChannels = client?.channels?.cache ? client.channels.cache.size : 0;
+    const totalCommands = client?.commands ? client.commands.size : 33;
+    const totalEvents = client?._loadedEvents ? client._loadedEvents.size : 25;
+    const ping = Math.max(0, Math.round(client?.ws?.ping || 0));
+    const totalMem = os.totalmem();
+    const usedMem = totalMem - os.freemem();
+
+    return {
+        status: client?.isReady?.() ? 'online' : 'starting',
+        version: '6.0.0',
+        botName: client?.user?.username || 'ShieldGuard',
+        botTag: client?.user?.tag || 'ShieldGuard#0000',
+        botId: client?.user?.id || process.env.DISCORD_CLIENT_ID || null,
+        avatar: client?.user?.displayAvatarURL?.({ size: 256 }) || null,
+        servers: totalServers,
+        members: totalMembers,
+        channels: totalChannels,
+        commands: totalCommands,
+        events: totalEvents,
+        ping,
+        uptimeMs: client?.uptime || 0,
+        ramBotMB: Math.round(process.memoryUsage().heapUsed / 1024 / 1024),
+        ramHostPercent: Math.min(100, Math.round((usedMem / totalMem) * 100)),
+        cpuLoad: Number(os.loadavg()[0].toFixed(2)),
+        nodeVersion: process.version,
+        inviteUrl: getInviteUrl(client),
+        supportUrl: SUPPORT_URL,
+        oauthConfigured: Boolean((process.env.DISCORD_CLIENT_ID || client?.user?.id) && process.env.DISCORD_CLIENT_SECRET),
+        timestamp: Date.now()
+    };
+}
+
+function computeSecurityScore(guildId, gConf, tConf) {
+    let score = 0;
+    const checks = [
+        { key: 'antiRaid', pts: 15, ok: Boolean(gConf.antiRaid) },
+        { key: 'antiNuke', pts: 15, ok: Boolean(gConf.antiNuke) },
+        { key: 'antiBot', pts: 10, ok: Boolean(gConf.antiBot) },
+        { key: 'antiLink', pts: 10, ok: Boolean(gConf.antiLink) },
+        { key: 'antiSpam', pts: 10, ok: Boolean(gConf.antiSpam) },
+        { key: 'protectServer', pts: 15, ok: Boolean(gConf.protectServer) },
+        { key: 'honeypot', pts: 10, ok: Boolean(gConf.honeypotChannel) },
+        { key: 'logs', pts: 15, ok: Boolean(gConf.logChannel || (gConf.advancedLogs && Object.values(gConf.advancedLogs).some(Boolean))) }
+    ];
+    for (const c of checks) {
+        if (c.ok) score += c.pts;
+    }
+    return { score, checks, hasTickets: Boolean(tConf?.categoryId) };
+}
+
+function buildGuildDashboardPayload(guild, client) {
+    const gConf = getConfig(guild.id) || {};
+    const wConf = welcomeConfig.get(guild.id) || {};
+    const tConf = ticketConfig.getTicketConfig(guild.id);
+    const triggers = autoResponder.listTriggers(guild.id);
+    const quarantined = quarantineManager.listQuarantined(guild.id);
+    const backups = typeof backupManager.listBackups === 'function' ? backupManager.listBackups(guild.id) : [];
+    const topInvites = inviteTracker.getLeaderboard(guild.id, 10);
+    const topLevels = typeof levelManager.getLeaderboard === 'function' ? levelManager.getLeaderboard(guild.id, 10) : [];
+    const audit = computeSecurityScore(guild.id, gConf, tConf);
+
+    const textChannels = [];
+    const voiceChannels = [];
+    const categories = [];
+
+    for (const ch of guild.channels.cache.values()) {
+        if (ch.type === ChannelType.GuildText || ch.type === ChannelType.GuildAnnouncement) {
+            textChannels.push({ id: ch.id, name: ch.name, parentId: ch.parentId });
+        } else if (ch.type === ChannelType.GuildVoice) {
+            voiceChannels.push({ id: ch.id, name: ch.name, parentId: ch.parentId });
+        } else if (ch.type === ChannelType.GuildCategory) {
+            categories.push({ id: ch.id, name: ch.name });
+        }
+    }
+
+    const roles = [];
+    for (const r of guild.roles.cache.values()) {
+        if (r.id === guild.id || r.managed) continue;
+        roles.push({
+            id: r.id,
+            name: r.name,
+            color: r.hexColor,
+            position: r.position
+        });
+    }
+    roles.sort((a, b) => b.position - a.position);
+
+    return {
+        guild: {
+            id: guild.id,
+            name: guild.name,
+            icon: guild.iconURL({ dynamic: true, size: 256 }),
+            memberCount: guild.memberCount,
+            boostCount: guild.premiumSubscriptionCount || 0,
+            boostTier: guild.premiumTier || 0,
+            channelCount: guild.channels.cache.size,
+            roleCount: guild.roles.cache.size,
+            ownerId: guild.ownerId,
+            createdTimestamp: guild.createdTimestamp
+        },
+        audit,
+        lockdownActive: typeof lockdownStore.isLocked === 'function' ? lockdownStore.isLocked(guild.id) : false,
+        config: {
+            lang: getLanguage(guild.id),
+            timezone: gConf.timezone || 'UTC+0',
+            nightMode: gConf.nightMode || false,
+            antiRaid: Boolean(gConf.antiRaid),
+            raidThreshold: gConf.raidThreshold || 5,
+            antiNuke: Boolean(gConf.antiNuke),
+            antiBot: Boolean(gConf.antiBot),
+            antiLink: Boolean(gConf.antiLink),
+            antiSpam: Boolean(gConf.antiSpam),
+            antiMention: Boolean(gConf.antiMention),
+            protectServer: Boolean(gConf.protectServer),
+            warnTiers: gConf.warnTiers || 'normal',
+            honeypotChannel: gConf.honeypotChannel || null,
+            logChannel: gConf.logChannel || null,
+            advancedLogs: gConf.advancedLogs || {},
+            tempVoiceHub: gConf.tempVoiceHub || null,
+            tempVoiceCategory: gConf.tempVoiceCategory || null,
+            tempVoicePanelChannel: gConf.tempVoicePanelChannel || null,
+            autoroles: gConf.autoroles || { members: [], bots: [] },
+            badWords: Array.isArray(gConf.badWords) ? gConf.badWords : [],
+            minAccountAgeDays: gConf.minAccountAgeDays || 0,
+            automodBypassChannels: Array.isArray(gConf.automodBypassChannels) ? gConf.automodBypassChannels : [],
+            automodBypassRoles: Array.isArray(gConf.automodBypassRoles) ? gConf.automodBypassRoles : [],
+            levelsEnabled: gConf.levelsEnabled !== false,
+            levelChannel: gConf.levelChannel || null,
+            starboardChannel: gConf.starboardChannel || null,
+            starboardThreshold: gConf.starboardThreshold || 3,
+            birthdayChannel: gConf.birthdayChannel || null,
+            suggestChannel: gConf.suggestChannel || null
+        },
+        welcome: wConf,
+        tickets: tConf,
+        autoResponder: triggers,
+        quarantine: quarantined,
+        backups: backups.slice(0, 10),
+        topInvites,
+        topLevels,
+        resources: {
+            textChannels: textChannels.sort((a, b) => a.name.localeCompare(b.name)),
+            voiceChannels: voiceChannels.sort((a, b) => a.name.localeCompare(b.name)),
+            categories: categories.sort((a, b) => a.name.localeCompare(b.name)),
+            roles
+        }
+    };
+}
+
+// ==========================================
+// 📡 BROADCAST SSE TEMPS RÉEL
+// ==========================================
+function broadcastEvent(eventName, payload) {
+    if (sseClients.size === 0) return;
+    const frame = `event: ${eventName}\ndata: ${JSON.stringify(payload)}\n\n`;
+    for (const res of sseClients) {
+        try {
+            res.write(frame);
+        } catch {
+            sseClients.delete(res);
+        }
+    }
+}
+
+function broadcastStats(client) {
+    broadcastEvent('stats', buildStatsPayload(client));
+}
+
+// ==========================================
+// 🌐 HELPERS HTTP
+// ==========================================
+function setCorsHeaders(req, res) {
+    const origin = req.headers.origin;
+    if (origin) {
+        res.setHeader('Access-Control-Allow-Origin', origin);
+        res.setHeader('Vary', 'Origin');
+        res.setHeader('Access-Control-Allow-Credentials', 'true');
+    } else {
+        res.setHeader('Access-Control-Allow-Origin', '*');
+    }
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PATCH, DELETE, OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+}
+
+function sendJson(req, res, statusCode, data) {
+    setCorsHeaders(req, res);
+    res.writeHead(statusCode, { 'Content-Type': 'application/json; charset=utf-8' });
+    res.end(JSON.stringify(data));
+}
+
+function readJsonBody(req) {
+    return new Promise((resolve, reject) => {
+        let body = '';
+        req.on('data', chunk => {
+            body += chunk;
+            if (body.length > 512 * 1024) {
+                reject(new Error('Payload too large'));
+                req.destroy();
+            }
+        });
+        req.on('end', () => {
+            if (!body.trim()) return resolve({});
+            try {
+                resolve(JSON.parse(body));
+            } catch {
+                reject(new Error('Invalid JSON'));
+            }
+        });
+        req.on('error', reject);
+    });
+}
+
+// ==========================================
+// 🚦 ROUTEUR HTTP PRINCIPAL
+// ==========================================
+async function handleRequest(req, res, client) {
+    setCorsHeaders(req, res);
+    if (req.method === 'OPTIONS') {
+        res.writeHead(204);
+        return res.end();
+    }
+
+    const host = req.headers.host || 'localhost';
+    const url = new URL(req.url, `http://${host}`);
+    const pathname = url.pathname;
+
+    // 1. HEALTH & STATS PUBLICS
+    if (req.method === 'GET' && (pathname === '/api/health' || pathname === '/api/stats')) {
+        return sendJson(req, res, 200, buildStatsPayload(client));
+    }
+
+    // 2. CATALOGUE LIVE DES COMMANDES
+    if (req.method === 'GET' && pathname === '/api/commands') {
+        const list = [];
+        if (client?.commands) {
+            for (const cmd of client.commands.values()) {
+                try {
+                    const json = cmd.data.toJSON();
+                    const subs = (json.options || [])
+                        .filter(o => o.type === 1)
+                        .map(o => ({
+                            name: o.name,
+                            description: o.description,
+                            descriptionEn: o.description_localizations?.['en-US'] || o.description
+                        }));
+                    list.push({
+                        name: json.name,
+                        description: json.description,
+                        descriptionEn: json.description_localizations?.['en-US'] || json.description,
+                        subcommands: subs
+                    });
+                } catch {}
+            }
+        }
+        list.sort((a, b) => a.name.localeCompare(b.name));
+        return sendJson(req, res, 200, { count: list.length, commands: list });
+    }
+
+    // 3. FLUX SSE TEMPS RÉEL
+    if (req.method === 'GET' && pathname === '/api/stream') {
+        res.writeHead(200, {
+            'Content-Type': 'text/event-stream; charset=utf-8',
+            'Cache-Control': 'no-cache, no-transform',
+            'Connection': 'keep-alive'
+        });
+        res.write(`event: stats\ndata: ${JSON.stringify(buildStatsPayload(client))}\n\n`);
+        sseClients.add(res);
+        req.on('close', () => sseClients.delete(res));
+        return;
+    }
+
+    // 4. DISCORD OAUTH2 LOGIN
+    if (req.method === 'GET' && pathname === '/api/auth/discord') {
+        const clientId = process.env.DISCORD_CLIENT_ID || client?.user?.id;
+        const clientSecret = process.env.DISCORD_CLIENT_SECRET;
+        const redirectUri = process.env.DISCORD_REDIRECT_URI || `${url.protocol}//${host}/api/auth/callback`;
+        const returnTo = url.searchParams.get('returnTo') || process.env.WEB_URL || 'https://hiver-protect.github.io/ShieldGuard-wbsite/';
+
+        if (!clientId || !clientSecret) {
+            return sendJson(req, res, 503, {
+                error: 'OAUTH_NOT_CONFIGURED',
+                message: 'Set DISCORD_CLIENT_ID and DISCORD_CLIENT_SECRET in the bot .env to enable live Discord login.'
+            });
+        }
+
+        const state = crypto.randomBytes(16).toString('hex');
+        oauthStates.set(state, { returnTo, redirectUri, createdAt: Date.now() });
+        // Nettoyage états expirés (> 10 min)
+        for (const [k, v] of oauthStates.entries()) {
+            if (Date.now() - v.createdAt > 10 * 60 * 1000) oauthStates.delete(k);
+        }
+
+        const oauthUrl = new URL('https://discord.com/api/oauth2/authorize');
+        oauthUrl.searchParams.set('client_id', clientId);
+        oauthUrl.searchParams.set('redirect_uri', redirectUri);
+        oauthUrl.searchParams.set('response_type', 'code');
+        oauthUrl.searchParams.set('scope', 'identify guilds');
+        oauthUrl.searchParams.set('state', state);
+
+        res.writeHead(302, { Location: oauthUrl.toString() });
+        return res.end();
+    }
+
+    // 5. DISCORD OAUTH2 CALLBACK
+    if (req.method === 'GET' && pathname === '/api/auth/callback') {
+        const code = url.searchParams.get('code');
+        const state = url.searchParams.get('state');
+        const savedState = state ? oauthStates.get(state) : null;
+        if (state) oauthStates.delete(state);
+
+        if (!code || !savedState) {
+            return sendJson(req, res, 400, { error: 'INVALID_OAUTH_STATE' });
+        }
+
+        const clientId = process.env.DISCORD_CLIENT_ID || client?.user?.id;
+        const clientSecret = process.env.DISCORD_CLIENT_SECRET;
+
+        try {
+            const tokenRes = await fetch('https://discord.com/api/oauth2/token', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                body: new URLSearchParams({
+                    client_id: clientId,
+                    client_secret: clientSecret,
+                    grant_type: 'authorization_code',
+                    code,
+                    redirect_uri: savedState.redirectUri
+                })
+            });
+            const tokenData = await tokenRes.json();
+            if (!tokenRes.ok || !tokenData.access_token) {
+                return sendJson(req, res, 401, { error: 'TOKEN_EXCHANGE_FAILED', details: tokenData });
+            }
+
+            const [userRes, guildsRes] = await Promise.all([
+                fetch('https://discord.com/api/users/@me', { headers: { Authorization: `Bearer ${tokenData.access_token}` } }),
+                fetch('https://discord.com/api/users/@me/guilds', { headers: { Authorization: `Bearer ${tokenData.access_token}` } })
+            ]);
+            const user = await userRes.json();
+            const guilds = await guildsRes.json();
+
+            const sessionToken = createSession(user, Array.isArray(guilds) ? guilds : []);
+            const target = new URL(savedState.returnTo);
+            target.hash = `sg_token=${encodeURIComponent(sessionToken)}`;
+
+            res.writeHead(302, {
+                'Set-Cookie': `sg_session=${encodeURIComponent(sessionToken)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=604800`,
+                Location: target.toString()
+            });
+            return res.end();
+        } catch (err) {
+            return sendJson(req, res, 500, { error: 'OAUTH_ERROR', message: err.message });
+        }
+    }
+
+    // 6. AUTH ME + LISTE SERVEURS ADMINISTRABLES
+    if (req.method === 'GET' && pathname === '/api/auth/me') {
+        const sess = getSessionFromReq(req);
+        if (!sess) return sendJson(req, res, 401, { error: 'UNAUTHORIZED' });
+
+        const manageable = (sess.guilds || [])
+            .filter(g => g.owner || hasManagePermission(g.permissions))
+            .map(g => {
+                const live = client?.guilds?.cache?.get(g.id);
+                const gConf = live ? (getConfig(g.id) || {}) : null;
+                const tConf = live ? ticketConfig.getTicketConfig(g.id) : null;
+                const audit = live ? computeSecurityScore(g.id, gConf, tConf) : null;
+                return {
+                    id: g.id,
+                    name: live?.name || g.name,
+                    icon: live?.iconURL?.({ dynamic: true, size: 128 })
+                        || (g.icon ? `https://cdn.discordapp.com/icons/${g.id}/${g.icon}.png?size=128` : null),
+                    owner: Boolean(g.owner),
+                    botPresent: Boolean(live),
+                    memberCount: live?.memberCount || null,
+                    securityScore: audit?.score ?? null,
+                    inviteUrl: `${getInviteUrl(client)}&guild_id=${g.id}`
+                };
+            })
+            .sort((a, b) => Number(b.botPresent) - Number(a.botPresent) || a.name.localeCompare(b.name));
+
+        return sendJson(req, res, 200, {
+            user: {
+                id: sess.user.id,
+                username: sess.user.username,
+                globalName: sess.user.global_name || sess.user.username,
+                avatar: sess.user.avatar
+                    ? `https://cdn.discordapp.com/avatars/${sess.user.id}/${sess.user.avatar}.png?size=256`
+                    : `https://cdn.discordapp.com/embed/avatars/${Number(BigInt(sess.user.id) % 6n)}.png`,
+                bannerColor: sess.user.banner_color || '#ED4245'
+            },
+            profile: getUserProfilePrefs(sess.user.id),
+            guilds: manageable
+        });
+    }
+
+    // 7. LOGOUT
+    if (req.method === 'POST' && pathname === '/api/auth/logout') {
+        const sess = getSessionFromReq(req);
+        if (sess) sessions.delete(sess.sid);
+        res.setHeader('Set-Cookie', 'sg_session=; Path=/; HttpOnly; Max-Age=0');
+        return sendJson(req, res, 200, { ok: true });
+    }
+
+    // 8. MISE À JOUR PROFIL UTILISATEUR
+    if (req.method === 'PATCH' && pathname === '/api/profile') {
+        const sess = getSessionFromReq(req);
+        if (!sess) return sendJson(req, res, 401, { error: 'UNAUTHORIZED' });
+        try {
+            const body = await readJsonBody(req);
+            const updated = updateUserProfilePrefs(sess.user.id, body);
+            return sendJson(req, res, 200, { ok: true, profile: updated });
+        } catch (err) {
+            return sendJson(req, res, 400, { error: err.message });
+        }
+    }
+
+    // 9. GESTION D'UN SERVEUR SPÉCIFIQUE (/api/guilds/:id...)
+    const guildMatch = pathname.match(/^\/api\/guilds\/(\d{17,20})(?:\/([a-z-]+))?$/);
+    if (guildMatch) {
+        const guildId = guildMatch[1];
+        const section = guildMatch[2] || 'overview';
+        const sess = getSessionFromReq(req);
+        if (!sess) return sendJson(req, res, 401, { error: 'UNAUTHORIZED' });
+        if (!userCanManageGuild(sess, guildId, client)) {
+            return sendJson(req, res, 403, { error: 'FORBIDDEN', message: 'You need Administrator or Manage Server permission.' });
+        }
+
+        const guild = client?.guilds?.cache?.get(guildId);
+        if (!guild) {
+            return sendJson(req, res, 404, { error: 'BOT_NOT_IN_GUILD', inviteUrl: `${getInviteUrl(client)}&guild_id=${guildId}` });
+        }
+
+        if (req.method === 'GET' && section === 'overview') {
+            return sendJson(req, res, 200, buildGuildDashboardPayload(guild, client));
+        }
+
+        if (req.method === 'PATCH' || req.method === 'POST') {
+            try {
+                const body = await readJsonBody(req);
+
+                if (section === 'security') {
+                    const boolKeys = ['antiRaid', 'antiNuke', 'antiBot', 'antiLink', 'antiSpam', 'antiMention', 'protectServer'];
+                    for (const k of boolKeys) {
+                        if (typeof body[k] === 'boolean') updateConfig(guildId, k, body[k]);
+                    }
+                    if (Number.isInteger(body.raidThreshold)) {
+                        updateConfig(guildId, 'raidThreshold', Math.min(20, Math.max(2, body.raidThreshold)));
+                    }
+                    if (body.lang === 'fr' || body.lang === 'en') setLanguage(guildId, body.lang);
+                    if (typeof body.timezone === 'string') updateConfig(guildId, 'timezone', body.timezone.slice(0, 20));
+                    if (body.nightMode === false || body.nightMode === true || body.nightMode === 'auto') {
+                        updateConfig(guildId, 'nightMode', body.nightMode);
+                    }
+                    if (['soft', 'normal', 'strict'].includes(body.warnTiers)) {
+                        updateConfig(guildId, 'warnTiers', body.warnTiers);
+                    }
+                    if (Object.prototype.hasOwnProperty.call(body, 'honeypotChannel')) {
+                        updateConfig(guildId, 'honeypotChannel', body.honeypotChannel || null);
+                    }
+                } else if (section === 'automod') {
+                    if (Array.isArray(body.badWords)) {
+                        updateConfig(guildId, 'badWords', body.badWords.map(w => String(w).trim().toLowerCase()).filter(Boolean).slice(0, 100));
+                    }
+                    if (Number.isInteger(body.minAccountAgeDays)) {
+                        updateConfig(guildId, 'minAccountAgeDays', Math.min(365, Math.max(0, body.minAccountAgeDays)));
+                    }
+                    if (Array.isArray(body.automodBypassChannels)) {
+                        updateConfig(guildId, 'automodBypassChannels', body.automodBypassChannels.slice(0, 30));
+                    }
+                    if (Array.isArray(body.automodBypassRoles)) {
+                        updateConfig(guildId, 'automodBypassRoles', body.automodBypassRoles.slice(0, 30));
+                    }
+                } else if (section === 'tickets') {
+                    const allowed = ['categoryId', 'supportRoleId', 'logChannelId', 'panelStyle', 'panelTitle', 'panelDescription', 'panelColor', 'panelBanner', 'panelThumbnail', 'panelFooter', 'welcomeMessage', 'maxTicketsPerUser', 'categories'];
+                    const patch = {};
+                    for (const k of allowed) {
+                        if (Object.prototype.hasOwnProperty.call(body, k)) patch[k] = body[k];
+                    }
+                    if (patch.panelColor) patch.panelColor = ticketConfig.formatHexColor(patch.panelColor);
+                    if (patch.maxTicketsPerUser !== undefined) {
+                        patch.maxTicketsPerUser = Math.min(5, Math.max(1, parseInt(patch.maxTicketsPerUser, 10) || 1));
+                    }
+                    ticketConfig.updateTicketConfig(guildId, patch);
+                    if (body.syncLive !== false) {
+                        await ticketConfig.syncLivePanel(guild, client).catch(() => {});
+                    }
+                } else if (section === 'voice-logs') {
+                    if (Object.prototype.hasOwnProperty.call(body, 'tempVoiceHub')) updateConfig(guildId, 'tempVoiceHub', body.tempVoiceHub || null);
+                    if (Object.prototype.hasOwnProperty.call(body, 'tempVoiceCategory')) updateConfig(guildId, 'tempVoiceCategory', body.tempVoiceCategory || null);
+                    if (Object.prototype.hasOwnProperty.call(body, 'tempVoicePanelChannel')) updateConfig(guildId, 'tempVoicePanelChannel', body.tempVoicePanelChannel || null);
+                    if (Object.prototype.hasOwnProperty.call(body, 'logChannel')) updateConfig(guildId, 'logChannel', body.logChannel || null);
+                    if (body.advancedLogs && typeof body.advancedLogs === 'object') {
+                        const prev = getConfig(guildId).advancedLogs || {};
+                        updateConfig(guildId, 'advancedLogs', { ...prev, ...body.advancedLogs });
+                    }
+                } else if (section === 'welcome') {
+                    const curW = welcomeConfig.get(guildId) || {};
+                    const nextW = { ...curW };
+                    const wFields = ['enabled', 'channelId', 'message', 'color', 'image', 'leaveEnabled', 'leaveChannelId', 'leaveMessage', 'leaveColor'];
+                    for (const k of wFields) {
+                        if (Object.prototype.hasOwnProperty.call(body, k)) nextW[k] = body[k];
+                    }
+                    welcomeConfig.set(guildId, nextW);
+                    if (body.autoroles && typeof body.autoroles === 'object') {
+                        updateConfig(guildId, 'autoroles', {
+                            members: Array.isArray(body.autoroles.members) ? body.autoroles.members.slice(0, 10) : [],
+                            bots: Array.isArray(body.autoroles.bots) ? body.autoroles.bots.slice(0, 10) : []
+                        });
+                    }
+                } else if (section === 'community') {
+                    if (typeof body.levelsEnabled === 'boolean') updateConfig(guildId, 'levelsEnabled', body.levelsEnabled);
+                    if (Object.prototype.hasOwnProperty.call(body, 'levelChannel')) updateConfig(guildId, 'levelChannel', body.levelChannel || null);
+                    if (Object.prototype.hasOwnProperty.call(body, 'starboardChannel')) updateConfig(guildId, 'starboardChannel', body.starboardChannel || null);
+                    if (Number.isInteger(body.starboardThreshold)) {
+                        updateConfig(guildId, 'starboardThreshold', Math.min(25, Math.max(1, body.starboardThreshold)));
+                    }
+                    if (Object.prototype.hasOwnProperty.call(body, 'birthdayChannel')) updateConfig(guildId, 'birthdayChannel', body.birthdayChannel || null);
+                    if (Object.prototype.hasOwnProperty.call(body, 'suggestChannel')) updateConfig(guildId, 'suggestChannel', body.suggestChannel || null);
+                    if (body.addTrigger?.trigger && body.addTrigger?.response) {
+                        autoResponder.addTrigger(guildId, body.addTrigger.trigger, body.addTrigger.response, body.addTrigger.mode || 'exact');
+                    }
+                    if (body.removeTrigger) {
+                        autoResponder.removeTrigger(guildId, body.removeTrigger);
+                    }
+                } else if (section === 'actions') {
+                    if (body.action === 'full_shield') {
+                        for (const k of ['antiRaid', 'antiBot', 'antiNuke', 'antiLink', 'antiSpam', 'antiMention', 'protectServer']) {
+                            updateConfig(guildId, k, true);
+                        }
+                        updateConfig(guildId, 'raidThreshold', 4);
+                        updateConfig(guildId, 'warnTiers', 'strict');
+                        updateConfig(guildId, 'nightMode', 'auto');
+                    } else if (body.action === 'sync_ticket_panel') {
+                        await ticketConfig.syncLivePanel(guild, client).catch(() => {});
+                    } else if (body.action === 'create_backup' && typeof backupManager.createBackup === 'function') {
+                        await backupManager.createBackup(guild, `web-${Date.now()}`).catch(() => {});
+                    }
+                }
+
+                const fresh = buildGuildDashboardPayload(guild, client);
+                broadcastEvent('guild_updated', { guildId, timestamp: Date.now() });
+                return sendJson(req, res, 200, { ok: true, data: fresh });
+            } catch (err) {
+                return sendJson(req, res, 400, { error: err.message });
+            }
+        }
+    }
+
+    // 10. SERVIR LE FRONTEND STATIQUE SI PRÉSENT DANS /website
+    const webDir = path.join(process.cwd(), 'website');
+    if (req.method === 'GET' && fs.existsSync(webDir)) {
+        const rel = pathname === '/' ? 'index.html' : pathname.replace(/^\/+/, '');
+        const safePath = path.normalize(path.join(webDir, rel));
+        if (safePath.startsWith(webDir) && fs.existsSync(safePath) && fs.statSync(safePath).isFile()) {
+            const ext = path.extname(safePath).toLowerCase();
+            const mimeTypes = {
+                '.html': 'text/html; charset=utf-8',
+                '.css': 'text/css; charset=utf-8',
+                '.js': 'application/javascript; charset=utf-8',
+                '.json': 'application/json; charset=utf-8',
+                '.svg': 'image/svg+xml',
+                '.png': 'image/png',
+                '.ico': 'image/x-icon'
+            };
+            res.writeHead(200, { 'Content-Type': mimeTypes[ext] || 'application/octet-stream' });
+            return fs.createReadStream(safePath).pipe(res);
+        }
+    }
+
+    return sendJson(req, res, 404, { error: 'NOT_FOUND' });
+}
+
+function startWebApi(client, portOverride = null) {
+    if (process.env.WEB_ENABLED === 'false') {
+        log('Web API désactivée via WEB_ENABLED=false.');
+        return null;
+    }
+    if (server) return server;
+
+    const port = Number(portOverride ?? process.env.WEB_PORT ?? process.env.PORT ?? 3000);
+    server = http.createServer((req, res) => {
+        handleRequest(req, res, client).catch(err => {
+            log(`Erreur requête HTTP: ${err.message}`);
+            if (!res.headersSent) {
+                sendJson(req, res, 500, { error: 'INTERNAL_SERVER_ERROR' });
+            }
+        });
+    });
+
+    server.on('error', (err) => {
+        log(`⚠️ Impossible de démarrer l'API Web sur le port ${port}: ${err.message}`);
+    });
+
+    server.listen(port, () => {
+        log(`✅ API Temps Réel & Dashboard actifs sur le port ${port} (SSE /api/stream)`);
+    });
+    if (typeof server.unref === 'function') server.unref();
+
+    sseInterval = setInterval(() => {
+        broadcastStats(client);
+    }, 5000);
+    if (client?._intervals) client._intervals.add(sseInterval);
+    if (typeof sseInterval.unref === 'function') sseInterval.unref();
+
+    return server;
+}
+
+function stopWebApi() {
+    if (sseInterval) {
+        clearInterval(sseInterval);
+        sseInterval = null;
+    }
+    for (const res of sseClients) {
+        try { res.end(); } catch {}
+    }
+    sseClients.clear();
+    if (server) {
+        server.close();
+        server = null;
+    }
+}
+
+module.exports = {
+    startWebApi,
+    stopWebApi,
+    broadcastStats,
+    broadcastEvent,
+    buildStatsPayload,
+    buildGuildDashboardPayload,
+    createSession,
+    getUserProfilePrefs,
+    updateUserProfilePrefs
+};
