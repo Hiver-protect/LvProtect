@@ -427,7 +427,7 @@ const SECTION_LABELS = {
 async function applyGuildPatch(guild, section, body, client, actor = null) {
     const guildId = guild.id;
 
-    if (section === 'actions' && body.action === 'send_announcement') {
+    if (section === 'actions' && (body.action === 'send_announcement' || body.action === 'announce')) {
         const channel = guild.channels.cache.get(body.channelId);
         if (!channel || !channel.isTextBased() || channel.guildId !== guildId) {
             throw new Error('Salon introuvable ou invalide.');
@@ -614,7 +614,10 @@ async function applyGuildPatch(guild, section, body, client, actor = null) {
             const chId = isLeave
                 ? (body.channelId || wConf.leaveChannelId || wConf.channelId)
                 : (body.channelId || wConf.channelId);
-            const targetCh = chId ? guild.channels.cache.get(chId) : null;
+            const fallbackCh = guild.systemChannel || guild.channels.cache.find(ch =>
+                ch.type === ChannelType.GuildText && ch.permissionsFor(guild.members.me)?.has('SendMessages')
+            );
+            const targetCh = (chId ? guild.channels.cache.get(chId) : null) || fallbackCh;
             if (targetCh && targetCh.isTextBased()) {
                 const { AttachmentBuilder } = require('discord.js');
                 const { renderWelcomeCard } = require('./welcomeCard');
@@ -662,7 +665,10 @@ async function applyGuildPatch(guild, section, body, client, actor = null) {
             const chId = body.action === 'test_security_alert'
                 ? (c.advancedLogs?.security || c.logChannel)
                 : (c.logChannel || c.advancedLogs?.server || c.advancedLogs?.messages);
-            const targetCh = chId ? guild.channels.cache.get(chId) : null;
+            const fallbackCh = guild.systemChannel || guild.channels.cache.find(ch =>
+                ch.type === ChannelType.GuildText && ch.permissionsFor(guild.members.me)?.has('SendMessages')
+            );
+            const targetCh = (chId ? guild.channels.cache.get(chId) : null) || fallbackCh;
             if (targetCh && targetCh.isTextBased()) {
                 const { EmbedBuilder } = require('discord.js');
                 const isSec = body.action === 'test_security_alert';
