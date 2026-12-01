@@ -3,7 +3,7 @@
  * @description Panel rapide de gestion Anti-Raid & Anti-Nuke (statut, activation 100%, seuil).
  */
 
-const { SlashCommandBuilder, EmbedBuilder, PermissionFlagsBits } = require('discord.js');
+const { SlashCommandBuilder, EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle, PermissionFlagsBits } = require('discord.js');
 const { getConfig, updateConfig } = require('../modules/guildConfig');
 const { getLanguage } = require('../modules/i18n');
 
@@ -30,6 +30,14 @@ module.exports = {
                 .setDescriptionLocalizations({
                     'en-US': 'Enable all Anti-Raid / Anti-Nuke shields at 100% in 1 click.',
                     'en-GB': 'Enable all Anti-Raid / Anti-Nuke shields at 100% in 1 click.'
+                })
+        )
+        .addSubcommand(sub =>
+            sub.setName('off')
+                .setDescription('Désactiver temporairement les boucliers Anti-Raid / Anti-Nuke (maintenance).')
+                .setDescriptionLocalizations({
+                    'en-US': 'Temporarily disable Anti-Raid / Anti-Nuke shields (maintenance).',
+                    'en-GB': 'Temporarily disable Anti-Raid / Anti-Nuke shields (maintenance).'
                 })
         )
         .addSubcommand(sub =>
@@ -75,6 +83,18 @@ module.exports = {
             return interaction.reply({ embeds: [embed] });
         }
 
+        if (sub === 'off') {
+            for (const k of ['antiRaid', 'antiNuke', 'antiBot', 'antiLink', 'antiSpam', 'antiMention']) {
+                updateConfig(guild.id, k, false);
+            }
+            return interaction.reply({
+                content: isEn
+                    ? '🟡 Anti-Raid & Anti-Nuke shields paused (maintenance mode). Run `/antiraid max` to re-enable.'
+                    : '🟡 Boucliers Anti-Raid & Anti-Nuke mis en pause (maintenance). Lancez `/antiraid max` pour réactiver.',
+                ephemeral: true
+            });
+        }
+
         if (sub === 'threshold') {
             const joins = interaction.options.getInteger('joins', true);
             updateConfig(guild.id, 'antiRaid', true);
@@ -102,6 +122,13 @@ module.exports = {
             )
             .setFooter({ text: 'ShieldGuard v6.0 • /antiraid max' })
             .setTimestamp();
-        return interaction.reply({ embeds: [embed] });
+        const row = new ActionRowBuilder().addComponents(
+            new ButtonBuilder()
+                .setLabel(isEn ? 'Open Web Dashboard' : 'Configurer sur le Panel Web')
+                .setEmoji('🌐')
+                .setStyle(ButtonStyle.Link)
+                .setURL(`https://shieldguard-wbsite.onrender.com/#dashboard/${guild.id}`)
+        );
+        return interaction.reply({ embeds: [embed], components: [row] });
     }
 };
