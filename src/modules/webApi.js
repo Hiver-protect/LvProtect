@@ -720,6 +720,15 @@ async function applyGuildPatch(guild, section, body, client, actor = null) {
             if (targetCh && targetCh.isTextBased?.()) {
                 await targetCh.messages.fetch({ limit: 15 }).catch(() => {});
             }
+        } else if (body.action === 'role_create' && body.name) {
+            const cleanName = String(body.name).trim().slice(0, 40);
+            if (cleanName) {
+                await guild.roles.create({
+                    name: cleanName,
+                    color: ticketConfig.parseHexColor(body.color, 0xED4245),
+                    reason: `Web Dashboard (${actor || 'Admin'})`
+                }).catch(() => {});
+            }
         }
     }
 
