@@ -621,6 +621,42 @@ async function applyGuildPatch(guild, section, body, client, actor = null) {
                     await targetCh.send({ content: `🧪 *(Test Dashboard)* ${msgText}` }).catch(() => {});
                 }
             }
+        } else if (body.action === 'test_security_alert' || body.action === 'test_log') {
+            const c = getConfig(guildId) || {};
+            const chId = body.action === 'test_security_alert'
+                ? (c.advancedLogs?.security || c.logChannel)
+                : (c.logChannel || c.advancedLogs?.server || c.advancedLogs?.messages);
+            const targetCh = chId ? guild.channels.cache.get(chId) : null;
+            if (targetCh && targetCh.isTextBased()) {
+                const { EmbedBuilder } = require('discord.js');
+                const isSec = body.action === 'test_security_alert';
+                const embed = new EmbedBuilder()
+                    .setColor(isSec ? 0xED4245 : 0x5865F2)
+                    .setTitle(isSec ? '🧪 Test Alerte Sécurité ShieldGuard' : '🧪 Test Journal des Logs ShieldGuard')
+                    .setDescription(isSec
+                        ? '✅ Votre système d\'alertes **Anti-Raid / Anti-Nuke / ServerGuard** est bien connecté et opérationnel en temps réel.'
+                        : '✅ Votre salon de **Logs Serveur** reçoit correctement les événements en temps réel depuis le Dashboard Web.')
+                    .addFields(
+                        { name: '👮 Déclenché par', value: `${actor || 'Web Dashboard'}`, inline: true },
+                        { name: '📡 Synchro', value: '🟢 Temps Réel OK', inline: true }
+                    )
+                    .setFooter({ text: `ShieldGuard v6.0 • ${guild.name}` })
+                    .setTimestamp();
+                await targetCh.send({ embeds: [embed] }).catch(() => {});
+            }
+        } else if (body.action === 'panic_mode') {
+            for (const [k, v] of Object.entries({
+                antiRaid: true, raidThreshold: 3, antiNuke: true, antiBot: true,
+                antiLink: true, antiSpam: true, antiMention: true, protectServer: true,
+                warnTiers: 'strict', nightMode: 'auto'
+            })) {
+                updateConfig(guildId, k, v);
+            }
+            const everyone = guild.roles.everyone;
+            const textChannels = guild.channels.cache.filter(ch => ch.type === ChannelType.GuildText);
+            for (const ch of textChannels.values()) {
+                await ch.permissionOverwrites.edit(everyone, { SendMessages: false }, { reason: `ShieldGuard Web Panic (${actor || 'Admin'})` }).catch(() => {});
+            }
         }
     }
 
