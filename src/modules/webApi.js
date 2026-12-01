@@ -481,6 +481,24 @@ async function applyGuildPatch(guild, section, body, client, actor = null) {
                 }
             }
         }
+    } else if (section === 'actions' && body.action === 'create_giveaway') {
+        const channel = guild.channels.cache.get(body.channelId);
+        if (channel && channel.isTextBased() && channel.guildId === guildId) {
+            const prize = String(body.prize || '').trim().slice(0, 180);
+            const mins = Math.min(10080, Math.max(1, Number(body.minutes) || 60));
+            const winners = Math.min(10, Math.max(1, Number(body.winners) || 1));
+            if (prize) {
+                const endTs = Math.floor((Date.now() + mins * 60 * 1000) / 1000);
+                const embed = new EmbedBuilder()
+                    .setColor(0xED4245)
+                    .setTitle(`🎉 GIVEAWAY — ${prize}`)
+                    .setDescription(`Réagissez avec 🎉 pour participer !\n\n🏆 **Gagnant(s)** : \`${winners}\`\n⏰ **Fin** : <t:${endTs}:R> (<t:${endTs}:F>)`)
+                    .setFooter({ text: `Lancé depuis le Dashboard • ${actor || 'Admin'}` })
+                    .setTimestamp();
+                const msg = await channel.send({ embeds: [embed] }).catch(() => null);
+                if (msg) await msg.react('🎉').catch(() => {});
+            }
+        }
     }
 
     if (section === 'security') {
