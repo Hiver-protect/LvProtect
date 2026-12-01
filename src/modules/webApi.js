@@ -578,6 +578,47 @@ async function applyGuildPatch(guild, section, body, client, actor = null) {
                     reason: `Web Dashboard (${actor || 'Admin'})`
                 }).catch(() => {});
             }
+        } else if (body.action === 'test_welcome' || body.action === 'test_leave') {
+            const isLeave = body.action === 'test_leave';
+            const wConf = welcomeConfig.get(guildId);
+            const chId = isLeave
+                ? (body.channelId || wConf.leaveChannelId || wConf.channelId)
+                : (body.channelId || wConf.channelId);
+            const targetCh = chId ? guild.channels.cache.get(chId) : null;
+            if (targetCh && targetCh.isTextBased()) {
+                const { AttachmentBuilder } = require('discord.js');
+                const { renderWelcomeCard } = require('./welcomeCard');
+                const testName = String(body.username || actor || 'Membre').slice(0, 32);
+                const testAvatar = body.avatarUrl || guild.iconURL({ extension: 'png', size: 256 }) || client.user.displayAvatarURL({ extension: 'png', size: 256 });
+                const rep = (s) => String(s || '')
+                    .replace(/{user}/g, `**@${testName}**`)
+                    .replace(/{username}/g, testName)
+                    .replace(/{tag}/g, testName)
+                    .replace(/{server}/g, guild.name)
+                    .replace(/{count}/g, String(guild.memberCount));
+
+                const msgText = rep(isLeave
+                    ? (wConf.leaveMessage || 'Au revoir **{username}**, bonne continuation !')
+                    : (wConf.message || 'Bienvenue {user} sur **{server}** !'));
+
+                const useCard = isLeave ? wConf.leaveCardEnabled !== false : wConf.cardEnabled !== false;
+                if (useCard) {
+                    const pngBuf = await renderWelcomeCard({
+                        username: testName,
+                        title: rep(isLeave ? (wConf.leaveCardTitle || 'AU REVOIR') : (wConf.cardTitle || 'BIENVENUE')),
+                        subtitle: rep(isLeave ? (wConf.leaveCardSubtitle ?? '{server}') : (wConf.cardSubtitle ?? 'Membre #{count}')),
+                        avatarUrl: testAvatar,
+                        backgroundUrl: isLeave ? (wConf.leaveCardBackgroundUrl || '') : (wConf.cardBackgroundUrl || ''),
+                        backgroundTheme: isLeave ? (wConf.leaveCardTheme || 'crimson') : (wConf.cardTheme || 'aurora'),
+                        accentColor: isLeave ? (wConf.leaveCardAccent || '#ED4245') : (wConf.cardAccent || '#FFFFFF'),
+                        overlayOpacity: wConf.cardOverlay ?? 42
+                    });
+                    const att = new AttachmentBuilder(pngBuf, { name: isLeave ? 'test-goodbye.png' : 'test-welcome.png' });
+                    await targetCh.send({ content: `🧪 *(Test Dashboard)* ${msgText}`, files: [att] }).catch(() => {});
+                } else {
+                    await targetCh.send({ content: `🧪 *(Test Dashboard)* ${msgText}` }).catch(() => {});
+                }
+            }
         }
     }
 
