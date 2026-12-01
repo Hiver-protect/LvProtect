@@ -23,6 +23,8 @@ data/status_storage.json
 data/last_changelog.json
 data/verification_config.json
 data/temp_voice.json
+data/giveaways.json
+data/polls.json
 data/backups/
 data/*.tmp
 

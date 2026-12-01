@@ -95,7 +95,7 @@ function buildStatusEmbed(client) {
     const totalMembers = client.guilds.cache.reduce((acc, g) => acc + (g.memberCount || 0), 0);
     const totalServers = client.guilds.cache.size;
     const totalChannels = client.channels.cache.size;
-    const totalCommands = client.commands.size || 16;
+    const totalCommands = client.commands.size || 23;
     const ping = client.ws.ping;
     const uptimeStamp = Math.floor((Date.now() - (client.uptime || 0)) / 1000);
     const nowStamp = Math.floor(Date.now() / 1000);
@@ -120,14 +120,14 @@ function buildStatusEmbed(client) {
                 name: "🛡️ Matrice de Défense ShieldGuard (Piliers Actifs)",
                 value: 
                     `\`\`\`yaml\n` +
-                    `Anti-Raid 24/7        : [🟢 Actif - Seuil adaptatif 15s]\n` +
-                    `Protection Serveur    : [🛡️ Salons/Catégories/Serveur - /protect]\n` +
-                    `Sauvegardes (Backup)  : [💾 Snapshots & Restauration - /backup]\n` +
-                    `Vocaux Privés Auto    : [🔊 Join-to-Create + Panel - /voice]\n` +
+                    `Anti-Raid & Auto-Mod  : [🟢 Actif - Mots interdits / Âge min]\n` +
+                    `Protection Serveur    : [🛡️ Salons/Catégories/Rôles - /protect]\n` +
+                    `Sauvegardes (Backup)  : [💾 Snapshots + Autocomplete - /backup]\n` +
+                    `Vocaux Privés Auto    : [🔊 Join-to-Create + 10 boutons - /voice]\n` +
                     `Logs Avancés (6 Cat.) : [📜 Messages/Vocal/Serveur - /logs]\n` +
-                    `Pot de Miel (Honeypot): [🍯 En Veille - Piège anti-selfbot]\n` +
+                    `Communauté & Stats    : [🎉 Giveaways/Polls/Roles/Stats]\n` +
                     `Captcha Visuel PNG    : [🔐 Sessions serveur sécurisées]\n` +
-                    `Audit & Score Sécu    : [📊 Grade S/A/B/C/F - /security]\n` +
+                    `Audit & Score Sécu    : [📊 8 Piliers Grade S–F - /security]\n` +
                     `Multilangue (FR / EN) : [🌐 Actif serveur-large - /language]\n` +
                     `\`\`\``,
                 inline: false

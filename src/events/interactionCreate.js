@@ -136,6 +136,44 @@ async function handleButton(interaction, client) {
             return await vEngine.handleButton(interaction, client);
         }
 
+        // --- GESTIONNAIRE GIVEAWAYS (/giveaway) ---
+        if (id.startsWith('gw_join_')) {
+            const giveawayManager = require('../modules/giveawayManager');
+            return await giveawayManager.handleJoinButton(interaction);
+        }
+
+        // --- GESTIONNAIRE SONDAGES EN DIRECT (/poll) ---
+        if (id.startsWith('poll_vote_')) {
+            const pollManager = require('../modules/pollManager');
+            return await pollManager.handleVoteButton(interaction);
+        }
+
+        // --- GESTIONNAIRE RÔLES INTERACTIFS (/rolepanel) ---
+        if (id.startsWith('selfrole_')) {
+            if (!interaction.guild || !interaction.member) return;
+            const roleId = id.replace('selfrole_', '');
+            const role = interaction.guild.roles.cache.get(roleId);
+            const me = interaction.guild.members.me;
+
+            if (!role) {
+                return safeReply(interaction, isEn ? '❌ This role no longer exists.' : '❌ Ce rôle n\'existe plus.');
+            }
+            if (role.managed || role.position >= me.roles.highest.position ||
+                role.permissions.has(PermissionsBitField.Flags.Administrator) ||
+                role.permissions.has(PermissionsBitField.Flags.ManageGuild)) {
+                return safeReply(interaction, isEn ? '❌ This role cannot be self-assigned.' : '❌ Ce rôle ne peut pas être auto-attribué.');
+            }
+
+            const hasRole = interaction.member.roles.cache.has(role.id);
+            if (hasRole) {
+                await interaction.member.roles.remove(role, '[ShieldGuard Self-Role]');
+                return safeReply(interaction, isEn ? `➖ Role **${role.name}** removed!` : `➖ Rôle **${role.name}** retiré !`);
+            } else {
+                await interaction.member.roles.add(role, '[ShieldGuard Self-Role]');
+                return safeReply(interaction, isEn ? `➕ Role **${role.name}** added!` : `➕ Rôle **${role.name}** attribué !`);
+            }
+        }
+
         // --- GESTIONNAIRE SALONS VOCAUX PRIVÉS (TempVoice) ---
         if (id.startsWith('vc_')) {
             const tempVoice = require('../modules/tempVoice');

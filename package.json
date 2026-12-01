@@ -1,7 +1,7 @@
 {
   "name": "shieldguard-bot",
-  "version": "3.0.0",
-  "description": "ShieldGuard v3.0 — Bot Discord de sécurité proactive 24/7 : backup, protection salons/catégories/serveur, vocaux privés auto, logs avancés 6 catégories, anti-raid, anti-nuke, captcha visuel, modération et tickets FR/EN.",
+  "version": "4.0.0",
+  "description": "ShieldGuard v4.0 — Suite complète Discord 24/7 : Anti-Raid, Auto-Mod, ServerGuard, Backups, Vocaux Privés Auto, Logs 6 Catégories, Giveaways, Sondages, Rôles Boutons, Compteurs Stats, Captcha Visuel, Modération & Tickets FR/EN.",
   "main": "src/index.js",
   "scripts": {
     "start": "node src/index.js",

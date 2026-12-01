@@ -97,5 +97,16 @@ module.exports = {
         } catch (e) {
             console.error(`⚠️ Erreur nettoyage tempVoice: ${e.message}`);
         }
+
+        // =========================
+        // 🎉 VEILLES GIVEAWAYS, SONDAGES & COMPTEURS STATS
+        // =========================
+        try {
+            require('../modules/giveawayManager').startGiveawayWatcher(client);
+            require('../modules/pollManager').startPollWatcher(client);
+            require('../modules/serverStats').startStatsWatcher(client);
+        } catch (e) {
+            console.error(`⚠️ Erreur initialisation watchers v4.0: ${e.message}`);
+        }
     }
 };

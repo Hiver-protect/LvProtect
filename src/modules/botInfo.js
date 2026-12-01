@@ -56,7 +56,7 @@ function getInviteUrl(client) {
 function buildBotInfoEmbed(client) {
     const totalMembers = client.guilds.cache.reduce((acc, g) => acc + (g.memberCount || 0), 0);
     const totalServers = client.guilds.cache.size;
-    const totalCommands = client.commands.size || 16;
+    const totalCommands = client.commands.size || 23;
     const ping = client.ws.ping;
     const botTag = client.user?.tag || "ShieldGuard#0000";
     const avatar = client.user?.displayAvatarURL({ dynamic: true, size: 512 });
@@ -69,20 +69,18 @@ function buildBotInfoEmbed(client) {
             `**ShieldGuard** est un bot de cyber-sécurité nouvelle génération conçu pour offrir une défense impénétrable, autonome et réactive 24/7 sur Discord. Inspiré des standards les plus stricts de RaidProtect, il garantit la tranquillité d'esprit de vos membres et administrateurs.\n\n` +
             `━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\n` +
             `### 🛡️ Piliers de Sécurité & Fonctionnalités Clés\n\n` +
-            `• **🚨 Anti-Raid 24/7 & Anti-Nuke**\n` +
-            `  └ Analyse les arrivées en continu (< 15s), expulse les bots non autorisés et neutralise les attaques.\n\n` +
-            `• **🔒 Protection Salons, Catégories & Serveur (/protect)**\n` +
-            `  └ Verrouille vos salons, catégories et paramètres serveur avec rollback & auto-restauration instantanée.\n\n` +
+            `• **🚨 Anti-Raid 24/7, Anti-Nuke & Auto-Mod (/automod)**\n` +
+            `  └ Anti-raid adaptatif, mots interdits, exceptions salons/rôles, âge minimum de compte et anti-phishing.\n\n` +
+            `• **🔒 Protection Salons, Catégories, Rôles & Serveur (/protect)**\n` +
+            `  └ Rollback instantané des modifications/permissions et auto-restauration des salons & rôles supprimés.\n\n` +
             `• **💾 Sauvegardes & Restauration Complètes (/backup)**\n` +
-            `  └ Créez des snapshots complets (rôles, catégories, salons, permissions) et restaurez en 1 clic.\n\n` +
-            `• **🔊 Salons Vocaux Privés Automatiques (/voice)**\n` +
-            `  └ Join-to-Create avec panneau interactif (Lock, Hide, Rename, Limit, Permit, Kick, Claim) et auto-suppression.\n\n` +
-            `• **📜 Logs Avancés Multi-Catégories (/logs)**\n` +
-            `  └ 6 flux dédiés : Messages, Membres, Vocal, Modération, Serveur & Sécurité (\`/logs auto-setup\`).\n\n` +
-            `• **🍯 Pot de Miel (/honeypot) & Captcha Visuel PNG**\n` +
-            `  └ Salon piège anti-selfbots et vérification Captcha image sécurisée.\n\n` +
-            `• **📊 Audit (/security), Modération (/moderation), Tickets (/ticket) & 100% Bilingue FR/EN (/language)**\n` +
-            `  └ Score sur 100 (Grade S–F), 14 outils de modération, billetterie et interface FR/EN.\n\n` +
+            `  └ Snapshots complets avec autocomplétion native et restauration sécurisée.\n\n` +
+            `• **🔊 Vocaux Privés Auto (/voice), Logs 6 Catégories (/logs) & Compteurs (/stats)**\n` +
+            `  └ Join-to-Create (10 boutons), logs dédiés (Messages, Membres, Vocal, Mod, Serveur, Sécurité) et compteurs en direct.\n\n` +
+            `• **🎉 Communauté & Animation (/giveaway, /poll, /rolepanel, /announce, /utility)**\n` +
+            `  └ Concours automatiques, sondages en direct, panneaux de rôles boutons, annonces Embed, snipe, avatar et diagnostics.\n\n` +
+            `• **🍯 Pot de Miel (/honeypot), Captcha Visuel PNG, Audit (/security), Modération (/moderation), Tickets (/ticket) & Bilingue FR/EN**\n` +
+            `  └ Score /100 (Grade S–F), 14 outils de modération, billetterie 500 messages et interface 100% FR/EN.\n\n` +
             `━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━`
         )
         .addFields(

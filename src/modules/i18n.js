@@ -22,7 +22,7 @@ const translations = {
         },
         setting: {
             title: "⚙️ Configuration",
-            subtitle: "ShieldGuard v3.0",
+            subtitle: "ShieldGuard v4.0",
             description: "Les réglages de ShieldGuard pour ce serveur. Pour commencer, regardez **Arrivées** (captcha, anti-raid) et **Modération** (salon de logs, sanctions).\nTout changement s'applique immédiatement.",
             tabGeneral: "📁 Général",
             tabArrivals: "📁 Arrivées",
@@ -113,7 +113,7 @@ const translations = {
         },
         setting: {
             title: "⚙️ Configuration",
-            subtitle: "ShieldGuard v3.0",
+            subtitle: "ShieldGuard v4.0",
             description: "Security settings for this server. To get started, check **Arrivals** (captcha, anti-raid) and **Moderation** (audit logs, sanctions).\nAll changes apply immediately.",
             tabGeneral: "📁 General",
             tabArrivals: "📁 Arrivals",

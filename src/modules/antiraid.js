@@ -500,6 +500,49 @@ async function handleMessageSecurity(message, client) {
 
     if (isStaff(member)) return;
 
+    // Vérification des exceptions Auto-Mod (salons / rôles autorisés)
+    const bypassChannels = Array.isArray(config.automodBypassChannels) ? config.automodBypassChannels : [];
+    const bypassRoles = Array.isArray(config.automodBypassRoles) ? config.automodBypassRoles : [];
+    const isBypassed = bypassChannels.includes(message.channel.id) ||
+        bypassRoles.some(rId => member.roles?.cache?.has(rId));
+
+    // ==========================================
+    // 🤬 2.5 FILTRE MOTS INTERDITS (CUSTOM BAD WORDS)
+    // ==========================================
+    const badWords = Array.isArray(config.badWords) ? config.badWords : [];
+    if (!isBypassed && badWords.length > 0 && content) {
+        const normalized = content
+            .toLowerCase()
+            .normalize('NFD')
+            .replace(/[\u0300-\u036f]/g, '')
+            .replace(/0/g, 'o').replace(/1/g, 'i').replace(/3/g, 'e').replace(/4/g, 'a').replace(/5/g, 's').replace(/@/g, 'a');
+
+        const matchedWord = badWords.find(w => {
+            const cleanW = String(w).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
+            if (!cleanW) return false;
+            const escaped = cleanW.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+            return new RegExp(`(^|[^a-z0-9])${escaped}([^a-z0-9]|$)`, 'i').test(normalized);
+        });
+
+        if (matchedWord) {
+            await message.delete().catch(() => { });
+            await applyAutoModSanction(
+                member,
+                isEn ? `Banned word detected (\`${matchedWord}\`)` : `Mot interdit détecté (\`${matchedWord}\`)`,
+                client
+            );
+            const warnMsg = await message.channel.send({
+                content: isEn
+                    ? `🚫 ${message.author}, watch your language! Prohibited words are automatically filtered.`
+                    : `🚫 ${message.author}, surveille ton langage ! Les mots interdits sont automatiquement filtrés.`
+            }).catch(() => null);
+            if (warnMsg) setTimeout(() => warnMsg.delete().catch(() => { }), 5000);
+            return;
+        }
+    }
+
+    if (isBypassed) return;
+
     // ==========================================
     // 🎣 3. ANTI-PHISHING, SCAMS & LIENS SUSPECTS
     // ==========================================
