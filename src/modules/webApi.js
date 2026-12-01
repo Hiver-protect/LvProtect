@@ -292,6 +292,35 @@ function buildGuildDashboardPayload(guild, client) {
     }
     members.sort((a, b) => Number(a.bot) - Number(b.bot) || (a.globalName || '').localeCompare(b.globalName || ''));
 
+    // Derniers messages réels en cache par salon textuel (pour la Vue Discord Virtuelle en temps réel)
+    const channelMessages = {};
+    let chMsgCount = 0;
+    for (const ch of guild.channels.cache.values()) {
+        if (!ch.isTextBased?.() || !ch.messages?.cache?.size) continue;
+        if (chMsgCount >= 25) break;
+        const msgs = [...ch.messages.cache.values()]
+            .sort((a, b) => a.createdTimestamp - b.createdTimestamp)
+            .slice(-12)
+            .map(m => ({
+                id: m.id,
+                author: m.member?.displayName || m.author?.globalName || m.author?.username || 'Membre',
+                avatar: m.author?.displayAvatarURL?.({ size: 64 }) || null,
+                bot: Boolean(m.author?.bot),
+                content: String(m.content || '').slice(0, 400),
+                timestamp: m.createdTimestamp,
+                embeds: (m.embeds || []).slice(0, 2).map(e => ({
+                    title: e.title ? String(e.title).slice(0, 120) : '',
+                    description: e.description ? String(e.description).slice(0, 240) : '',
+                    color: e.hexColor || '#ED4245'
+                })),
+                image: m.attachments?.first?.()?.url || m.embeds?.[0]?.image?.url || null
+            }));
+        if (msgs.length > 0) {
+            channelMessages[ch.id] = msgs;
+            chMsgCount++;
+        }
+    }
+
     return {
         guild: {
             id: guild.id,
@@ -339,6 +368,7 @@ function buildGuildDashboardPayload(guild, client) {
             suggestChannel: gConf.suggestChannel || null
         },
         welcome: wConf,
+        channelMessages,
         tickets: tConf,
         autoResponder: triggers,
         activity: getActivity(guild.id),
@@ -656,6 +686,11 @@ async function applyGuildPatch(guild, section, body, client, actor = null) {
             const textChannels = guild.channels.cache.filter(ch => ch.type === ChannelType.GuildText);
             for (const ch of textChannels.values()) {
                 await ch.permissionOverwrites.edit(everyone, { SendMessages: false }, { reason: `ShieldGuard Web Panic (${actor || 'Admin'})` }).catch(() => {});
+            }
+        } else if (body.action === 'fetch_channel_messages' && body.channelId) {
+            const targetCh = guild.channels.cache.get(body.channelId);
+            if (targetCh && targetCh.isTextBased?.()) {
+                await targetCh.messages.fetch({ limit: 15 }).catch(() => {});
             }
         }
     }
