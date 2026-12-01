@@ -28,18 +28,20 @@ module.exports = {
             const joinedStamp = member.joinedTimestamp ? Math.floor(member.joinedTimestamp / 1000) : null;
             const remainingCount = guild.memberCount;
 
-            const defaultLeave = isEn
-                ? "Goodbye **{username}**, we wish you all the best!"
-                : "Au revoir **{username}**, bonne continuation !";
+            const isBot = Boolean(user.bot);
+            const defaultLeave = isBot
+                ? (isEn ? "🤖 Bot **{username}** was removed from **{server}**." : "🤖 Le bot **{username}** a été retiré de **{server}**.")
+                : (isEn ? "Goodbye **{username}**, we wish you all the best!" : "Au revoir **{username}**, bonne continuation !");
 
             const replaceVars = (str) => String(str || '')
                 .replace(/{user}/g, user.tag)
                 .replace(/{username}/g, user.username)
                 .replace(/{tag}/g, user.tag)
                 .replace(/{server}/g, guild.name)
-                .replace(/{count}/g, remainingCount);
+                .replace(/{count}/g, remainingCount)
+                .replace(/{type}/g, isBot ? '🤖 Bot' : (isEn ? '👤 Human' : '👤 Humain'));
 
-            const leaveText = replaceVars(wConf.leaveMessage || defaultLeave);
+            const leaveText = replaceVars(isBot ? defaultLeave : (wConf.leaveMessage || defaultLeave));
 
             if (wConf.leaveCardEnabled !== false) {
                 try {
@@ -47,12 +49,14 @@ module.exports = {
                     const { renderWelcomeCard } = require('../modules/welcomeCard');
                     const pngBuffer = await renderWelcomeCard({
                         username: user.username,
-                        title: replaceVars(wConf.leaveCardTitle || (isEn ? 'GOODBYE' : 'AU REVOIR')),
-                        subtitle: replaceVars(wConf.leaveCardSubtitle ?? '{server}'),
+                        title: isBot
+                            ? (isEn ? 'BOT REMOVED' : 'BOT RETIRÉ')
+                            : replaceVars(wConf.leaveCardTitle || (isEn ? 'GOODBYE' : 'AU REVOIR')),
+                        subtitle: isBot ? `🤖 Bot • ${guild.name}` : replaceVars(wConf.leaveCardSubtitle ?? '{server}'),
                         avatarUrl: user.displayAvatarURL({ extension: 'png', size: 256 }),
                         backgroundUrl: wConf.leaveCardBackgroundUrl || '',
-                        backgroundTheme: wConf.leaveCardTheme || 'crimson',
-                        accentColor: wConf.leaveCardAccent || '#ED4245',
+                        backgroundTheme: isBot ? 'midnight' : (wConf.leaveCardTheme || 'crimson'),
+                        accentColor: isBot ? '#5865F2' : (wConf.leaveCardAccent || '#ED4245'),
                         titleColor: wConf.cardTitleColor || '#FFFFFF',
                         cardStyle: wConf.cardStyle || 'classic',
                         overlayOpacity: wConf.cardOverlay ?? 42

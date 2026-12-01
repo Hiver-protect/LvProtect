@@ -49,18 +49,20 @@ module.exports = {
             if (wConf && wConf.channelId && wConf.enabled !== false) {
                 const wChannel = guild.channels.cache.get(wConf.channelId);
                 if (wChannel && wChannel.isTextBased()) {
-                    const defaultWelcome = isEn
-                        ? "Welcome {user} to **{server}**!"
-                        : "Bienvenue {user} sur **{server}** !";
+                    const isBot = Boolean(member.user.bot);
+                    const defaultWelcome = isBot
+                        ? (isEn ? "🤖 Bot {user} has been added to **{server}**!" : "🤖 Le bot {user} a été ajouté sur **{server}** !")
+                        : (isEn ? "Welcome {user} to **{server}**!" : "Bienvenue {user} sur **{server}** !");
 
                     const replaceVars = (str) => String(str || '')
                         .replace(/{user}/g, `<@${member.id}>`)
                         .replace(/{username}/g, member.user.username)
                         .replace(/{tag}/g, member.user.tag)
                         .replace(/{server}/g, guild.name)
-                        .replace(/{count}/g, guild.memberCount);
+                        .replace(/{count}/g, guild.memberCount)
+                        .replace(/{type}/g, isBot ? '🤖 Bot' : (isEn ? '👤 Human' : '👤 Humain'));
 
-                    const welcomeText = replaceVars(wConf.message || defaultWelcome);
+                    const welcomeText = replaceVars(isBot ? defaultWelcome : (wConf.message || defaultWelcome));
 
                     if (wConf.cardEnabled !== false) {
                         try {
@@ -68,12 +70,16 @@ module.exports = {
                             const { renderWelcomeCard } = require('../modules/welcomeCard');
                             const pngBuffer = await renderWelcomeCard({
                                 username: member.displayName || member.user.username,
-                                title: replaceVars(wConf.cardTitle || (isEn ? 'WELCOME' : 'BIENVENUE')),
-                                subtitle: replaceVars(wConf.cardSubtitle ?? (isEn ? 'Member #{count}' : 'Membre #{count}')),
+                                title: isBot
+                                    ? (isEn ? 'NEW BOT' : 'NOUVEAU BOT')
+                                    : replaceVars(wConf.cardTitle || (isEn ? 'WELCOME' : 'BIENVENUE')),
+                                subtitle: isBot
+                                    ? (isEn ? `🤖 Bot • Member #${guild.memberCount}` : `🤖 Bot • Membre #${guild.memberCount}`)
+                                    : replaceVars(wConf.cardSubtitle ?? (isEn ? 'Member #{count}' : 'Membre #{count}')),
                                 avatarUrl: member.user.displayAvatarURL({ extension: 'png', size: 256 }),
                                 backgroundUrl: wConf.cardBackgroundUrl || wConf.image || '',
-                                backgroundTheme: wConf.cardTheme || 'aurora',
-                                accentColor: wConf.cardAccent || '#FFFFFF',
+                                backgroundTheme: isBot ? 'cyber' : (wConf.cardTheme || 'aurora'),
+                                accentColor: isBot ? '#5865F2' : (wConf.cardAccent || '#FFFFFF'),
                                 titleColor: wConf.cardTitleColor || '#FFFFFF',
                                 cardStyle: wConf.cardStyle || 'classic',
                                 overlayOpacity: wConf.cardOverlay ?? 42
