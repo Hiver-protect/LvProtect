@@ -7,6 +7,7 @@ const { EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle, ActivityType
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
+const { atomicWriteJson } = require('./guildConfig');
 
 const STATUS_CHANNEL_ID = process.env.STATUS_CHANNEL_ID || "1577049234497216539";
 const STORAGE_FILE = path.join(process.cwd(), 'data', 'status_storage.json');
@@ -62,9 +63,11 @@ function getStoredMessageId() {
 
 function saveMessageId(id) {
     try {
-        const dir = path.dirname(STORAGE_FILE);
-        if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
-        fs.writeFileSync(STORAGE_FILE, JSON.stringify({ messageId: id, channelId: STATUS_CHANNEL_ID, updatedAt: new Date().toISOString() }, null, 2));
+        atomicWriteJson(STORAGE_FILE, {
+            messageId: id,
+            channelId: STATUS_CHANNEL_ID,
+            updatedAt: new Date().toISOString()
+        });
     } catch (e) {
         log(`Erreur sauvegarde status storage: ${e.message}`);
     }

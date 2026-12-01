@@ -13,7 +13,7 @@ const path = require('path');
 const CHANGELOG_CHANNEL_ID = process.env.CHANGELOG_CHANNEL_ID || "1577049234497216538";
 const STORE_PATH = path.join(process.cwd(), 'data', 'last_changelog.json');
 const SUPPORT_URL = "https://discord.gg/xzFhXQU9WR";
-const GITHUB_URL = "https://github.com/Hiver-protect/LvProtect";
+const { atomicWriteJson } = require('./guildConfig');
 
 /**
  * Récupère les détails du dernier commit ou retourne un fallback sécurisé
@@ -151,9 +151,7 @@ function loadLastChangelogData() {
  */
 function saveLastChangelogData(data) {
     try {
-        const dir = path.dirname(STORE_PATH);
-        if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
-        fs.writeFileSync(STORE_PATH, JSON.stringify(data, null, 2), 'utf8');
+        atomicWriteJson(STORE_PATH, data);
     } catch (e) {
         console.error("Erreur saveLastChangelogData:", e.message);
     }

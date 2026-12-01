@@ -9,6 +9,7 @@ const path = require('path');
 const { exec } = require('child_process');
 const { promisify } = require('util');
 const execAsync = promisify(exec);
+const { atomicWriteJson } = require('./guildConfig');
 
 const FEED_CHANNEL_ID = process.env.GITHUB_FEED_CHANNEL_ID || "1577049234497216540";
 const STORAGE_FILE = path.join(process.cwd(), 'data', 'last_github_feed.json');
@@ -37,9 +38,7 @@ function loadLastFeedData() {
 
 function saveLastFeedData(data) {
     try {
-        const dir = path.dirname(STORAGE_FILE);
-        if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
-        fs.writeFileSync(STORAGE_FILE, JSON.stringify(data, null, 2), 'utf8');
+        atomicWriteJson(STORAGE_FILE, data);
     } catch (e) {
         log(`Erreur sauvegarde: ${e.message}`);
     }

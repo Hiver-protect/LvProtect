@@ -120,7 +120,7 @@ async function handleButton(interaction, client) {
 
     try {
         // --- GESTIONNAIRE DE TICKETS ---
-        if (id === "create_ticket") return await ticketManager.createTicket(interaction, client);
+        if (id === "create_ticket") return await ticketManager.openTicketModal(interaction);
         if (id === "claim_ticket") return await ticketManager.claimTicket(interaction, client);
         if (id === "close_ticket") return await ticketManager.closeTicket(interaction, client);
         if (id === "confirm_close_ticket") return await ticketManager.confirmClose(interaction, client);
@@ -368,6 +368,10 @@ async function handleModal(interaction, client) {
     try {
         if (id.startsWith('verify_modal_')) {
             return await vEngine.handleModal(interaction, client);
+        }
+        if (id === 'modal_create_ticket') {
+            const ticketManager = require('../modules/ticketManager');
+            return await ticketManager.handleCreateModal(interaction, client);
         }
         if (id.startsWith('vc_modal_')) {
             const tempVoice = require('../modules/tempVoice');

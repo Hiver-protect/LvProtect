@@ -5,7 +5,10 @@ const {
     ButtonStyle,
     ChannelType,
     PermissionsBitField,
-    AttachmentBuilder
+    AttachmentBuilder,
+    ModalBuilder,
+    TextInputBuilder,
+    TextInputStyle
 } = require('discord.js');
 const { getConfig } = require('./guildConfig');
 const { getLanguage } = require('./i18n');
@@ -21,9 +24,82 @@ function canManageTicket(interaction, config) {
 
 module.exports = {
     /**
+     * Ouvre un formulaire Modal pour demander le sujet avant de créer le ticket
+     */
+    async openTicketModal(interaction) {
+        const guild = interaction.guild;
+        const config = getConfig(guild.id) || {};
+        const isEn = getLanguage(guild.id) === 'en';
+
+        const categoryId = config.ticketCategory;
+        const category = categoryId ? guild.channels.cache.get(categoryId) : null;
+
+        if (!category || category.type !== ChannelType.GuildCategory) {
+            return interaction.reply({
+                content: isEn
+                    ? "❌ **Configuration Error:** No ticket category is configured on this server.\nAn administrator must set it via `/setting` (Utilities tab)."
+                    : "❌ **Erreur de configuration :** Aucune catégorie de ticket n'est configurée sur ce serveur.\nUn administrateur doit définir la catégorie des tickets via `/setting` (Onglet Utilitaires).",
+                ephemeral: true
+            });
+        }
+
+        const safeUsername = interaction.user.username.toLowerCase().replace(/[^a-z0-9_-]/g, '-').slice(0, 20) || 'user';
+        const existingChannel = guild.channels.cache.find(c =>
+            c.type === ChannelType.GuildText &&
+            c.parentId === category.id &&
+            (c.topic?.includes(`(${interaction.user.id})`) || c.name === `ticket-${safeUsername}`)
+        );
+
+        if (existingChannel) {
+            return interaction.reply({
+                content: isEn
+                    ? `⚠️ You already have an open ticket here: <#${existingChannel.id}>`
+                    : `⚠️ Tu as déjà un ticket ouvert dans ce salon : <#${existingChannel.id}>`,
+                ephemeral: true
+            });
+        }
+
+        const modal = new ModalBuilder()
+            .setCustomId('modal_create_ticket')
+            .setTitle(isEn ? '🎫 Open a Support Ticket' : '🎫 Ouvrir un Ticket de Support');
+
+        const subjectInput = new TextInputBuilder()
+            .setCustomId('ticket_subject')
+            .setLabel(isEn ? 'Subject / Category' : 'Sujet de votre demande')
+            .setPlaceholder(isEn ? 'e.g. Report a user, Partnership, Question...' : 'ex: Signalement, Partenariat, Question...')
+            .setStyle(TextInputStyle.Short)
+            .setMaxLength(100)
+            .setRequired(true);
+
+        const detailsInput = new TextInputBuilder()
+            .setCustomId('ticket_details')
+            .setLabel(isEn ? 'Explain your inquiry in detail' : 'Expliquez votre demande en détail')
+            .setPlaceholder(isEn ? 'Provide any helpful info so staff can assist you faster...' : 'Donnez un maximum de détails pour que le staff puisse vous aider...')
+            .setStyle(TextInputStyle.Paragraph)
+            .setMaxLength(1000)
+            .setRequired(false);
+
+        modal.addComponents(
+            new ActionRowBuilder().addComponents(subjectInput),
+            new ActionRowBuilder().addComponents(detailsInput)
+        );
+
+        return await interaction.showModal(modal);
+    },
+
+    /**
+     * Traite la soumission du formulaire Modal et crée le salon de ticket
+     */
+    async handleCreateModal(interaction, client) {
+        const subject = interaction.fields.getTextInputValue('ticket_subject')?.trim() || null;
+        const details = interaction.fields.getTextInputValue('ticket_details')?.trim() || null;
+        return await this.createTicket(interaction, client, subject, details);
+    },
+
+    /**
      * Crée un nouveau salon de ticket pour l'utilisateur
      */
-    async createTicket(interaction, client) {
+    async createTicket(interaction, client, subject = null, details = null) {
         const guild = interaction.guild;
         const config = getConfig(guild.id) || {};
         const isEn = getLanguage(guild.id) === 'en';
@@ -116,15 +192,21 @@ module.exports = {
             });
 
             // 3. Embed de bienvenue adapté à la langue du serveur
+            const subjectBlock = subject
+                ? `\n📌 **${isEn ? 'Subject' : 'Sujet'} :** \`${subject}\`\n` +
+                  (details ? `📝 **${isEn ? 'Details' : 'Détails'} :**\n> ${details.slice(0, 800)}\n` : '')
+                : '';
+
             const welcomeEmbed = new EmbedBuilder()
                 .setColor(0xED4245)
                 .setTitle(`🎫 Ticket • ${interaction.user.username}`)
                 .setThumbnail(interaction.user.displayAvatarURL({ dynamic: true }))
                 .setDescription(
-                    isEn
+                    (isEn
                         ? `👋 Hello ${interaction.user},\n\n` +
                           `**Welcome to your private support ticket!**\n` +
-                          `Please describe your request in detail. A staff member will assist you shortly.\n\n` +
+                          `A staff member will assist you shortly.\n` +
+                          `${subjectBlock}\n` +
                           `━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\n` +
                           `🔧 **Quick Actions:**\n` +
                           `• 🙋‍♂️ **Claim** : Assign this ticket to a staff member\n` +
@@ -132,12 +214,13 @@ module.exports = {
                           `• 📂 **Transcript** : Export full message history`
                         : `👋 Bonjour ${interaction.user},\n\n` +
                           `**Bienvenue dans ton ticket de support privé !**\n` +
-                          `Explique ta demande en détail. Un membre du staff va te répondre rapidement.\n\n` +
+                          `Un membre du staff va te répondre rapidement.\n` +
+                          `${subjectBlock}\n` +
                           `━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\n` +
                           `🔧 **Actions rapides :**\n` +
                           `• 🙋‍♂️ **Prendre en charge** : S'assigner le ticket\n` +
                           `• 🔒 **Fermer** : Clôturer et archiver le salon\n` +
-                          `• 📂 **Transcription** : Télécharger l'historique complet`
+                          `• 📂 **Transcription** : Télécharger l'historique complet`)
                 )
                 .setFooter({ text: "ShieldGuard Support Core • Secure Ticketing", iconURL: client.user.displayAvatarURL() })
                 .setTimestamp();

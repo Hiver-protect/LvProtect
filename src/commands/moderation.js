@@ -337,7 +337,51 @@ module.exports = {
                             'en-US': 'Target member to inspect',
                             'en-GB': 'Target member to inspect'
                         })
-                        .setRequired(true))),
+                        .setRequired(true)))
+
+        // --- 15. LOCK (SINGLE CHANNEL) ---
+        .addSubcommand(sub =>
+            sub.setName('lock')
+                .setDescription('Verrouiller un salon textuel précis (empêche @everyone d\'écrire)')
+                .setDescriptionLocalizations({
+                    'en-US': 'Lock a specific text channel (blocks @everyone from sending messages)',
+                    'en-GB': 'Lock a specific text channel (blocks @everyone from sending messages)'
+                })
+                .addChannelOption(opt =>
+                    opt.setName('salon')
+                        .setDescription('Salon à verrouiller (salon actuel par défaut)')
+                        .setDescriptionLocalizations({
+                            'en-US': 'Channel to lock (default: current)',
+                            'en-GB': 'Channel to lock (default: current)'
+                        })
+                        .addChannelTypes(ChannelType.GuildText)
+                        .setRequired(false))
+                .addStringOption(opt =>
+                    opt.setName('raison')
+                        .setDescription('Raison du verrouillage')
+                        .setDescriptionLocalizations({
+                            'en-US': 'Reason for locking this channel',
+                            'en-GB': 'Reason for locking this channel'
+                        })
+                        .setRequired(false)))
+
+        // --- 16. UNLOCK-CHANNEL (SINGLE CHANNEL) ---
+        .addSubcommand(sub =>
+            sub.setName('unlock-channel')
+                .setDescription('Déverrouiller un salon textuel précis')
+                .setDescriptionLocalizations({
+                    'en-US': 'Unlock a specific text channel',
+                    'en-GB': 'Unlock a specific text channel'
+                })
+                .addChannelOption(opt =>
+                    opt.setName('salon')
+                        .setDescription('Salon à déverrouiller (salon actuel par défaut)')
+                        .setDescriptionLocalizations({
+                            'en-US': 'Channel to unlock (default: current)',
+                            'en-GB': 'Channel to unlock (default: current)'
+                        })
+                        .addChannelTypes(ChannelType.GuildText)
+                        .setRequired(false))),
 
     async execute(interaction, client) {
         const sub = interaction.options.getSubcommand();
@@ -1044,6 +1088,89 @@ module.exports = {
                 .setTimestamp();
 
             return interaction.reply({ embeds: [embed] });
+        }
+
+        // ==========================================
+        // 🔒 15. LOCK (SINGLE CHANNEL)
+        // ==========================================
+        if (sub === 'lock') {
+            if (!executor.permissions.has(PermissionFlagsBits.ManageChannels)) {
+                return interaction.reply({
+                    content: isEn ? "❌ You don't have permission to manage channels." : "❌ Tu n'as pas la permission de gérer les salons.",
+                    ephemeral: true
+                });
+            }
+
+            const targetChannel = interaction.options.getChannel('salon') || interaction.channel;
+            const reason = interaction.options.getString('raison') || defaultReason;
+
+            await targetChannel.permissionOverwrites.edit(guild.roles.everyone, { SendMessages: false }).catch(() => {});
+
+            const embed = new EmbedBuilder()
+                .setColor(0xED4245)
+                .setTitle(isEn ? "🔒 Channel Locked" : "🔒 Salon Verrouillé")
+                .setDescription(
+                    isEn
+                        ? `This channel has been temporarily locked by **${interaction.user.tag}**.\n📝 **Reason :** ${reason}`
+                        : `Ce salon a été temporairement verrouillé par **${interaction.user.tag}**.\n📝 **Raison :** ${reason}`
+                )
+                .setTimestamp();
+
+            await targetChannel.send({ embeds: [embed] }).catch(() => {});
+            await interaction.reply({
+                content: isEn ? `🔒 ${targetChannel} is now locked.` : `🔒 ${targetChannel} est désormais verrouillé.`,
+                ephemeral: true
+            });
+
+            return sendModLog(guild, new EmbedBuilder()
+                .setColor(0xe74c3c)
+                .setTitle(isEn ? "🔒 Moderation: Channel Locked" : "🔒 Modération : Salon Verrouillé")
+                .addFields(
+                    { name: isEn ? "📍 Channel" : "📍 Salon", value: `${targetChannel}`, inline: true },
+                    { name: isEn ? "👮 Moderator" : "👮 Modérateur", value: interaction.user.tag, inline: true },
+                    { name: isEn ? "📝 Reason" : "📝 Raison", value: reason, inline: false }
+                )
+                .setTimestamp(), client);
+        }
+
+        // ==========================================
+        // 🔓 16. UNLOCK-CHANNEL (SINGLE CHANNEL)
+        // ==========================================
+        if (sub === 'unlock-channel') {
+            if (!executor.permissions.has(PermissionFlagsBits.ManageChannels)) {
+                return interaction.reply({
+                    content: isEn ? "❌ You don't have permission to manage channels." : "❌ Tu n'as pas la permission de gérer les salons.",
+                    ephemeral: true
+                });
+            }
+
+            const targetChannel = interaction.options.getChannel('salon') || interaction.channel;
+            await targetChannel.permissionOverwrites.edit(guild.roles.everyone, { SendMessages: null }).catch(() => {});
+
+            const embed = new EmbedBuilder()
+                .setColor(0x2ecc71)
+                .setTitle(isEn ? "🔓 Channel Unlocked" : "🔓 Salon Déverrouillé")
+                .setDescription(
+                    isEn
+                        ? `This channel has been unlocked by **${interaction.user.tag}**. You can chat normally again.`
+                        : `Ce salon a été déverrouillé par **${interaction.user.tag}**. Vous pouvez à nouveau discuter.`
+                )
+                .setTimestamp();
+
+            await targetChannel.send({ embeds: [embed] }).catch(() => {});
+            await interaction.reply({
+                content: isEn ? `🔓 ${targetChannel} is now unlocked.` : `🔓 ${targetChannel} est désormais déverrouillé.`,
+                ephemeral: true
+            });
+
+            return sendModLog(guild, new EmbedBuilder()
+                .setColor(0x2ecc71)
+                .setTitle(isEn ? "🔓 Moderation: Channel Unlocked" : "🔓 Modération : Salon Déverrouillé")
+                .addFields(
+                    { name: isEn ? "📍 Channel" : "📍 Salon", value: `${targetChannel}`, inline: true },
+                    { name: isEn ? "👮 Moderator" : "👮 Modérateur", value: interaction.user.tag, inline: true }
+                )
+                .setTimestamp(), client);
         }
     }
 };

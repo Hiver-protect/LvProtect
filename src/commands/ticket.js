@@ -95,6 +95,24 @@ module.exports = {
                             'en-US': 'Member to revoke access from',
                             'en-GB': 'Member to revoke access from'
                         })
+                        .setRequired(true)))
+
+        // --- 5. RENAME ---
+        .addSubcommand(sub =>
+            sub.setName('rename')
+                .setDescription('Renommer le salon privé du ticket actuel')
+                .setDescriptionLocalizations({
+                    'en-US': 'Rename the current private ticket channel',
+                    'en-GB': 'Rename the current private ticket channel'
+                })
+                .addStringOption(opt =>
+                    opt.setName('nom')
+                        .setDescription('Nouveau nom du ticket (ex: partenariat-vip)')
+                        .setDescriptionLocalizations({
+                            'en-US': 'New ticket name (e.g. partnership-vip)',
+                            'en-GB': 'New ticket name (e.g. partnership-vip)'
+                        })
+                        .setMaxLength(40)
                         .setRequired(true))),
 
     async execute(interaction, client) {
@@ -204,6 +222,30 @@ module.exports = {
                 content: isEn 
                     ? `✅ ${targetUser} has been removed from this ticket.` 
                     : `✅ ${targetUser} a été retiré du ticket.` 
+            });
+        }
+
+        // ==========================================
+        // 5. RENAME
+        // ==========================================
+        if (sub === 'rename') {
+            if (!channel.name.startsWith('ticket-')) {
+                return interaction.reply({
+                    content: isEn
+                        ? "❌ This command can only be executed inside a ticket channel."
+                        : "❌ Cette commande peut uniquement être utilisée dans un salon de ticket.",
+                    ephemeral: true
+                });
+            }
+
+            const rawName = interaction.options.getString('nom').toLowerCase().replace(/[^a-z0-9_-]/g, '-').replace(/-+/g, '-').slice(0, 35);
+            const finalName = rawName.startsWith('ticket-') ? rawName : `ticket-${rawName || 'support'}`;
+            await channel.setName(finalName).catch(() => {});
+
+            return interaction.reply({
+                content: isEn
+                    ? `✏️ Ticket channel renamed to **\`${finalName}\`**!`
+                    : `✏️ Salon du ticket renommé en **\`${finalName}\`** !`
             });
         }
     }

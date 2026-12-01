@@ -11,6 +11,7 @@ const {
 } = require('discord.js');
 const fs = require('fs');
 const path = require('path');
+const { atomicWriteJson } = require('./guildConfig');
 
 const INFO_CHANNEL_ID = process.env.INFO_CHANNEL_ID || "1577049234497216536";
 const STORAGE_FILE = path.join(process.cwd(), 'data', 'bot_info_storage.json');
@@ -36,13 +37,11 @@ function getStoredMessageId() {
 
 function saveMessageId(id) {
     try {
-        const dir = path.dirname(STORAGE_FILE);
-        if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
-        fs.writeFileSync(STORAGE_FILE, JSON.stringify({ 
-            messageId: id, 
-            channelId: INFO_CHANNEL_ID, 
-            updatedAt: new Date().toISOString() 
-        }, null, 2));
+        atomicWriteJson(STORAGE_FILE, {
+            messageId: id,
+            channelId: INFO_CHANNEL_ID,
+            updatedAt: new Date().toISOString()
+        });
     } catch (e) {
         log(`Erreur sauvegarde bot_info_storage: ${e.message}`);
     }
@@ -188,9 +187,21 @@ async function handleRefreshButton(interaction, client) {
     await publishBotInfo(client, true);
 }
 
+/**
+ * Démarre l'actualisation automatique périodique des infos (toutes les 10 minutes)
+ */
+function startBotInfoAutoRefresh(client) {
+    const timer = setInterval(() => {
+        publishBotInfo(client, false).catch(() => {});
+    }, 10 * 60 * 1000);
+    if (client?._intervals) client._intervals.add(timer);
+    if (typeof timer.unref === 'function') timer.unref();
+}
+
 module.exports = {
     INFO_CHANNEL_ID,
     publishBotInfo,
+    startBotInfoAutoRefresh,
     handleRefreshButton,
     buildBotInfoEmbed,
     buildBotInfoComponents,

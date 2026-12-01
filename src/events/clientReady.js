@@ -5,11 +5,27 @@ module.exports = {
     once: true,
 
     async execute(client) {
-        // Présence Discord initiale
-        client.user.setPresence({
-            activities: [{ name: `/setting • Sécurité & Protection 🛡️`, type: ActivityType.Watching }],
-            status: 'online'
-        });
+        // Présence Discord rotative dynamique (cycle 60s)
+        let presenceIdx = 0;
+        const updatePresence = () => {
+            const membersCount = client.guilds.cache.reduce((acc, g) => acc + (g.memberCount || 0), 0);
+            const guildsCount = client.guilds.cache.size;
+            const activities = [
+                { name: `/help • ShieldGuard v5.0 🛡️`, type: ActivityType.Watching },
+                { name: `${membersCount.toLocaleString()} membres sur ${guildsCount} serveur(s)`, type: ActivityType.Watching },
+                { name: `Anti-Raid, Backups & Vocaux Privés 🔒`, type: ActivityType.Competing },
+                { name: `/setting • Protection 24/7 ⚡`, type: ActivityType.Listening }
+            ];
+            client.user.setPresence({
+                activities: [activities[presenceIdx % activities.length]],
+                status: 'online'
+            });
+            presenceIdx++;
+        };
+        updatePresence();
+        const presenceTimer = setInterval(updatePresence, 60000);
+        if (client._intervals) client._intervals.add(presenceTimer);
+        if (typeof presenceTimer.unref === 'function') presenceTimer.unref();
 
         const totalMembers = client.guilds.cache.reduce((acc, g) => acc + (g.memberCount || 0), 0);
         const totalGuilds = client.guilds.cache.size;
@@ -84,6 +100,7 @@ module.exports = {
         try {
             const botInfo = require('../modules/botInfo');
             await botInfo.publishBotInfo(client);
+            botInfo.startBotInfoAutoRefresh(client);
         } catch (e) {
             console.error(`❌ Erreur publication bot-info: ${e.message}`);
         }

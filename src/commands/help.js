@@ -43,7 +43,7 @@ function buildHelpEmbed(category = 'all', guild, client) {
                       `🎉 **Engagement & Daily Utilities :**\n` +
                       `• </giveaway:0>, </poll:0>, </rolepanel:0>, </announce:0>, </remind:0>, </afk:0>, </utility:0>\n\n` +
                       `⚙️ **Config, Moderation, Tickets & Roles :**\n` +
-                      `• </setting:0>, </language:0>, </moderation:0> (14 tools), </ticket:0>, </addrole:0>, </removerole:0>, </autoroles:0>, </changelog:0>, </help:0>\n\n` +
+                      `• </setting:0>, </language:0>, </moderation:0> (16 tools), </ticket:0>, </addrole:0>, </removerole:0>, </autoroles:0>, </changelog:0>, </help:0>\n\n` +
                       `━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n` +
                       `💡 *Select any category in the dropdown menu below for detailed commands.*`
                     : `⚡ **Sécurité 24/7, Protection Serveur, Backups, Vocaux Privés, Logs, Niveaux XP, Starboard & Communauté**\n` +
@@ -58,7 +58,7 @@ function buildHelpEmbed(category = 'all', guild, client) {
                       `🎉 **Animation & Utilitaires Quotidiens :**\n` +
                       `• </giveaway:0>, </poll:0>, </rolepanel:0>, </announce:0>, </remind:0>, </afk:0>, </utility:0>\n\n` +
                       `⚙️ **Configuration, Modération, Tickets & Rôles :**\n` +
-                      `• </setting:0>, </language:0>, </moderation:0> (14 outils), </ticket:0>, </addrole:0>, </removerole:0>, </autoroles:0>, </changelog:0>, </help:0>\n\n` +
+                      `• </setting:0>, </language:0>, </moderation:0> (16 outils), </ticket:0>, </addrole:0>, </removerole:0>, </autoroles:0>, </changelog:0>, </help:0>\n\n` +
                       `━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n` +
                       `💡 *Choisissez une catégorie dans le menu déroulant ci-dessous pour voir les détails.*`
             );
@@ -122,12 +122,12 @@ function buildHelpEmbed(category = 'all', guild, client) {
                     ? `• \`/security audit\`, \`shield\`, \`status\` : 8-pillar 100-pt Audit Score & 1-click Full Shield.\n` +
                       `• \`/automod badword\`, \`bypass-channel\`, \`bypass-role\`, \`min-age\`, \`status\`.\n` +
                       `• \`/honeypot auto-setup\`, \`set\`, \`status\`, \`disable\` : Instant anti-selfbot trap.\n` +
-                      `• \`/moderation\` (14 tools) : \`ban\`, \`unban\`, \`kick\`, \`mute\`, \`unmute\`, \`warn\`, \`warns\`, \`clearwarns\`, \`purge\`, \`lockdown\`, \`unlock\`, \`slowmode\`, \`renew\`, \`whois\`.\n` +
+                      `• \`/moderation\` (16 tools) : \`ban\`, \`unban\`, \`kick\`, \`mute\`, \`unmute\`, \`warn\`, \`warns\`, \`clearwarns\`, \`purge\`, \`lock\`, \`unlock-channel\`, \`lockdown\`, \`unlock\`, \`slowmode\`, \`renew\`, \`whois\`.\n` +
                       `• \`/setting\`, \`/language\`, \`/ticket\`, \`/addrole\`, \`/removerole\`, \`/autoroles\`.`
                     : `• \`/security audit\`, \`shield\`, \`status\` : Audit 8 piliers (/100) et Full Shield 100% en 1 clic.\n` +
                       `• \`/automod badword\`, \`bypass-channel\`, \`bypass-role\`, \`min-age\`, \`status\`.\n` +
                       `• \`/honeypot auto-setup\`, \`set\`, \`status\`, \`disable\` : Salon piège anti-selfbots.\n` +
-                      `• \`/moderation\` (14 outils) : \`ban\`, \`unban\`, \`kick\`, \`mute\`, \`unmute\`, \`warn\`, \`warns\`, \`clearwarns\`, \`purge\`, \`lockdown\`, \`unlock\`, \`slowmode\`, \`renew\`, \`whois\`.\n` +
+                      `• \`/moderation\` (16 outils) : \`ban\`, \`unban\`, \`kick\`, \`mute\`, \`unmute\`, \`warn\`, \`warns\`, \`clearwarns\`, \`purge\`, \`lock\`, \`unlock-channel\`, \`lockdown\`, \`unlock\`, \`slowmode\`, \`renew\`, \`whois\`.\n` +
                       `• \`/setting\`, \`/language\`, \`/ticket\`, \`/addrole\`, \`/removerole\`, \`/autoroles\`.`
             );
     }
