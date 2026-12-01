@@ -37,6 +37,7 @@ const backupManager = require('./backupManager');
 const inviteTracker = require('./inviteTracker');
 const levelManager = require('./levelManager');
 const lockdownStore = require('./lockdownStore');
+const musicManager = require('./musicManager');
 const { getLanguage, setLanguage } = require('./i18n');
 
 const PROFILES_PATH = path.join(process.cwd(), 'data', 'web_profiles.json');
@@ -387,6 +388,7 @@ function buildGuildDashboardPayload(guild, client) {
             suggestChannel: gConf.suggestChannel || null
         },
         welcome: wConf,
+        music: musicManager.getState(guildId),
         channelMessages,
         tickets: tConf,
         autoResponder: triggers,
@@ -842,6 +844,27 @@ async function applyGuildPatch(guild, section, body, client, actor = null) {
                     await targetCh.send({ embeds: [embed], components: [row] }).catch(() => {});
                 }
             }
+        } else if (body.action === 'music_join' && body.channelId) {
+            const vCh = guild.channels.cache.get(body.channelId);
+            if (vCh && vCh.isVoiceBased?.()) await musicManager.joinChannel(guild, vCh, true).catch(() => {});
+        } else if (body.action === 'music_leave') {
+            musicManager.leave(guildId);
+        } else if (body.action === 'music_play' && body.query) {
+            const vCh = body.channelId ? guild.channels.cache.get(body.channelId) : null;
+            await musicManager.enqueueOrPlay(guild, vCh, body.query, actor || 'Dashboard').catch(() => {});
+        } else if (body.action === 'music_playlist' && body.playlistId) {
+            const vCh = body.channelId ? guild.channels.cache.get(body.channelId) : null;
+            await musicManager.startAutoPlaylist(guild, vCh, body.playlistId, actor || 'Dashboard').catch(() => {});
+        } else if (body.action === 'music_pause') {
+            musicManager.pause(guildId);
+        } else if (body.action === 'music_resume') {
+            musicManager.resume(guildId);
+        } else if (body.action === 'music_skip') {
+            musicManager.skip(guildId);
+        } else if (body.action === 'music_stop') {
+            musicManager.stop(guildId);
+        } else if (body.action === 'music_toggle_247') {
+            musicManager.toggle247(guildId);
         }
     }
 

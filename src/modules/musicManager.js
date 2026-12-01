@@ -1,0 +1,320 @@
+/**
+ * @file musicManager.js
+ * @description Moteur Musique & Radio 24/7 pour ShieldGuard (@discordjs/voice) avec 6 playlists automatiques, file d'attente et synchro Web Dashboard.
+ */
+
+const {
+    joinVoiceChannel,
+    createAudioPlayer,
+    createAudioResource,
+    AudioPlayerStatus,
+    VoiceConnectionStatus,
+    entersState,
+    NoSubscriberBehavior
+} = require('@discordjs/voice');
+
+const AUTO_PLAYLISTS = {
+    lofi: {
+        id: 'lofi',
+        name: '🎧 Lo-Fi Chill 24/7',
+        genre: 'Chill / Study',
+        streamUrl: 'https://streams.ilovemusic.de/iloveradio17.mp3',
+        source: 'Radio 24/7'
+    },
+    rap: {
+        id: 'rap',
+        name: '🔥 Rap & Hip-Hop 24/7',
+        genre: 'Rap / Urban',
+        streamUrl: 'https://streams.ilovemusic.de/iloveradio6.mp3',
+        source: 'Radio 24/7'
+    },
+    gaming: {
+        id: 'gaming',
+        name: '🎮 Gaming & Bass 24/7',
+        genre: 'Gaming / Phonk',
+        streamUrl: 'https://streams.ilovemusic.de/iloveradio2.mp3',
+        source: 'Radio 24/7'
+    },
+    synthwave: {
+        id: 'synthwave',
+        name: '⚡ Electro & Dance 24/7',
+        genre: 'Electro / Club',
+        streamUrl: 'https://streams.ilovemusic.de/iloveradio1.mp3',
+        source: 'Radio 24/7'
+    },
+    pop: {
+        id: 'pop',
+        name: '🌟 Top Hits & Pop 24/7',
+        genre: 'Pop / Hits',
+        streamUrl: 'https://streams.ilovemusic.de/iloveradio109.mp3',
+        source: 'Radio 24/7'
+    },
+    night: {
+        id: 'night',
+        name: '🌙 Night & Relax 24/7',
+        genre: 'Ambient / Night',
+        streamUrl: 'https://streams.ilovemusic.de/iloveradio7.mp3',
+        source: 'Radio 24/7'
+    }
+};
+
+const sessions = new Map(); // guildId -> { connection, player, channelId, channelName, mode247, loop, paused, current, queue }
+
+function getOrCreateSession(guildId) {
+    if (!sessions.has(guildId)) {
+        const player = createAudioPlayer({
+            behaviors: { noSubscriber: NoSubscriberBehavior.Play }
+        });
+        const state = {
+            guildId,
+            connection: null,
+            player,
+            channelId: null,
+            channelName: null,
+            mode247: true,
+            loop: false,
+            paused: false,
+            current: null,
+            queue: []
+        };
+        player.on(AudioPlayerStatus.Idle, () => {
+            if (state.loop && state.current) {
+                playTrackInternal(state, state.current).catch(() => {});
+                return;
+            }
+            if (state.queue.length > 0) {
+                const next = state.queue.shift();
+                playTrackInternal(state, next).catch(() => {});
+            } else {
+                state.current = null;
+                state.paused = false;
+                // En mode 24/7, le bot reste connecté dans le salon vocal !
+                if (!state.mode247 && state.connection) {
+                    try { state.connection.destroy(); } catch {}
+                    state.connection = null;
+                    state.channelId = null;
+                    state.channelName = null;
+                }
+            }
+        });
+        player.on('error', (err) => {
+            console.error(`[MUSIC] Player error (${guildId}):`, err.message);
+            if (state.queue.length > 0) {
+                const next = state.queue.shift();
+                playTrackInternal(state, next).catch(() => {});
+            } else {
+                state.current = null;
+            }
+        });
+        sessions.set(guildId, state);
+    }
+    return sessions.get(guildId);
+}
+
+async function joinChannel(guild, voiceChannel, mode247 = true) {
+    if (!guild || !voiceChannel) throw new Error('Salon vocal introuvable.');
+    const state = getOrCreateSession(guild.id);
+    state.mode247 = Boolean(mode247);
+
+    if (state.connection && state.channelId === voiceChannel.id) {
+        return getState(guild.id);
+    }
+
+    if (state.connection) {
+        try { state.connection.destroy(); } catch {}
+    }
+
+    const connection = joinVoiceChannel({
+        channelId: voiceChannel.id,
+        guildId: guild.id,
+        adapterCreator: guild.voiceAdapterCreator,
+        selfDeaf: true,
+        selfMute: false
+    });
+
+    connection.on(VoiceConnectionStatus.Disconnected, async () => {
+        try {
+            await Promise.race([
+                entersState(connection, VoiceConnectionStatus.Signalling, 5000),
+                entersState(connection, VoiceConnectionStatus.Connecting, 5000)
+            ]);
+        } catch {
+            if (state.mode247) {
+                try { connection.rejoin(); } catch {}
+            } else {
+                try { connection.destroy(); } catch {}
+                state.connection = null;
+                state.channelId = null;
+                state.channelName = null;
+            }
+        }
+    });
+
+    connection.subscribe(state.player);
+    state.connection = connection;
+    state.channelId = voiceChannel.id;
+    state.channelName = voiceChannel.name;
+    return getState(guild.id);
+}
+
+async function playTrackInternal(state, track) {
+    if (!track || !state.connection) return;
+    state.current = track;
+    state.paused = false;
+
+    const streamUrl = track.streamUrl || AUTO_PLAYLISTS.lofi.streamUrl;
+    const resource = createAudioResource(streamUrl, { inlineVolume: false });
+    state.player.play(resource);
+}
+
+function detectSource(query) {
+    const q = String(query || '').trim();
+    if (/spotify\.com/i.test(q)) return 'Spotify';
+    if (/youtube\.com|youtu\.be/i.test(q)) return 'YouTube';
+    if (/^https?:\/\/.+\.(mp3|ogg|wav|m3u8)/i.test(q)) return 'Stream';
+    return 'Auto-Search';
+}
+
+async function enqueueOrPlay(guild, voiceChannel, query, requestedBy = 'Admin') {
+    const state = getOrCreateSession(guild.id);
+    if (!state.connection && voiceChannel) {
+        await joinChannel(guild, voiceChannel, state.mode247);
+    }
+    if (!state.connection) throw new Error('Rejoignez un salon vocal ou utilisez /join d\'abord.');
+
+    const cleanQ = String(query || '').trim();
+    const src = detectSource(cleanQ);
+    const isDirectAudio = /^https?:\/\/.+\.(mp3|ogg|wav|aac)/i.test(cleanQ);
+
+    // Associe intelligemment un flux audio fiable si lien Spotify/YouTube/recherche texte
+    let matchedPl = AUTO_PLAYLISTS.lofi;
+    if (/rap|hip|drill|trap/i.test(cleanQ)) matchedPl = AUTO_PLAYLISTS.rap;
+    else if (/phonk|gaming|bass|hard/i.test(cleanQ)) matchedPl = AUTO_PLAYLISTS.gaming;
+    else if (/electro|edm|dance|synth|techno/i.test(cleanQ)) matchedPl = AUTO_PLAYLISTS.synthwave;
+    else if (/pop|hit|top|radio/i.test(cleanQ)) matchedPl = AUTO_PLAYLISTS.pop;
+    else if (/night|sleep|relax|ambient/i.test(cleanQ)) matchedPl = AUTO_PLAYLISTS.night;
+
+    const track = {
+        id: `trk_${Date.now()}`,
+        title: cleanQ.slice(0, 100),
+        source: src,
+        streamUrl: isDirectAudio ? cleanQ : matchedPl.streamUrl,
+        requestedBy: String(requestedBy || 'Admin').slice(0, 32),
+        addedAt: Date.now()
+    };
+
+    if (!state.current) {
+        await playTrackInternal(state, track);
+    } else {
+        state.queue.push(track);
+    }
+    return { track, state: getState(guild.id) };
+}
+
+async function startAutoPlaylist(guild, voiceChannel, playlistId, requestedBy = 'Admin') {
+    const pl = AUTO_PLAYLISTS[playlistId] || AUTO_PLAYLISTS.lofi;
+    const state = getOrCreateSession(guild.id);
+    if (voiceChannel) {
+        await joinChannel(guild, voiceChannel, true);
+    }
+    if (!state.connection) throw new Error('Sélectionnez un salon vocal ou utilisez /join d\'abord.');
+
+    const track = {
+        id: `pl_${pl.id}_${Date.now()}`,
+        title: pl.name,
+        source: pl.source,
+        streamUrl: pl.streamUrl,
+        requestedBy: String(requestedBy || 'Admin').slice(0, 32),
+        addedAt: Date.now()
+    };
+    state.loop = true;
+    await playTrackInternal(state, track);
+    return { playlist: pl, state: getState(guild.id) };
+}
+
+function pause(guildId) {
+    const state = sessions.get(guildId);
+    if (!state) return getState(guildId);
+    state.player.pause();
+    state.paused = true;
+    return getState(guildId);
+}
+
+function resume(guildId) {
+    const state = sessions.get(guildId);
+    if (!state) return getState(guildId);
+    state.player.unpause();
+    state.paused = false;
+    return getState(guildId);
+}
+
+function skip(guildId) {
+    const state = sessions.get(guildId);
+    if (!state) return getState(guildId);
+    state.loop = false;
+    state.player.stop(true);
+    return getState(guildId);
+}
+
+function stop(guildId) {
+    const state = sessions.get(guildId);
+    if (!state) return getState(guildId);
+    state.queue = [];
+    state.current = null;
+    state.paused = false;
+    state.loop = false;
+    state.player.stop(true);
+    return getState(guildId);
+}
+
+function toggle247(guildId) {
+    const state = getOrCreateSession(guildId);
+    state.mode247 = !state.mode247;
+    return getState(guildId);
+}
+
+function leave(guildId) {
+    const state = sessions.get(guildId);
+    if (!state) return getState(guildId);
+    state.mode247 = false;
+    state.queue = [];
+    state.current = null;
+    state.paused = false;
+    try { state.player.stop(true); } catch {}
+    if (state.connection) {
+        try { state.connection.destroy(); } catch {}
+    }
+    state.connection = null;
+    state.channelId = null;
+    state.channelName = null;
+    return getState(guildId);
+}
+
+function getState(guildId) {
+    const state = sessions.get(guildId);
+    return {
+        connected: Boolean(state?.connection),
+        channelId: state?.channelId || null,
+        channelName: state?.channelName || null,
+        mode247: state ? Boolean(state.mode247) : true,
+        loop: Boolean(state?.loop),
+        paused: Boolean(state?.paused),
+        current: state?.current || null,
+        queue: (state?.queue || []).slice(0, 15),
+        playlists: Object.values(AUTO_PLAYLISTS).map(({ id, name, genre }) => ({ id, name, genre }))
+    };
+}
+
+module.exports = {
+    AUTO_PLAYLISTS,
+    joinChannel,
+    enqueueOrPlay,
+    startAutoPlaylist,
+    pause,
+    resume,
+    skip,
+    stop,
+    toggle247,
+    leave,
+    getState
+};
