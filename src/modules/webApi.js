@@ -267,6 +267,31 @@ function buildGuildDashboardPayload(guild, client) {
     }
     roles.sort((a, b) => b.position - a.position);
 
+    const quarantinedSet = new Set((quarantined || []).map(q => q.userId));
+    const members = [];
+    for (const m of guild.members.cache.values()) {
+        if (members.length >= 60) break;
+        const u = m.user;
+        if (!u) continue;
+        const lvl = typeof levelManager.getUserProfile === 'function' ? levelManager.getUserProfile(guild.id, u.id) : { level: 0 };
+        const inv = typeof inviteTracker.getUserInvites === 'function' ? inviteTracker.getUserInvites(guild.id, u.id) : { total: 0 };
+        members.push({
+            id: u.id,
+            username: u.username,
+            globalName: m.displayName || u.globalName || u.username,
+            avatar: u.displayAvatarURL({ size: 128 }),
+            bot: Boolean(u.bot),
+            joinedAt: m.joinedTimestamp || null,
+            createdAt: u.createdTimestamp || null,
+            roles: m.roles?.cache ? m.roles.cache.filter(r => r.id !== guild.id).map(r => r.id).slice(0, 8) : [],
+            timedOutUntil: m.communicationDisabledUntilTimestamp && m.communicationDisabledUntilTimestamp > Date.now() ? m.communicationDisabledUntilTimestamp : null,
+            isQuarantined: quarantinedSet.has(u.id),
+            level: lvl.level || 0,
+            invites: inv.total || 0
+        });
+    }
+    members.sort((a, b) => Number(a.bot) - Number(b.bot) || (a.globalName || '').localeCompare(b.globalName || ''));
+
     return {
         guild: {
             id: guild.id,
@@ -317,6 +342,7 @@ function buildGuildDashboardPayload(guild, client) {
         tickets: tConf,
         autoResponder: triggers,
         activity: getActivity(guild.id),
+        members,
         quarantine: quarantined,
         backups: backups.slice(0, 10),
         topInvites,
@@ -495,6 +521,57 @@ async function applyGuildPatch(guild, section, body, client, actor = null) {
                 || await guild.members.fetch(body.userId).catch(() => null);
             if (member && typeof quarantineManager.releaseMember === 'function') {
                 await quarantineManager.releaseMember(guild, member).catch(() => {});
+            }
+        } else if (body.action === 'member_quarantine' && body.userId) {
+            const member = guild.members.cache.get(body.userId)
+                || await guild.members.fetch(body.userId).catch(() => null);
+            if (member && member.manageable && typeof quarantineManager.quarantineMember === 'function') {
+                await quarantineManager.quarantineMember(guild, member, body.reason || `Web Dashboard (${actor || 'Admin'})`).catch(() => {});
+            }
+        } else if (body.action === 'member_timeout' && body.userId) {
+            const member = guild.members.cache.get(body.userId)
+                || await guild.members.fetch(body.userId).catch(() => null);
+            const mins = Math.min(10080, Math.max(1, parseInt(body.minutes, 10) || 10));
+            if (member && member.moderatable) {
+                await member.timeout(mins * 60 * 1000, body.reason || `Web Dashboard (${actor || 'Admin'})`).catch(() => {});
+            }
+        } else if (body.action === 'member_untimeout' && body.userId) {
+            const member = guild.members.cache.get(body.userId)
+                || await guild.members.fetch(body.userId).catch(() => null);
+            if (member && member.moderatable) {
+                await member.timeout(null, `Web Dashboard (${actor || 'Admin'})`).catch(() => {});
+            }
+        } else if (body.action === 'member_kick' && body.userId) {
+            const member = guild.members.cache.get(body.userId)
+                || await guild.members.fetch(body.userId).catch(() => null);
+            if (member && member.kickable) {
+                await member.kick(body.reason || `Web Dashboard (${actor || 'Admin'})`).catch(() => {});
+            }
+        } else if (body.action === 'member_ban' && body.userId) {
+            const member = guild.members.cache.get(body.userId)
+                || await guild.members.fetch(body.userId).catch(() => null);
+            if (member && member.bannable) {
+                await member.ban({ reason: body.reason || `Web Dashboard (${actor || 'Admin'})` }).catch(() => {});
+            }
+        } else if ((body.action === 'member_add_role' || body.action === 'member_remove_role') && body.userId && body.roleId) {
+            const member = guild.members.cache.get(body.userId)
+                || await guild.members.fetch(body.userId).catch(() => null);
+            const role = guild.roles.cache.get(body.roleId);
+            const me = guild.members.me;
+            if (member && role && !role.managed && me && me.roles.highest.position > role.position) {
+                if (body.action === 'member_add_role') await member.roles.add(role, `Web Dashboard (${actor || 'Admin'})`).catch(() => {});
+                else await member.roles.remove(role, `Web Dashboard (${actor || 'Admin'})`).catch(() => {});
+            }
+        } else if (body.action === 'channel_create' && body.name) {
+            const cleanName = String(body.name).trim().slice(0, 40);
+            if (cleanName) {
+                const type = body.type === 'voice' ? ChannelType.GuildVoice : ChannelType.GuildText;
+                await guild.channels.create({
+                    name: cleanName,
+                    type,
+                    parent: body.parentId || undefined,
+                    reason: `Web Dashboard (${actor || 'Admin'})`
+                }).catch(() => {});
             }
         }
     }
