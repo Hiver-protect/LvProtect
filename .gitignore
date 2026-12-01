@@ -21,5 +21,7 @@ welcome.json
 data/warns.json
 data/status_storage.json
 data/last_changelog.json
+data/verification_config.json
+data/*.tmp
 
 

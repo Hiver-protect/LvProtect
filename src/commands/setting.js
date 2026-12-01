@@ -14,12 +14,13 @@ const {
 } = require('discord.js');
 
 const { getConfig, updateConfig } = require('../modules/guildConfig');
-const { getLanguage, setLanguage } = require('../modules/i18n');
+const { setLanguage } = require('../modules/i18n');
 const vEngine = require('../modules/verificationEngine');
 const welcomeConfig = require('../modules/welcomeConfig');
 const lockdownStore = require('../modules/lockdownStore');
 
 const RED_ACCENT = 0xED4245;
+const BOT_VERSION = 'ShieldGuard v2.0';
 
 /**
  * Construit l'Embed selon l'onglet actif et la langue configurée sur le serveur
@@ -29,29 +30,31 @@ function buildTabEmbed(guild, activeTab, config, vConf, wConf, isLockdown) {
     const isEn = (config.lang === 'en');
 
     if (activeTab === 'general') {
-        const langLabel = isEn ? 'English · Server language active' : 'Français · Suivre la langue du serveur';
-        const msgCmds = config.messageCommands 
-            ? (isEn ? 'Enabled (Prefix: !)' : 'Activé (Prefix: !)') 
-            : (isEn ? 'Disabled' : 'Désactivé');
+        const langLabel = isEn ? '🇬🇧 English · Server language active' : '🇫🇷 Français · Langue du serveur active';
+        const nightModeLabel = config.nightMode === 'auto'
+            ? (isEn ? '🌙 Automatic (11 PM - 7 AM)' : '🌙 Automatique (23h - 07h)')
+            : (config.nightMode === true
+                ? (isEn ? '🌙 Always Active (24/7)' : '🌙 Actif en permanence (24/7)')
+                : (isEn ? '🔴 Disabled' : '🔴 Désactivé'));
         const tz = config.timezone || 'UTC+0';
 
         embed
-            .setTitle(isEn ? '⚙️ Configuration' : '⚙️ Configuration')
+            .setTitle('⚙️ Configuration')
             .setDescription(
                 isEn
-                    ? '**ShieldGuard v1.0**\n\nSecurity settings for this server. To get started, check **Arrivals** (captcha, anti-raid) and **Moderation** (audit logs, sanctions).\nAll changes apply immediately.'
-                    : '**ShieldGuard v1.0**\n\nLes réglages de ShieldGuard pour ce serveur. Pour commencer, regardez **Arrivées** (captcha, anti-raid) et **Modération** (salon de logs, sanctions).\nTout changement s\'applique immédiatement.'
+                    ? `**${BOT_VERSION}**\n\nSecurity settings for this server. Start with **Arrivals** (visual captcha, welcome) and **Protection** (anti-raid, honeypot).\nAll changes apply immediately.`
+                    : `**${BOT_VERSION}**\n\nLes réglages de ShieldGuard pour ce serveur. Commencez par **Arrivées** (captcha visuel, bienvenue) et **Protection** (anti-raid, pot de miel).\nTout changement s'applique immédiatement.`
             )
             .addFields(
                 { name: isEn ? '🔤 Language' : '🔤 Langue', value: `│ ${langLabel}`, inline: false },
-                { name: isEn ? '↳ Text Commands' : '↳ Commandes par messages', value: `│ ${msgCmds}`, inline: false },
-                { name: isEn ? '🔑 Permissions' : '🔑 Permissions', value: isEn ? '│ Integrations: native slash commands only (Administrator)' : '│ Intégrations : commandes slash seules (Administrateur)', inline: false },
+                { name: isEn ? '🌙 Night Mode Watchdog' : '🌙 Mode Nuit (Vigilance 24/7)', value: `│ ${nightModeLabel}`, inline: false },
+                { name: isEn ? '🔑 Permissions' : '🔑 Permissions', value: isEn ? '│ Integrations: native slash commands only (Administrator)' : '│ Intégrations : commandes slash natives (Administrateur)', inline: false },
                 { name: isEn ? '🕒 Timezone' : '🕒 Fuseau horaire', value: `│ ${tz}`, inline: false }
             );
-    } 
+    }
     else if (activeTab === 'arrivees') {
-        const captchaLabel = vConf?.enabled 
-            ? (isEn ? '🟢 Enabled · Mandatory verification' : '🟢 Activé · Vérification obligatoire') 
+        const captchaLabel = vConf?.enabled
+            ? (isEn ? '🟢 Enabled · Visual PNG Captcha' : '🟢 Activé · Captcha Visuel PNG')
             : (isEn ? '🔴 Disabled' : '🔴 Désactivé');
         const roleLabel = vConf?.roleId ? `<@&${vConf.roleId}>` : (isEn ? '🔴 No role configured' : '🔴 Aucun rôle configuré');
         const welcomeLabel = (wConf?.channelId && wConf.enabled !== false) ? `<#${wConf.channelId}>` : (isEn ? '🔴 Disabled' : '🔴 Désactivé');
@@ -62,8 +65,8 @@ function buildTabEmbed(guild, activeTab, config, vConf, wConf, isLockdown) {
             .setTitle(isEn ? '⚙️ Configuration - Arrivals' : '⚙️ Configuration - Arrivées')
             .setDescription(
                 isEn
-                    ? '**ShieldGuard v1.0**\n\nWelcome settings, captcha verification, and member screening.\nAll changes apply immediately.'
-                    : '**ShieldGuard v1.0**\n\nParamètres d\'accueil, de vérification par captcha et filtrage des nouveaux membres.\nTout changement s\'applique immédiatement.'
+                    ? `**${BOT_VERSION}**\n\nWelcome settings, visual captcha verification, and member screening.\nAll changes apply immediately.`
+                    : `**${BOT_VERSION}**\n\nParamètres d'accueil, de vérification par captcha visuel et filtrage des nouveaux membres.\nTout changement s'applique immédiatement.`
             )
             .addFields(
                 { name: isEn ? '🛡️ Captcha System' : '🛡️ Système Captcha', value: `│ ${captchaLabel}`, inline: false },
@@ -71,59 +74,60 @@ function buildTabEmbed(guild, activeTab, config, vConf, wConf, isLockdown) {
                 { name: isEn ? '👋 Welcome Channel' : '👋 Salon de Bienvenue', value: `│ ${welcomeLabel}`, inline: false },
                 { name: isEn ? '🚪 Leave Channel' : '🚪 Salon des Départs', value: `│ ${leaveLabel}`, inline: false }
             );
-    } 
+    }
     else if (activeTab === 'protection') {
         const antiRaidOn = config.antiRaid !== false;
         const thresh = config.raidThreshold || 6;
-        const raidLabel = antiRaidOn 
-            ? (isEn ? `🟢 Enabled · Threshold: ${thresh} joins / 15s (Auto-timeout)` : `🟢 Activé · Seuil: ${thresh} arrivées / 15s (Sourdine auto)`) 
+        const raidAction = config.raidAction || 'timeout';
+        const raidLabel = antiRaidOn
+            ? (isEn ? `🟢 Enabled · ${thresh} joins/15s (Action: \`${raidAction}\`)` : `🟢 Activé · ${thresh} arrivées/15s (Action : \`${raidAction}\`)`)
             : (isEn ? '🔴 Disabled' : '🔴 Désactivé');
-        const linkLabel = config.antiLink !== false 
-            ? (isEn ? '🟢 Enabled · Automatic invite link deletion' : '🟢 Activé · Suppression automatique des invitations') 
+        const linkLabel = config.antiLink !== false
+            ? (isEn ? '🟢 Enabled · Anti-invite, phishing & scam links' : '🟢 Activé · Anti-pub, phishing & liens suspects')
             : (isEn ? '🔴 Disabled' : '🔴 Désactivé');
-        const spamLabel = config.antiSpam !== false 
-            ? (isEn ? '🟢 Enabled · Anti-flood, Nitro scam & Token grab' : '🟢 Activé · Anti-flood, Nitro scam, Token grab') 
+        const spamLabel = config.antiSpam !== false
+            ? (isEn ? '🟢 Enabled · Anti-flood, Zalgo, Caps & Mass Mentions' : '🟢 Activé · Anti-flood, Zalgo, Majuscules & Mentions')
             : (isEn ? '🔴 Disabled' : '🔴 Désactivé');
-        const botLabel = config.antiBot !== false 
-            ? (isEn ? '🟢 Enabled · Auto-kick unverified bots & nuke protection' : '🟢 Activé · Expulsion des faux bots & Anti-nuke') 
+        const botLabel = (config.antiBot !== false && config.antiNuke !== false)
+            ? (isEn ? '🟢 Enabled · Auto-kick rogue bots & Anti-Nuke' : '🟢 Activé · Expulsion faux bots & Anti-Nuke vérifié')
             : (isEn ? '🔴 Disabled' : '🔴 Désactivé');
-        const honeypotChan = config.honeypotChannel 
-            ? `<#${config.honeypotChannel}> (${config.honeypotAction || 'ban'})` 
+        const honeypotChan = config.honeypotChannel
+            ? `<#${config.honeypotChannel}> (\`${config.honeypotAction || 'ban'}\`)`
             : (isEn ? '🔴 Disabled' : '🔴 Désactivé');
 
         embed
-            .setTitle(isEn ? '⚙️ Configuration - Protection' : '⚙️ Configuration - Protection')
+            .setTitle('⚙️ Configuration - Protection')
             .setDescription(
                 isEn
-                    ? '**ShieldGuard v1.0**\n\nReal-time defense shields against raids, spam, malicious links, bots, and traps.\nAll changes apply immediately.'
-                    : '**ShieldGuard v1.0**\n\nBoucliers de défense en temps réel contre les raids, spams, liens suspects, bots et pièges.\nTout changement s\'applique immédiatement.'
+                    ? `**${BOT_VERSION}**\n\nReal-time defense shields against raids, spam, phishing links, rogue bots, and traps.\nAll changes apply immediately.`
+                    : `**${BOT_VERSION}**\n\nBoucliers de défense en temps réel contre les raids, spams, liens suspects, bots et pièges.\nTout changement s'applique immédiatement.`
             )
             .addFields(
                 { name: isEn ? '🚨 24/7 Anti-Raid' : '🚨 Anti-Raid 24/7', value: `│ ${raidLabel}`, inline: false },
-                { name: isEn ? '🔗 Anti-Invite Filter' : '🔗 Filtre Anti-Pub & Liens', value: `│ ${linkLabel}`, inline: false },
-                { name: isEn ? '📢 Anti-Spam & Phishing' : '📢 Anti-Spam & Phishing', value: `│ ${spamLabel}`, inline: false },
+                { name: isEn ? '🔗 Anti-Invite & Phishing' : '🔗 Filtre Anti-Pub & Phishing', value: `│ ${linkLabel}`, inline: false },
+                { name: isEn ? '📢 Anti-Spam & Zalgo' : '📢 Anti-Spam & Zalgo', value: `│ ${spamLabel}`, inline: false },
                 { name: isEn ? '🤖 Anti-Bot Rogue & Nuke' : '🤖 Anti-Bot Rogue & Nuke', value: `│ ${botLabel}`, inline: false },
                 { name: isEn ? '🍯 Honeypot Trap' : '🍯 Pot de Miel (Honeypot)', value: `│ ${honeypotChan}`, inline: false }
             );
-    } 
+    }
     else if (activeTab === 'moderation') {
         const logLabel = config.logChannel ? `<#${config.logChannel}>` : (isEn ? '🔴 No audit log channel configured' : '🔴 Aucun salon configuré');
         const warnLabel = config.warnTiers === 'strict'
-            ? (isEn ? 'Strict (2 warns -> 10m mute │ 3 -> 1h mute │ 5 -> Ban)' : 'Strict (2 warns -> Mute 10m │ 3 -> Mute 1h │ 5 -> Ban)')
-            : (isEn ? 'Standard (3 warns -> 10m mute │ 5 -> 1h mute │ 7 -> Kick)' : 'Standard (3 warns -> Mute 10m │ 5 -> Mute 1h │ 7 -> Kick)');
-        const lockLabel = isLockdown 
-            ? (isEn ? '🔴 ACTIVE (All text channels locked)' : '🔴 ACTIF (Tous les salons texte sont fermés)') 
+            ? (isEn ? 'Strict (2 warns → 10m │ 3 → 1h │ 5 → Ban)' : 'Strict (2 warns → Mute 10m │ 3 → Mute 1h │ 5 → Ban)')
+            : (isEn ? 'Standard (3 warns → 10m │ 5 → 1h │ 7 → Kick)' : 'Standard (3 warns → Mute 10m │ 5 → Mute 1h │ 7 → Kick)');
+        const lockLabel = isLockdown
+            ? (isEn ? '🔴 ACTIVE (All text channels locked)' : '🔴 ACTIF (Tous les salons texte sont fermés)')
             : (isEn ? '🟢 Normal access (Channels open)' : '🟢 Salons ouverts (Accès normal)');
-        const alertsLabel = config.staffAlerts !== false 
-            ? (isEn ? '🟢 Enabled (Direct staff notifications)' : '🟢 Activées (Notifications en direct pour le staff)') 
+        const alertsLabel = config.staffAlerts !== false
+            ? (isEn ? '🟢 Enabled (Direct staff notifications)' : '🟢 Activées (Notifications en direct pour le staff)')
             : (isEn ? '🔴 Disabled' : '🔴 Désactivées');
 
         embed
             .setTitle(isEn ? '⚙️ Configuration - Moderation' : '⚙️ Configuration - Modération')
             .setDescription(
                 isEn
-                    ? '**ShieldGuard v1.0**\n\nAudit tools, logging registry, progressive sanctions, and emergency lockdown.\nAll changes apply immediately.'
-                    : '**ShieldGuard v1.0**\n\nOutils d\'audit, gestion du registre des logs, sanctions progressives et confinement d\'urgence.\nTout changement s\'applique immédiatement.'
+                    ? `**${BOT_VERSION}**\n\nAudit tools, logging registry, progressive sanctions, and safe permission-preserving lockdown.\nAll changes apply immediately.`
+                    : `**${BOT_VERSION}**\n\nOutils d'audit, registre des logs, sanctions progressives et confinement d'urgence avec restauration des permissions.\nTout changement s'applique immédiatement.`
             )
             .addFields(
                 { name: isEn ? '📜 Audit Logs Channel' : '📜 Salon des Logs', value: `│ ${logLabel}`, inline: false },
@@ -131,21 +135,23 @@ function buildTabEmbed(guild, activeTab, config, vConf, wConf, isLockdown) {
                 { name: isEn ? '🔒 Emergency Lockdown' : '🔒 Confinement d\'urgence (Lockdown)', value: `│ ${lockLabel}`, inline: false },
                 { name: isEn ? '🛡️ Staff Alerts' : '🛡️ Alertes Staff & Hiérarchie', value: `│ ${alertsLabel}`, inline: false }
             );
-    } 
+    }
     else if (activeTab === 'utilitaires') {
         const ticketLabel = config.ticketCategory ? `<#${config.ticketCategory}>` : (isEn ? '🔴 Not configured' : '🔴 Non configurée');
+        const supportRoleLabel = config.supportRole ? `<@&${config.supportRole}>` : (isEn ? '⚪ Optional (Staff with Manage Channels)' : '⚪ Optionnel (Staff avec Gérer les salons)');
 
         embed
             .setTitle(isEn ? '⚙️ Configuration - Utilities' : '⚙️ Configuration - Utilitaires')
             .setDescription(
                 isEn
-                    ? '**ShieldGuard v1.0**\n\nAuxiliary modules, ticket support system, and global presets.\nAll changes apply immediately.'
-                    : '**ShieldGuard v1.0**\n\nModules annexes, gestion des tickets et raccourcis de configuration globale.\nTout changement s\'applique immédiatement.'
+                    ? `**${BOT_VERSION}**\n\nTicketing support modules, verification gateway deployment, and 1-click security presets.\nAll changes apply immediately.`
+                    : `**${BOT_VERSION}**\n\nModules de billetterie support, déploiement du portail Captcha et raccourcis de sécurité globale.\nTout changement s'applique immédiatement.`
             )
             .addFields(
                 { name: isEn ? '🎫 Ticket Category' : '🎫 Catégorie Système de Tickets', value: `│ ${ticketLabel}`, inline: false },
+                { name: isEn ? '👮 Ticket Support Role' : '👮 Rôle Staff Tickets', value: `│ ${supportRoleLabel}`, inline: false },
                 { name: isEn ? '⚡ 100% Full Shield' : '⚡ Bouclier Global 100%', value: isEn ? '│ Instantly activate all shields at maximum security' : '│ Active instantanément tous les modules au maximum de sécurité', inline: false },
-                { name: isEn ? '🚀 Interactive Captcha Panel' : '🚀 Panneau Captcha Interactif', value: isEn ? '│ Deploy the interactive button panel into a channel' : '│ Déployer l\'embed interactif avec bouton dans un salon', inline: false },
+                { name: isEn ? '🚀 Interactive Captcha Panel' : '🚀 Panneau Captcha Interactif', value: isEn ? '│ Deploy the interactive verification panel into a channel' : '│ Déployer le portail de vérification interactif dans un salon', inline: false },
                 { name: isEn ? '🔄 Reset Settings' : '🔄 Réinitialisation', value: isEn ? '│ Restore all default recommended security presets' : '│ Restaure tous les paramètres recommandés par défaut', inline: false }
             );
     }
@@ -168,7 +174,7 @@ function buildRowTabs(activeTab, isEn = false) {
             .setStyle(activeTab === 'arrivees' ? ButtonStyle.Primary : ButtonStyle.Secondary),
         new ButtonBuilder()
             .setCustomId('tab_protection')
-            .setLabel(isEn ? '📁 Protection' : '📁 Protection')
+            .setLabel('📁 Protection')
             .setStyle(activeTab === 'protection' ? ButtonStyle.Primary : ButtonStyle.Secondary),
         new ButtonBuilder()
             .setCustomId('tab_moderation')
@@ -191,7 +197,7 @@ function buildRowModifier(activeTab, isEn = false) {
     if (activeTab === 'general') {
         row.addComponents(
             new ButtonBuilder().setCustomId('edit_langue').setLabel(`🔤 ${modLabel}`).setStyle(ButtonStyle.Primary),
-            new ButtonBuilder().setCustomId('edit_commandes').setLabel(`↳ ${modLabel}`).setStyle(ButtonStyle.Primary),
+            new ButtonBuilder().setCustomId('edit_nightmode').setLabel(isEn ? '🌙 Night Mode' : '🌙 Mode Nuit').setStyle(ButtonStyle.Primary),
             new ButtonBuilder().setCustomId('edit_perms').setLabel(`🔑 ${modLabel}`).setStyle(ButtonStyle.Primary),
             new ButtonBuilder().setCustomId('edit_fuseau').setLabel(`🕒 ${modLabel}`).setStyle(ButtonStyle.Primary)
         );
@@ -204,10 +210,10 @@ function buildRowModifier(activeTab, isEn = false) {
         );
     } else if (activeTab === 'protection') {
         row.addComponents(
-            new ButtonBuilder().setCustomId('edit_antiraid').setLabel(isEn ? '🚨 Anti-Raid' : '🚨 Anti-Raid').setStyle(ButtonStyle.Primary),
+            new ButtonBuilder().setCustomId('edit_antiraid').setLabel('🚨 Anti-Raid').setStyle(ButtonStyle.Primary),
             new ButtonBuilder().setCustomId('edit_antilink').setLabel(isEn ? '🔗 Links' : '🔗 Liens').setStyle(ButtonStyle.Primary),
-            new ButtonBuilder().setCustomId('edit_antispam').setLabel(isEn ? '📢 Spam' : '📢 Spam').setStyle(ButtonStyle.Primary),
-            new ButtonBuilder().setCustomId('edit_antibot').setLabel(isEn ? '🤖 Bot/Nuke' : '🤖 Bot/Nuke').setStyle(ButtonStyle.Primary),
+            new ButtonBuilder().setCustomId('edit_antispam').setLabel('📢 Spam').setStyle(ButtonStyle.Primary),
+            new ButtonBuilder().setCustomId('edit_antibot').setLabel('🤖 Bot/Nuke').setStyle(ButtonStyle.Primary),
             new ButtonBuilder().setCustomId('edit_honeypot').setLabel(isEn ? '🍯 Honeypot' : '🍯 Pot de Miel').setStyle(ButtonStyle.Primary)
         );
     } else if (activeTab === 'moderation') {
@@ -219,10 +225,11 @@ function buildRowModifier(activeTab, isEn = false) {
         );
     } else if (activeTab === 'utilitaires') {
         row.addComponents(
-            new ButtonBuilder().setCustomId('edit_tickets').setLabel(isEn ? '🎫 Tickets' : '🎫 Modifier').setStyle(ButtonStyle.Primary),
-            new ButtonBuilder().setCustomId('edit_shield').setLabel(isEn ? '⚡ 100% Shield' : '⚡ 100% Shield').setStyle(ButtonStyle.Primary),
-            new ButtonBuilder().setCustomId('edit_deploy').setLabel(isEn ? '🚀 Deploy' : '🚀 Déployer').setStyle(ButtonStyle.Primary),
-            new ButtonBuilder().setCustomId('edit_reset').setLabel(isEn ? '🔄 Reset' : '🔄 Reset').setStyle(ButtonStyle.Secondary)
+            new ButtonBuilder().setCustomId('edit_tickets').setLabel(isEn ? '🎫 Category' : '🎫 Catégorie').setStyle(ButtonStyle.Primary),
+            new ButtonBuilder().setCustomId('edit_support_role').setLabel(isEn ? '👮 Staff Role' : '👮 Rôle Staff').setStyle(ButtonStyle.Primary),
+            new ButtonBuilder().setCustomId('edit_shield').setLabel('⚡ 100% Shield').setStyle(ButtonStyle.Success),
+            new ButtonBuilder().setCustomId('edit_deploy').setLabel(isEn ? '🚀 Captcha' : '🚀 Captcha').setStyle(ButtonStyle.Primary),
+            new ButtonBuilder().setCustomId('edit_reset').setLabel('🔄 Reset').setStyle(ButtonStyle.Secondary)
         );
     }
 
@@ -259,7 +266,7 @@ module.exports = {
         })
         .setDefaultMemberPermissions(PermissionFlagsBits.Administrator),
 
-    async execute(interaction, client) {
+    async execute(interaction) {
         const guild = interaction.guild;
         let activeTab = 'general';
         let currentPicker = null;
@@ -268,7 +275,7 @@ module.exports = {
             const config = getConfig(guild.id) || {};
             const vConf = await vEngine.getConfig(guild.id);
             const wConf = welcomeConfig.get(guild.id) || {};
-            const isLockdown = Boolean(lockdownStore.load()[guild.id]);
+            const isLockdown = lockdownStore.isLocked(guild.id);
             return { config, vConf, wConf, isLockdown };
         };
 
@@ -288,6 +295,12 @@ module.exports = {
                     new RoleSelectMenuBuilder()
                         .setCustomId('picker_role')
                         .setPlaceholder(isEn ? '🏷️ Select verified member role...' : '🏷️ Sélectionner le rôle membre vérifié...')
+                ));
+            } else if (currentPicker === 'support_role') {
+                components.push(new ActionRowBuilder().addComponents(
+                    new RoleSelectMenuBuilder()
+                        .setCustomId('picker_support_role')
+                        .setPlaceholder(isEn ? '👮 Select ticket staff support role...' : '👮 Sélectionner le rôle staff pour les tickets...')
                 ));
             } else if (currentPicker === 'bienvenue') {
                 components.push(new ActionRowBuilder().addComponents(
@@ -345,8 +358,12 @@ module.exports = {
 
         collector.on('collect', async (i) => {
             if (i.user.id !== interaction.user.id) {
+                const cfg = getConfig(guild.id) || {};
+                const isEn = cfg.lang === 'en';
                 return i.reply({
-                    content: "❌ Seul l'administrateur ayant ouvert ce panneau peut l'utiliser.",
+                    content: isEn
+                        ? "❌ Only the administrator who opened this panel can interact with it."
+                        : "❌ Seul l'administrateur ayant ouvert ce panneau peut l'utiliser.",
                     ephemeral: true
                 }).catch(() => { });
             }
@@ -395,10 +412,19 @@ module.exports = {
                     .setValue(String(config.raidThreshold || 6))
                     .setRequired(false);
 
+                const inputRaidAction = new TextInputBuilder()
+                    .setCustomId('modal_raid_action')
+                    .setLabel(isEn ? 'Anti-Raid Action (timeout / kick / lockdown)' : 'Action Anti-Raid (timeout / kick / lockdown)')
+                    .setStyle(TextInputStyle.Short)
+                    .setPlaceholder('timeout')
+                    .setValue(String(config.raidAction || 'timeout'))
+                    .setRequired(false);
+
                 modal.addComponents(
                     new ActionRowBuilder().addComponents(inputWelcome),
                     new ActionRowBuilder().addComponents(inputLeave),
-                    new ActionRowBuilder().addComponents(inputRaid)
+                    new ActionRowBuilder().addComponents(inputRaid),
+                    new ActionRowBuilder().addComponents(inputRaidAction)
                 );
 
                 await i.showModal(modal);
@@ -412,6 +438,7 @@ module.exports = {
                     const newW = submitted.fields.getTextInputValue('modal_welcome').trim();
                     const newL = submitted.fields.getTextInputValue('modal_leave').trim();
                     const newR = parseInt(submitted.fields.getTextInputValue('modal_raid').trim(), 10);
+                    const newAction = submitted.fields.getTextInputValue('modal_raid_action').trim().toLowerCase();
 
                     const currW = welcomeConfig.get(guild.id) || {};
                     welcomeConfig.set(guild.id, {
@@ -422,6 +449,9 @@ module.exports = {
 
                     if (!isNaN(newR) && newR >= 2 && newR <= 30) {
                         updateConfig(guild.id, 'raidThreshold', newR);
+                    }
+                    if (['timeout', 'kick', 'lockdown'].includes(newAction)) {
+                        updateConfig(guild.id, 'raidAction', newAction);
                     }
 
                     const nextView = await renderView();
@@ -439,25 +469,25 @@ module.exports = {
             // 3. BOUTONS MODIFIER - ONGLET GÉNÉRAL
             if (id === 'edit_langue') {
                 const cfg = getConfig(guild.id) || {};
-                const currentLang = cfg.lang || 'fr';
-                const nextLang = currentLang === 'en' ? 'fr' : 'en';
+                const nextLang = cfg.lang === 'en' ? 'fr' : 'en';
                 setLanguage(guild.id, nextLang);
                 currentPicker = null;
-            } else if (id === 'edit_commandes') {
-                const cfg = getConfig(guild.id);
-                updateConfig(guild.id, 'messageCommands', !cfg.messageCommands);
+            } else if (id === 'edit_nightmode') {
+                const cfg = getConfig(guild.id) || {};
+                const nextMode = !cfg.nightMode ? 'auto' : (cfg.nightMode === 'auto' ? true : false);
+                updateConfig(guild.id, 'nightMode', nextMode);
                 currentPicker = null;
             } else if (id === 'edit_perms') {
                 const cfg = getConfig(guild.id) || {};
                 const isEn = (cfg.lang === 'en');
                 return await i.reply({
                     content: isEn
-                        ? '🔑 **ShieldGuard Permissions :**\n• Only server Administrators have access to this dashboard.\n• All operations are secured via Discord native Slash Commands.'
+                        ? '🔑 **ShieldGuard Permissions:**\n• Only server Administrators have access to this dashboard.\n• All operations are secured via Discord native Slash Commands.'
                         : '🔑 **Permissions ShieldGuard :**\n• Seuls les administrateurs ont accès au panneau de commande.\n• Toutes les interactions sont gérées par les Slash Commands sécurisées de Discord.',
                     ephemeral: true
                 }).catch(() => { });
             } else if (id === 'edit_fuseau') {
-                const list = ['UTC+0', 'UTC+1', 'UTC+2', 'UTC-5 (EST)'];
+                const list = ['UTC+0', 'UTC+1 (Paris)', 'UTC+2', 'UTC-5 (EST)'];
                 const cfg = getConfig(guild.id);
                 const idx = list.indexOf(cfg.timezone || 'UTC+0');
                 updateConfig(guild.id, 'timezone', list[(idx + 1) % list.length]);
@@ -487,17 +517,17 @@ module.exports = {
                 currentPicker = null;
             } else if (id === 'edit_antilink') {
                 const cfg = getConfig(guild.id);
-                updateConfig(guild.id, 'antiLink', cfg.antiLink === false ? true : false);
+                updateConfig(guild.id, 'antiLink', cfg.antiLink === false);
                 currentPicker = null;
             } else if (id === 'edit_antispam') {
                 const cfg = getConfig(guild.id);
-                const n = cfg.antiSpam === false ? true : false;
+                const n = cfg.antiSpam === false;
                 updateConfig(guild.id, 'antiSpam', n);
                 updateConfig(guild.id, 'antiMention', n);
                 currentPicker = null;
             } else if (id === 'edit_antibot') {
                 const cfg = getConfig(guild.id);
-                const n = cfg.antiBot === false ? true : false;
+                const n = (cfg.antiBot === false || cfg.antiNuke === false);
                 updateConfig(guild.id, 'antiBot', n);
                 updateConfig(guild.id, 'antiNuke', n);
                 currentPicker = null;
@@ -513,34 +543,23 @@ module.exports = {
                 updateConfig(guild.id, 'warnTiers', cfg.warnTiers === 'strict' ? 'standard' : 'strict');
                 currentPicker = null;
             } else if (id === 'edit_lockdown') {
-                const data = lockdownStore.load();
-                if (data[guild.id]) {
-                    for (const ch of guild.channels.cache.values()) {
-                        if (ch.type === ChannelType.GuildText) {
-                            await ch.permissionOverwrites.edit(guild.roles.everyone, { SendMessages: null }).catch(() => { });
-                        }
-                    }
-                    delete data[guild.id];
-                    lockdownStore.save(data);
+                if (lockdownStore.isLocked(guild.id)) {
+                    await lockdownStore.unlockGuild(guild);
                 } else {
-                    data[guild.id] = {};
-                    for (const ch of guild.channels.cache.values()) {
-                        if (ch.type === ChannelType.GuildText) {
-                            await ch.permissionOverwrites.edit(guild.roles.everyone, { SendMessages: false }).catch(() => { });
-                        }
-                    }
-                    lockdownStore.save(data);
+                    await lockdownStore.lockGuild(guild);
                 }
                 currentPicker = null;
             } else if (id === 'edit_alerts') {
                 const cfg = getConfig(guild.id);
-                updateConfig(guild.id, 'staffAlerts', cfg.staffAlerts === false ? true : false);
+                updateConfig(guild.id, 'staffAlerts', cfg.staffAlerts === false);
                 currentPicker = null;
             }
 
             // 7. BOUTONS MODIFIER - ONGLET UTILITAIRES
             else if (id === 'edit_tickets') {
                 currentPicker = currentPicker === 'tickets' ? null : 'tickets';
+            } else if (id === 'edit_support_role') {
+                currentPicker = currentPicker === 'support_role' ? null : 'support_role';
             } else if (id === 'edit_shield') {
                 updateConfig(guild.id, 'antiRaid', true);
                 updateConfig(guild.id, 'antiBot', true);
@@ -568,7 +587,9 @@ module.exports = {
                 updateConfig(guild.id, 'antiSpam', true);
                 updateConfig(guild.id, 'antiMention', true);
                 updateConfig(guild.id, 'raidThreshold', 6);
+                updateConfig(guild.id, 'raidAction', 'timeout');
                 updateConfig(guild.id, 'warnTiers', 'standard');
+                updateConfig(guild.id, 'nightMode', false);
                 currentPicker = null;
             }
 
@@ -576,6 +597,9 @@ module.exports = {
             else if (id === 'picker_role' && i.values?.length) {
                 updateConfig(guild.id, 'verifiedRole', i.values[0]);
                 await vEngine.saveConfig(guild.id, { roleId: i.values[0], enabled: true });
+                currentPicker = null;
+            } else if (id === 'picker_support_role' && i.values?.length) {
+                updateConfig(guild.id, 'supportRole', i.values[0]);
                 currentPicker = null;
             } else if (id === 'picker_bienvenue' && i.values?.length) {
                 const existing = welcomeConfig.get(guild.id) || {};
@@ -603,7 +627,6 @@ module.exports = {
                 currentPicker = null;
             }
 
-            // Mise à jour immédiate du panneau sans renvoyer de nouveau message
             const nextView = await renderView();
             return await i.update(nextView).catch(() => { });
         });

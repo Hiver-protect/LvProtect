@@ -7,8 +7,7 @@ const {
     EmbedBuilder, 
     ActionRowBuilder, 
     ButtonBuilder, 
-    ButtonStyle,
-    PermissionsBitField 
+    ButtonStyle
 } = require('discord.js');
 const fs = require('fs');
 const path = require('path');
@@ -17,7 +16,6 @@ const INFO_CHANNEL_ID = process.env.INFO_CHANNEL_ID || "1577049234497216536";
 const STORAGE_FILE = path.join(process.cwd(), 'data', 'bot_info_storage.json');
 const SUPPORT_URL = "https://discord.gg/xzFhXQU9WR";
 const DOCS_URL = "https://discord.gg/xzFhXQU9WR";
-const GITHUB_URL = "https://github.com/Hiver-protect/LvProtect";
 const RED_ACCENT = 0xED4245;
 
 const log = (m) => console.log(`\x1b[36m[BOT-INFO]\x1b[0m ${m}`);

@@ -2,30 +2,35 @@ const { Events, EmbedBuilder } = require('discord.js');
 const antiraid = require('../modules/antiraid');
 const welcomeConfig = require('../modules/welcomeConfig');
 const { getConfig } = require('../modules/guildConfig');
+const { getLanguage } = require('../modules/i18n');
 
 module.exports = {
     name: Events.GuildMemberAdd,
 
     async execute(member, client) {
         try {
-            // 1. Analyse Anti-Raid et Anti-Bot en temps réel
-            await antiraid.handleMemberJoin(member, client);
+            // 1. Analyse Anti-Raid, Âge de Compte et Anti-Bot en temps réel
+            const joinResult = await antiraid.handleMemberJoin(member, client);
+            if (joinResult?.blocked) return; // Membre expulsé par la sécurité -> on stoppe accueil & autorôles
+
+            const guild = member.guild;
+            const isEn = getLanguage(guild.id) === 'en';
 
             // 2. Attribution automatique des rôles (Auto-Roles)
             try {
-                const gConf = getConfig(member.guild.id) || {};
+                const gConf = getConfig(guild.id) || {};
                 const autoroles = gConf.autoroles || {};
-                const me = member.guild.members.me;
+                const me = guild.members.me;
 
-                const targetRoleIds = member.user.bot 
+                const targetRoleIds = member.user.bot
                     ? (autoroles.bots || [])
                     : (autoroles.members || []);
 
                 if (targetRoleIds.length > 0 && me) {
                     for (const roleId of targetRoleIds) {
-                        const role = member.guild.roles.cache.get(roleId);
+                        const role = guild.roles.cache.get(roleId);
                         if (role && me.roles.highest.position > role.position && !role.managed) {
-                            await member.roles.add(role, "Attribution automatique à l'arrivée (Auto-role)").catch(() => {});
+                            await member.roles.add(role, "[ShieldGuard] Auto-role on join").catch(() => {});
                         }
                     }
                 }
@@ -33,33 +38,33 @@ module.exports = {
                 console.error("Erreur attribution auto-roles:", aErr.message);
             }
 
-            // 3. Message de bienvenue professionnel & soigné
-            const wConf = welcomeConfig.get(member.guild.id);
+            // 3. Message de bienvenue bilingue adapté à la langue du serveur
+            const wConf = welcomeConfig.get(guild.id);
             if (wConf && wConf.channelId && wConf.enabled !== false) {
-                const wChannel = member.guild.channels.cache.get(wConf.channelId);
+                const wChannel = guild.channels.cache.get(wConf.channelId);
                 if (wChannel && wChannel.isTextBased()) {
-                    const welcomeText = (wConf.message || 
-                        "👋 **Bienvenue {user} sur {server} !**\n" +
-                        "Nous sommes ravis de t'accueillir parmi nous. N'hésite pas à lire les règles et à explorer les salons.\n\n" +
-                        "*Welcome {user} to **{server}**! We are glad to have you with us.*"
-                    )
+                    const defaultWelcome = isEn
+                        ? "👋 **Welcome {user} to {server}!**\nWe are glad to have you with us. Please read the rules and enjoy the community."
+                        : "👋 **Bienvenue {user} sur {server} !**\nNous sommes ravis de t'accueillir parmi nous. N'hésite pas à lire les règles et à explorer les salons.";
+
+                    const welcomeText = (wConf.message || defaultWelcome)
                         .replace(/{user}/g, `<@${member.id}>`)
                         .replace(/{username}/g, member.user.username)
                         .replace(/{tag}/g, member.user.tag)
-                        .replace(/{server}/g, member.guild.name)
-                        .replace(/{count}/g, member.guild.memberCount);
+                        .replace(/{server}/g, guild.name)
+                        .replace(/{count}/g, guild.memberCount);
 
                     const welcomeEmbed = new EmbedBuilder()
-                        .setColor(wConf.color || '#5865F2')
-                        .setTitle(`✨ Nouveau Membre • Welcome to ${member.guild.name} !`)
+                        .setColor(wConf.color || 0xED4245)
+                        .setTitle(isEn ? `✨ New Member • Welcome to ${guild.name}!` : `✨ Nouveau Membre • Bienvenue sur ${guild.name} !`)
                         .setDescription(welcomeText)
                         .setThumbnail(member.user.displayAvatarURL({ dynamic: true, size: 256 }))
                         .addFields(
-                            { name: "👤 Utilisateur", value: `${member.user.tag} (\`${member.id}\`)`, inline: true },
-                            { name: "📅 Création compte", value: `<t:${Math.floor(member.user.createdTimestamp / 1000)}:R>`, inline: true },
-                            { name: "📈 Compteur", value: `**#${member.guild.memberCount}** membres`, inline: true }
+                            { name: isEn ? "👤 User" : "👤 Utilisateur", value: `${member.user.tag} (\`${member.id}\`)`, inline: true },
+                            { name: isEn ? "📅 Account Created" : "📅 Création compte", value: `<t:${Math.floor(member.user.createdTimestamp / 1000)}:R>`, inline: true },
+                            { name: isEn ? "📈 Member Count" : "📈 Compteur", value: `**#${guild.memberCount}** ${isEn ? 'members' : 'membres'}`, inline: true }
                         )
-                        .setFooter({ text: `${member.guild.name} • Bienvenue`, iconURL: member.guild.iconURL({ dynamic: true }) })
+                        .setFooter({ text: `${guild.name} • ${isEn ? 'Welcome' : 'Bienvenue'}`, iconURL: guild.iconURL({ dynamic: true }) })
                         .setTimestamp();
 
                     if (wConf.image) {
@@ -70,15 +75,17 @@ module.exports = {
                 }
             }
 
-            // 4. Déclenchement de la vérification Captcha si configurée
-            try {
-                const vEngine = require('../modules/verificationEngine');
-                const vConf = await vEngine.getConfig(member.guild.id);
-                if (vConf && vConf.enabled && vConf.roleId) {
-                    await vEngine.startVerification(member, null);
+            // 4. Déclenchement de la vérification Captcha automatique si configurée en mode DM
+            if (!member.user.bot) {
+                try {
+                    const vEngine = require('../modules/verificationEngine');
+                    const vConf = await vEngine.getConfig(guild.id);
+                    if (vConf && vConf.enabled && vConf.roleId && vConf.mode === 'DM') {
+                        await vEngine.startVerification(member, null);
+                    }
+                } catch (vErr) {
+                    console.error("Erreur vérification automatique:", vErr.message);
                 }
-            } catch (vErr) {
-                console.error("Erreur vérification automatique:", vErr.message);
             }
 
         } catch (err) {

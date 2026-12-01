@@ -94,7 +94,7 @@ function startAutoUpdate(client) {
 
     log.ok(`Veille active (${CONFIG.interval / 1000}s) sur la branche [${CONFIG.branch}]`);
 
-    setInterval(async () => {
+    const timer = setInterval(async () => {
         if (isUpdating) return;
 
         const hasUpdate = await checkForUpdates();
@@ -103,6 +103,7 @@ function startAutoUpdate(client) {
             await performUpdate(client);
         }
     }, CONFIG.interval);
+    if (client?._intervals) client._intervals.add(timer);
 }
 
 module.exports = { 

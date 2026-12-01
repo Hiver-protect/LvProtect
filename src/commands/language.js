@@ -108,38 +108,14 @@ module.exports = {
             });
         }
 
-        // --- SUBCOMMAND: CURRENT ou SANS SOUS-COMMANDE -> PANEL INTERACTIF ---
+        // --- SUBCOMMAND: CURRENT ou SANS SOUS-COMMANDE -> PANEL INTERACTIF PERSISTANT ---
         const embed = buildLanguageEmbed(guild);
         const row = buildLanguageButtons(guild);
 
-        const reply = await interaction.reply({
+        return await interaction.reply({
             embeds: [embed],
             components: [row],
             ephemeral: true
-        });
-
-        const collector = reply.createMessageComponentCollector({
-            time: 10 * 60 * 1000
-        });
-
-        collector.on('collect', async (i) => {
-            if (i.user.id !== interaction.user.id) {
-                return i.reply({ content: "❌ Seul l'administrateur peut modifier la langue.", ephemeral: true }).catch(() => {});
-            }
-
-            if (i.customId === 'btn_lang_fr') {
-                setLanguage(guild.id, 'fr');
-            } else if (i.customId === 'btn_lang_en') {
-                setLanguage(guild.id, 'en');
-            }
-
-            const updatedEmbed = buildLanguageEmbed(guild);
-            const updatedRow = buildLanguageButtons(guild);
-
-            await i.update({
-                embeds: [updatedEmbed],
-                components: [updatedRow]
-            }).catch(() => {});
         });
     },
 

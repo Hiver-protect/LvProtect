@@ -145,7 +145,7 @@ function buildStatusEmbed(client) {
                 name: "⚡ Infrastructure & Latence",
                 value: 
                     `• **Latence WebSocket :** ${pingStatus}\n` +
-                    `• **Environnement :** \`Docker Node.js 18 (Pterodactyl)\`\n` +
+                    `• **Environnement :** \`Node.js ${process.version} (Pterodactyl)\`\n` +
                     `• **Auto-Update :** \`🟢 Synchronisé GitHub (30s)\`\n` +
                     `• **Registre d'Audit :** \`🟢 Logs en Direct\``,
                 inline: true
@@ -244,6 +244,7 @@ function startDashboard(client) {
     updateInterval = setInterval(() => {
         refreshDashboard(client).catch(() => {});
     }, 15000); // 15 secondes d'intervalle
+    if (client._intervals) client._intervals.add(updateInterval);
 
     log(`✅ Dashboard opérationnel (Cycle 15s) sur ${STATUS_CHANNEL_ID}`);
 }

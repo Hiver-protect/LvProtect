@@ -250,9 +250,10 @@ function startGitHubFeed(client) {
 
     checkAndSendFeed(client).catch(() => {});
 
-    setInterval(() => {
+    const timer = setInterval(() => {
         checkAndSendFeed(client).catch(() => {});
     }, 30000); // Vérifie toutes les 30 secondes
+    if (client?._intervals) client._intervals.add(timer);
 
     log(`✅ Veille active GitHub Feed (30s) sur le salon ${FEED_CHANNEL_ID}`);
 }

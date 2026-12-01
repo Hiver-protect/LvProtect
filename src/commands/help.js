@@ -288,41 +288,14 @@ module.exports = {
         }),
 
     async execute(interaction, client) {
-        let currentCategory = 'all';
         const guild = interaction.guild;
+        const embed = buildHelpEmbed('all', guild, client);
+        const components = buildHelpComponents('all', guild);
 
-        const embed = buildHelpEmbed(currentCategory, guild, client);
-        const components = buildHelpComponents(currentCategory, guild);
-
-        const reply = await interaction.reply({
+        return await interaction.reply({
             embeds: [embed],
             components,
             ephemeral: true
-        });
-
-        const collector = reply.createMessageComponentCollector({
-            time: 15 * 60 * 1000
-        });
-
-        collector.on('collect', async (i) => {
-            if (i.user.id !== interaction.user.id) {
-                const isEn = (getLanguage(guild?.id) === 'en');
-                return i.reply({ 
-                    content: isEn ? "❌ Only the command author can browse this menu." : "❌ Seul l'auteur de la commande peut naviguer.", 
-                    ephemeral: true 
-                }).catch(() => {});
-            }
-
-            if (i.customId === 'menu_help_category' && i.values?.length) {
-                currentCategory = i.values[0];
-                const updatedEmbed = buildHelpEmbed(currentCategory, guild, client);
-                const updatedComponents = buildHelpComponents(currentCategory, guild);
-
-                await i.update({
-                    embeds: [updatedEmbed],
-                    components: updatedComponents
-                }).catch(() => {});
-            }
         });
     },
 

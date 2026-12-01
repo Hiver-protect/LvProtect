@@ -1,15 +1,25 @@
-// Gestion avancée et ultra-performante de la configuration par serveur avec cache mémoire
+/**
+ * @file guildConfig.js
+ * @description Gestion avancée et ultra-performante de la configuration par serveur avec cache mémoire et écritures atomiques.
+ */
+
 const fs = require('fs');
 const path = require('path');
 
 const configPath = path.join(process.cwd(), 'data', 'config.json');
 
-// Cache mémoire pour des lectures ultra-rapides sans I/O bloquant
+// Cache mémoire pour des lectures instantanées sans I/O bloquant
 let configCache = null;
+
+// Regex détectant exclusivement une mention Discord (<#ID>, <@ID>, <@!ID>, <@&ID>)
+const DISCORD_MENTION_REGEX = /^<(?:#|@!?|@&)(\d{17,20})>$/;
 
 function cleanId(val) {
     if (typeof val === 'string') {
-        return val.replace(/^[<#@&!]+|[>]+$/g, '').trim();
+        const trimmed = val.trim();
+        const match = trimmed.match(DISCORD_MENTION_REGEX);
+        if (match) return match[1];
+        return trimmed;
     }
     return val;
 }
@@ -25,6 +35,16 @@ function sanitizeConfig(cfg) {
     return sanitized;
 }
 
+function atomicWriteJson(filePath, data) {
+    const dir = path.dirname(filePath);
+    if (!fs.existsSync(dir)) {
+        fs.mkdirSync(dir, { recursive: true });
+    }
+    const tmpPath = `${filePath}.${process.pid}.tmp`;
+    fs.writeFileSync(tmpPath, JSON.stringify(data, null, 2), 'utf8');
+    fs.renameSync(tmpPath, filePath);
+}
+
 function loadConfigs() {
     if (configCache !== null) return configCache;
     try {
@@ -33,7 +53,7 @@ function loadConfigs() {
             fs.mkdirSync(dir, { recursive: true });
         }
         if (!fs.existsSync(configPath)) {
-            fs.writeFileSync(configPath, '{}', 'utf8');
+            atomicWriteJson(configPath, {});
             configCache = {};
             return configCache;
         }
@@ -53,22 +73,20 @@ function loadConfigs() {
 
 function saveConfigs(data) {
     try {
-        const dir = path.dirname(configPath);
-        if (!fs.existsSync(dir)) {
-            fs.mkdirSync(dir, { recursive: true });
-        }
-        fs.writeFileSync(configPath, JSON.stringify(data, null, 2), 'utf8');
+        atomicWriteJson(configPath, data);
     } catch (err) {
         console.error("❌ Erreur lors de l'enregistrement de config.json:", err.message);
     }
 }
 
 function getConfig(guildId) {
+    if (!guildId) return {};
     const data = loadConfigs();
     return data[guildId] || {};
 }
 
 function setConfig(guildId, config) {
+    if (!guildId) return {};
     const data = loadConfigs();
     data[guildId] = sanitizeConfig(config);
     configCache = data;
@@ -77,6 +95,7 @@ function setConfig(guildId, config) {
 }
 
 function updateConfig(guildId, key, value) {
+    if (!guildId) return {};
     const data = loadConfigs();
     if (!data[guildId]) data[guildId] = {};
     data[guildId][key] = cleanId(value);
@@ -85,9 +104,10 @@ function updateConfig(guildId, key, value) {
     return data[guildId];
 }
 
-module.exports = { 
-    getConfig, 
-    setConfig, 
+module.exports = {
+    getConfig,
+    setConfig,
     updateConfig,
-    cleanId 
+    cleanId,
+    atomicWriteJson
 };

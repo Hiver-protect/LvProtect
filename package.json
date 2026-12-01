@@ -1,7 +1,7 @@
 {
-  "name": "bot-protect-lv",
-  "version": "1.0.0",
-  "description": "Bot Discord avancé : anti-raid, tickets, vérification, rôles automatiques, logs.",
+  "name": "shieldguard-bot",
+  "version": "2.0.0",
+  "description": "ShieldGuard — Bot Discord de sécurité proactive 24/7 : anti-raid, anti-nuke, captcha visuel, honeypot, modération, tickets et multilangue FR/EN.",
   "main": "src/index.js",
   "scripts": {
     "start": "node src/index.js",

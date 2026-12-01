@@ -172,8 +172,10 @@ module.exports = {
             updateConfig(guild.id, 'antiRaid', true);
             updateConfig(guild.id, 'raidThreshold', 4); // Strict threshold
             updateConfig(guild.id, 'antiBot', true);
+            updateConfig(guild.id, 'antiNuke', true);
             updateConfig(guild.id, 'antiLink', true);
             updateConfig(guild.id, 'antiSpam', true);
+            updateConfig(guild.id, 'antiMention', true);
             updateConfig(guild.id, 'warnTiers', 'strict');
             updateConfig(guild.id, 'nightMode', 'auto');
 

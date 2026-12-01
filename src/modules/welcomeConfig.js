@@ -1,38 +1,44 @@
+/**
+ * @file welcomeConfig.js
+ * @description Configuration des messages de bienvenue et départs avec cache mémoire et écritures atomiques.
+ */
+
 const fs = require('fs');
 const path = require('path');
+const { atomicWriteJson } = require('./guildConfig');
 
 const dataDir = path.join(process.cwd(), 'data');
 const file = path.join(dataDir, 'welcome.json');
 
-function ensureDir() {
-    if (!fs.existsSync(dataDir)) {
-        fs.mkdirSync(dataDir, { recursive: true });
-    }
-}
+let cache = null;
 
 function load() {
+    if (cache !== null) return cache;
     try {
-        ensureDir();
         if (!fs.existsSync(file)) {
-            fs.writeFileSync(file, '{}', 'utf-8');
-            return {};
+            atomicWriteJson(file, {});
+            cache = {};
+            return cache;
         }
-        return JSON.parse(fs.readFileSync(file, 'utf-8') || '{}');
+        cache = JSON.parse(fs.readFileSync(file, 'utf-8') || '{}');
+        return cache;
     } catch {
-        return {};
+        cache = {};
+        return cache;
     }
 }
 
 function save(data) {
     try {
-        ensureDir();
-        fs.writeFileSync(file, JSON.stringify(data, null, 2), 'utf-8');
+        cache = data;
+        atomicWriteJson(file, data);
     } catch (e) {
-        console.error("Erreur save welcomeConfig:", e);
+        console.error("❌ Erreur save welcomeConfig:", e.message);
     }
 }
 
 function get(guildId) {
+    if (!guildId) return {};
     const data = load();
     return data[guildId] || {
         channelId: null,

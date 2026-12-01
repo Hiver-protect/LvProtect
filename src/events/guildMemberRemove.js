@@ -1,31 +1,32 @@
 const { Events, EmbedBuilder } = require('discord.js');
 const welcomeConfig = require('../modules/welcomeConfig');
+const { getLanguage } = require('../modules/i18n');
 
 module.exports = {
     name: Events.GuildMemberRemove,
 
-    async execute(member, client) {
+    async execute(member) {
         try {
             const guild = member.guild;
             const wConf = welcomeConfig.get(guild.id);
             if (!wConf) return;
 
-            // Détermination du salon d'envoi (salon dédié aux départs, sinon salon de bienvenue si configuré)
             const channelId = wConf.leaveChannelId || (wConf.leaveEnabled ? wConf.channelId : null);
             if (!channelId || wConf.leaveEnabled === false) return;
 
             const channel = guild.channels.cache.get(channelId);
             if (!channel || !channel.isTextBased()) return;
 
+            const isEn = getLanguage(guild.id) === 'en';
             const user = member.user;
             const joinedStamp = member.joinedTimestamp ? Math.floor(member.joinedTimestamp / 1000) : null;
             const remainingCount = guild.memberCount;
 
-            const leaveText = (wConf.leaveMessage || 
-                "👋 **{tag}** a quitté le serveur.\n" +
-                "Nous lui souhaitons une excellente continuation !\n\n" +
-                "*Goodbye {tag}! We wish you all the best.*"
-            )
+            const defaultLeave = isEn
+                ? "👋 **{tag}** has left the server.\nWe wish them all the best!"
+                : "👋 **{tag}** a quitté le serveur.\nNous lui souhaitons une excellente continuation !";
+
+            const leaveText = (wConf.leaveMessage || defaultLeave)
                 .replace(/{user}/g, user.tag)
                 .replace(/{username}/g, user.username)
                 .replace(/{tag}/g, user.tag)
@@ -34,15 +35,15 @@ module.exports = {
 
             const leaveEmbed = new EmbedBuilder()
                 .setColor(wConf.leaveColor || 0xe74c3c)
-                .setTitle(`👋 Départ d'un membre • Member Left`)
+                .setTitle(isEn ? "👋 Member Left" : "👋 Départ d'un membre")
                 .setDescription(leaveText)
                 .setThumbnail(user.displayAvatarURL({ dynamic: true, size: 256 }))
                 .addFields(
-                    { name: "👤 Membre / Member", value: `${user.tag} (\`${user.id}\`)`, inline: true },
-                    { name: "📥 Avait rejoint / Joined", value: joinedStamp ? `<t:${joinedStamp}:R>` : "Date inconnue", inline: true },
-                    { name: "📉 Membres restants", value: `**${remainingCount}** membres`, inline: true }
+                    { name: isEn ? "👤 Member" : "👤 Membre", value: `${user.tag} (\`${user.id}\`)`, inline: true },
+                    { name: isEn ? "📥 Joined" : "📥 Avait rejoint", value: joinedStamp ? `<t:${joinedStamp}:R>` : (isEn ? "Unknown" : "Date inconnue"), inline: true },
+                    { name: isEn ? "📉 Remaining" : "📉 Membres restants", value: `**${remainingCount}** ${isEn ? 'members' : 'membres'}`, inline: true }
                 )
-                .setFooter({ text: `${guild.name} • Départs`, iconURL: guild.iconURL({ dynamic: true }) })
+                .setFooter({ text: `${guild.name} • ${isEn ? 'Departures' : 'Départs'}`, iconURL: guild.iconURL({ dynamic: true }) })
                 .setTimestamp();
 
             await channel.send({ embeds: [leaveEmbed] }).catch(() => {});
