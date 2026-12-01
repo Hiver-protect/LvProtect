@@ -108,6 +108,9 @@ module.exports = {
                             Routes.applicationGuildCommands(CLIENT_ID, guild.id),
                             { body: commands }
                         );
+                        if (guilds.length > 1) {
+                            await new Promise(r => setTimeout(r, 250));
+                        }
                     } catch (err) {
                         console.error(`⚠️ Erreur sync sur ${guild.id}:`, err.message);
                     }

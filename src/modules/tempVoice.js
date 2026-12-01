@@ -1,6 +1,6 @@
 /**
  * @file tempVoice.js
- * @description Système complet de salons vocaux privés automatiques (Join-to-Create) avec anti-spam, panneau interactif (Lock, Hide, Rename, Limit, Permit, Kick, Transfer, Claim) et auto-suppression.
+ * @description Système complet et ultra-fiable de salons vocaux privés automatiques (Join-to-Create) avec auto-détection Hub, panneau permanent + chat vocal, 10 contrôles interactifs et auto-suppression.
  */
 
 const fs = require('fs');
@@ -17,12 +17,12 @@ const {
     TextInputStyle,
     UserSelectMenuBuilder
 } = require('discord.js');
-const { getConfig, atomicWriteJson } = require('./guildConfig');
+const { getConfig, updateConfig, atomicWriteJson } = require('./guildConfig');
 const { getLanguage } = require('./i18n');
 
 const STORAGE_PATH = path.join(process.cwd(), 'data', 'temp_voice.json');
 let tempVoiceCache = null;
-const creationCooldowns = new Map(); // userId -> timestamp (Anti-spam 5s)
+const creationCooldowns = new Map(); // userId -> timestamp (Anti-spam 3s)
 
 const vcCooldownPruner = setInterval(() => {
     const now = Date.now();
@@ -31,6 +31,8 @@ const vcCooldownPruner = setInterval(() => {
     }
 }, 5 * 60 * 1000);
 if (typeof vcCooldownPruner.unref === 'function') vcCooldownPruner.unref();
+
+const log = (m) => console.log(`\x1b[36m[TEMPVOICE]\x1b[0m ${m}`);
 
 function loadStore() {
     if (tempVoiceCache !== null) return tempVoiceCache;
@@ -63,30 +65,49 @@ function isTempRoom(channelId) {
     return Boolean(store[channelId]);
 }
 
-function buildVoiceControlPanel(ownerId, isEn = false) {
+/**
+ * Détecte si un salon vocal ressemble à un salon générateur Hub (auto-récupération si config réinitialisée)
+ */
+function looksLikeHubChannel(channel) {
+    if (!channel || channel.type !== ChannelType.GuildVoice) return false;
+    const name = (channel.name || '').toLowerCase();
+    return (
+        name.startsWith('➕') ||
+        name.includes('créer un vocal') ||
+        name.includes('creer un vocal') ||
+        name.includes('create voice') ||
+        name.includes('join to create')
+    );
+}
+
+/**
+ * Construit le panneau interactif (ownerId = null pour le panneau permanent universel)
+ */
+function buildVoiceControlPanel(ownerId = null, isEn = false) {
+    const ownerLine = ownerId
+        ? (isEn ? `👑 **Room Owner :** <@${ownerId}>\n\n` : `👑 **Propriétaire du salon :** <@${ownerId}>\n\n`)
+        : (isEn ? `🎙️ **Join the Hub channel first**, then use any button below to customize your private room!\n\n` : `🎙️ **Rejoignez le salon Hub vocal**, puis utilisez les boutons ci-dessous pour gérer votre salon privé !\n\n`);
+
     const embed = new EmbedBuilder()
         .setColor(0xED4245)
-        .setTitle(isEn ? '🔊 Private Voice Control Panel' : '🔊 Panneau de Contrôle Vocal Privé')
+        .setTitle(isEn ? '🔊 Private Voice Control Panel' : '🔊 Interface de Contrôle Vocal Privé')
         .setDescription(
-            isEn
-                ? `👑 **Room Owner :** <@${ownerId}>\n\n` +
-                  `Manage your private voice room instantaneously with the buttons below:\n` +
-                  `• 🔒 **Lock / Unlock** : Block or open access to everyone\n` +
-                  `• 👻 **Hide / Show** : Make the room invisible or visible\n` +
-                  `• ✏️ **Rename & 👥 Limit** : Customize room name and max slots\n` +
-                  `• ➕ **Permit & 🚫 Kick** : Whitelist a friend or kick an intruder\n` +
+            ownerLine +
+            (isEn
+                ? `• 🔒 **Lock / 🔓 Unlock** : Block or open access to everyone\n` +
+                  `• 👻 **Hide / 👁️ Show** : Make your room invisible or visible\n` +
+                  `• ✏️ **Rename & 👥 Limit** : Customize room name and max slots (0–99)\n` +
+                  `• ➕ **Permit & 🚫 Kick** : Whitelist a friend or disconnect/block an intruder\n` +
                   `• 🔁 **Transfer & 👑 Claim** : Hand over ownership or claim an abandoned room\n\n` +
-                  `*This channel is automatically deleted when empty.*`
-                : `👑 **Propriétaire du salon :** <@${ownerId}>\n\n` +
-                  `Gérez votre salon vocal privé en direct avec les boutons ci-dessous :\n` +
-                  `• 🔒 **Verrouiller / Ouvrir** : Bloquer ou ouvrir l'accès au salon\n` +
-                  `• 👻 **Cacher / Afficher** : Rendre le salon invisible ou visible\n` +
-                  `• ✏️ **Renommer & 👥 Limite** : Modifier le nom ou le nombre max de places\n` +
-                  `• ➕ **Autoriser & 🚫 Expulser** : Inviter un ami ou exclure un intrus\n` +
+                  `*Private voice channels are automatically deleted as soon as they become empty.*`
+                : `• 🔒 **Verrouiller / 🔓 Ouvrir** : Bloquer ou ouvrir l'accès au salon\n` +
+                  `• 👻 **Cacher / 👁️ Afficher** : Rendre votre salon invisible ou visible\n` +
+                  `• ✏️ **Renommer & 👥 Limite** : Modifier le nom ou le nombre max de places (0–99)\n` +
+                  `• ➕ **Autoriser & 🚫 Expulser** : Inviter un ami ou déconnecter/bloquer un intrus\n` +
                   `• 🔁 **Transférer & 👑 Claim** : Céder la propriété ou récupérer un salon abandonné\n\n` +
-                  `*Ce salon sera supprimé automatiquement dès qu'il sera vide.*`
+                  `*Les salons vocaux privés sont supprimés automatiquement dès qu'ils sont vides.*`)
         )
-        .setFooter({ text: 'ShieldGuard TempVoice Engine' })
+        .setFooter({ text: 'ShieldGuard v5.0 • TempVoice Engine' })
         .setTimestamp();
 
     const row1 = new ActionRowBuilder().addComponents(
@@ -109,9 +130,12 @@ function buildVoiceControlPanel(ownerId, isEn = false) {
 }
 
 /**
- * Gère les entrées/sorties vocales pour créer et supprimer les salons privés automatiquement
+ * Gère les entrées/sorties vocales pour créer, déplacer et supprimer les salons privés automatiquement
  */
 async function handleVoiceStateUpdate(oldState, newState, client) {
+    // Ignore les changements de mute/casque/caméra dans le même salon
+    if (oldState.channelId === newState.channelId) return;
+
     const guild = newState.guild || oldState.guild;
     if (!guild) return;
 
@@ -119,75 +143,142 @@ async function handleVoiceStateUpdate(oldState, newState, client) {
     const store = loadStore();
 
     // 1. CRÉATION AUTOMATIQUE quand un membre rejoint le salon Hub
-    if (newState.channelId && config.voiceHubChannel && newState.channelId === config.voiceHubChannel) {
-        const member = newState.member;
-        if (member && !member.user.bot) {
-            const now = Date.now();
-            const lastCreate = creationCooldowns.get(member.id) || 0;
-            if (now - lastCreate < 5000) return; // Anti-spam 5s
-            creationCooldowns.set(member.id, now);
+    if (newState.channelId) {
+        const joinedChannel = newState.channel || guild.channels.cache.get(newState.channelId);
+        let isHub = Boolean(config.voiceHubChannel && newState.channelId === config.voiceHubChannel);
 
-            try {
-                const isEn = getLanguage(guild.id) === 'en';
-                const hubChannel = newState.channel;
-                const parentId = config.voiceCategory || hubChannel?.parentId || null;
-                const safeName = (member.displayName || member.user.username).slice(0, 24);
-                const roomName = isEn ? `🔊・${safeName}'s Room` : `🔊・Salon de ${safeName}`;
+        // Auto-récupération intelligente si le Hub configuré n'existe plus ou n'est pas enregistré
+        if (!isHub && (!config.voiceHubChannel || !guild.channels.cache.has(config.voiceHubChannel)) && looksLikeHubChannel(joinedChannel)) {
+            updateConfig(guild.id, 'voiceHubChannel', joinedChannel.id);
+            if (joinedChannel.parentId) updateConfig(guild.id, 'voiceCategory', joinedChannel.parentId);
+            isHub = true;
+            log(`🔄 Hub vocal auto-détecté et ré-associé sur ${guild.name} : ${joinedChannel.name} (${joinedChannel.id})`);
+        }
 
-                const tempChannel = await guild.channels.create({
-                    name: roomName,
-                    type: ChannelType.GuildVoice,
-                    parent: parentId,
-                    permissionOverwrites: [
-                        {
-                            id: guild.roles.everyone.id,
-                            allow: [PermissionsBitField.Flags.ViewChannel, PermissionsBitField.Flags.Connect, PermissionsBitField.Flags.Speak]
-                        },
-                        {
-                            id: member.id,
-                            allow: [
-                                PermissionsBitField.Flags.ViewChannel,
-                                PermissionsBitField.Flags.Connect,
-                                PermissionsBitField.Flags.Speak,
-                                PermissionsBitField.Flags.MoveMembers,
-                                PermissionsBitField.Flags.ManageChannels
-                            ]
-                        },
-                        {
-                            id: client.user.id,
-                            allow: [
-                                PermissionsBitField.Flags.ViewChannel,
-                                PermissionsBitField.Flags.Connect,
-                                PermissionsBitField.Flags.ManageChannels,
-                                PermissionsBitField.Flags.MoveMembers,
-                                PermissionsBitField.Flags.SendMessages
-                            ]
+        if (isHub) {
+            const member = newState.member || await guild.members.fetch(newState.id).catch(() => null);
+            if (member && !member.user.bot) {
+                const now = Date.now();
+                const lastCreate = creationCooldowns.get(member.id) || 0;
+                if (now - lastCreate >= 3000) {
+                    creationCooldowns.set(member.id, now);
+
+                    try {
+                        const isEn = getLanguage(guild.id) === 'en';
+                        const me = guild.members.me || await guild.members.fetchMe().catch(() => null);
+
+                        // Vérification sécurisée de la catégorie parente
+                        let parentId = config.voiceCategory || joinedChannel?.parentId || null;
+                        if (parentId) {
+                            const parentCat = guild.channels.cache.get(parentId);
+                            if (!parentCat || parentCat.type !== ChannelType.GuildCategory) {
+                                parentId = joinedChannel?.parentId || null;
+                            }
                         }
-                    ],
-                    reason: `[ShieldGuard TempVoice] Salon privé créé pour ${member.user.tag}`
-                });
 
-                store[tempChannel.id] = {
-                    ownerId: member.id,
-                    guildId: guild.id,
-                    createdAt: Date.now()
-                };
-                saveStore(store);
+                        const safeName = (member.displayName || member.user.username).replace(/[\r\n]/g, '').slice(0, 24) || 'User';
+                        const roomName = isEn ? `🔊・${safeName}'s Room` : `🔊・Salon de ${safeName}`;
 
-                const moved = await member.voice.setChannel(tempChannel).then(() => true).catch(() => false);
+                        // Construction sécurisée des permissions (évite toute erreur 50013 Missing Permissions)
+                        const hasAdmin = me?.permissions.has(PermissionsBitField.Flags.Administrator);
+                        const memberAllow = [
+                            PermissionsBitField.Flags.ViewChannel,
+                            PermissionsBitField.Flags.Connect,
+                            PermissionsBitField.Flags.Speak,
+                            PermissionsBitField.Flags.Stream
+                        ];
+                        if (hasAdmin || me?.permissions.has(PermissionsBitField.Flags.MoveMembers)) {
+                            memberAllow.push(PermissionsBitField.Flags.MoveMembers);
+                        }
+                        if (hasAdmin) {
+                            memberAllow.push(PermissionsBitField.Flags.ManageChannels);
+                        }
 
-                // Nettoyage immédiat si le membre a quitté avant d'être déplacé (anti salon orphelin)
-                if (!moved || !member.voice.channelId) {
-                    delete store[tempChannel.id];
-                    saveStore(store);
-                    await tempChannel.delete('[ShieldGuard TempVoice] Nettoyage salon orphelin').catch(() => {});
-                    return;
+                        const createOptions = {
+                            name: roomName,
+                            type: ChannelType.GuildVoice,
+                            permissionOverwrites: [
+                                {
+                                    id: guild.roles.everyone.id,
+                                    allow: [
+                                        PermissionsBitField.Flags.ViewChannel,
+                                        PermissionsBitField.Flags.Connect,
+                                        PermissionsBitField.Flags.Speak
+                                    ]
+                                },
+                                {
+                                    id: member.id,
+                                    allow: memberAllow
+                                },
+                                {
+                                    id: client.user.id,
+                                    allow: [
+                                        PermissionsBitField.Flags.ViewChannel,
+                                        PermissionsBitField.Flags.Connect,
+                                        PermissionsBitField.Flags.ManageChannels,
+                                        PermissionsBitField.Flags.MoveMembers,
+                                        PermissionsBitField.Flags.SendMessages,
+                                        PermissionsBitField.Flags.EmbedLinks
+                                    ]
+                                }
+                            ],
+                            reason: `[ShieldGuard TempVoice] Salon privé créé pour ${member.user.tag}`
+                        };
+                        if (parentId) createOptions.parent = parentId;
+
+                        const tempChannel = await guild.channels.create(createOptions);
+
+                        store[tempChannel.id] = {
+                            ownerId: member.id,
+                            guildId: guild.id,
+                            createdAt: Date.now()
+                        };
+                        saveStore(store);
+
+                        // Déplacement fiable du membre dans son nouveau salon privé
+                        await newState.setChannel(tempChannel, '[ShieldGuard TempVoice] Déplacement vers le salon privé')
+                            .catch(async (moveErr) => {
+                                console.error(`❌ Erreur déplacement TempVoice (${member.user.tag}):`, moveErr.message);
+                                await member.voice.setChannel(tempChannel).catch((e2) => {
+                                    console.error(`❌ Fallback setChannel échoué:`, e2.message);
+                                });
+                            });
+
+                        log(`✨ Salon privé créé et membre déplacé : ${member.user.tag} -> ${tempChannel.name} (${tempChannel.id})`);
+
+                        // Envoie le panneau interactif directement dans le chat texte du salon vocal
+                        const panel = buildVoiceControlPanel(member.id, isEn);
+                        await tempChannel.send({
+                            content: `<@${member.id}>`,
+                            ...panel,
+                            allowedMentions: { users: [member.id] }
+                        }).catch(() => {});
+
+                        // Sécurité anti-orphelin différée (laisse 3s à Discord pour synchroniser l'état vocal)
+                        setTimeout(async () => {
+                            try {
+                                const fresh = guild.channels.cache.get(tempChannel.id);
+                                if (fresh && fresh.members.size === 0) {
+                                    const s = loadStore();
+                                    delete s[tempChannel.id];
+                                    saveStore(s);
+                                    await fresh.delete('[ShieldGuard TempVoice] Salon privé abandonné').catch(() => {});
+                                }
+                            } catch {}
+                        }, 3000);
+                    } catch (err) {
+                        console.error('❌ Erreur création salon vocal privé:', err.message);
+                        try {
+                            const { sendErrorLog } = require('./errorLogger');
+                            sendErrorLog(client, {
+                                title: 'Erreur Création Salon Vocal Privé',
+                                error: err,
+                                context: 'TempVoice (handleVoiceStateUpdate)',
+                                guild
+                            });
+                        } catch {}
+                    }
                 }
-
-                const panel = buildVoiceControlPanel(member.id, isEn);
-                await tempChannel.send({ content: `<@${member.id}>`, ...panel, allowedMentions: { users: [member.id] } }).catch(() => {});
-            } catch (err) {
-                console.error('❌ Erreur création salon vocal privé:', err.message);
             }
         }
     }
@@ -200,6 +291,7 @@ async function handleVoiceStateUpdate(oldState, newState, client) {
             saveStore(store);
             if (oldChannel) {
                 await oldChannel.delete('[ShieldGuard TempVoice] Salon privé vide supprimé automatiquement').catch(() => {});
+                log(`🗑️ Salon vocal privé vide supprimé : ${oldChannel.name}`);
             }
         }
     }
@@ -227,13 +319,18 @@ async function cleanupEmptyTempChannels(client) {
     if (changed) saveStore(store);
 }
 
+/**
+ * Résout le salon vocal temporaire cible (fonctionne depuis le chat vocal OU depuis 🎛️・interface-vocale)
+ */
 function resolveTempRoom(interaction) {
     const store = loadStore();
     const vc = interaction.member?.voice?.channel;
     const chan = interaction.channel;
 
-    if (chan && store[chan.id]) return { channel: chan, meta: store[chan.id] };
-    if (vc && store[vc.id]) return { channel: vc, meta: store[vc.id] };
+    // 1. Si l'utilisateur clique depuis le chat texte de son salon vocal
+    if (chan && store[chan.id]) return { channel: chan, meta: store[chan.id], isPermanentPanel: false };
+    // 2. Si l'utilisateur clique depuis le salon texte permanent 🎛️・interface-vocale tout en étant en vocal
+    if (vc && store[vc.id]) return { channel: vc, meta: store[vc.id], isPermanentPanel: true };
     return null;
 }
 
@@ -247,12 +344,14 @@ async function handleButton(interaction) {
 
     if (!resolved) {
         return interaction.reply({
-            content: isEn ? '❌ You must be inside a managed private voice room.' : '❌ Vous devez être dans un salon vocal privé géré par ShieldGuard.',
+            content: isEn
+                ? '❌ You must be connected to your **private voice room** first! Join the **➕ Hub** channel to create one automatically.'
+                : '❌ Vous devez d\'abord être connecté dans votre **salon vocal privé** ! Rejoignez le salon **➕ Créer un Vocal** pour en créer un automatiquement.',
             ephemeral: true
         });
     }
 
-    const { channel, meta } = resolved;
+    const { channel, meta, isPermanentPanel } = resolved;
     const store = loadStore();
     const isAdmin = interaction.member.permissions.has(PermissionsBitField.Flags.Administrator);
 
@@ -270,11 +369,13 @@ async function handleButton(interaction) {
         store[channel.id].ownerId = interaction.user.id;
         saveStore(store);
         await channel.permissionOverwrites.edit(interaction.user.id, {
-            ViewChannel: true, Connect: true, Speak: true, MoveMembers: true, ManageChannels: true
+            ViewChannel: true, Connect: true, Speak: true
         }).catch(() => {});
 
-        const updatedPanel = buildVoiceControlPanel(interaction.user.id, isEn);
-        await interaction.message.edit(updatedPanel).catch(() => {});
+        if (!isPermanentPanel) {
+            const updatedPanel = buildVoiceControlPanel(interaction.user.id, isEn);
+            await interaction.message.edit(updatedPanel).catch(() => {});
+        }
         return interaction.reply({
             content: isEn ? '👑 You are now the owner of this private voice room!' : '👑 Vous êtes désormais le propriétaire de ce salon vocal privé !',
             ephemeral: true
@@ -497,7 +598,7 @@ async function handleUserSelect(interaction) {
         saveStore(store);
 
         await channel.permissionOverwrites.edit(targetId, {
-            ViewChannel: true, Connect: true, Speak: true, MoveMembers: true, ManageChannels: true
+            ViewChannel: true, Connect: true, Speak: true
         }).catch(() => {});
 
         return interaction.update({
@@ -514,6 +615,7 @@ function getActiveRoomCount(guildId) {
 
 module.exports = {
     isTempRoom,
+    buildVoiceControlPanel,
     handleVoiceStateUpdate,
     cleanupEmptyTempChannels,
     handleButton,

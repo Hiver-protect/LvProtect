@@ -1,13 +1,16 @@
 // =========================
-// 🔄 MODULE AUTO-UPDATE PRO (Pterodactyl & GitHub)
+// 🔄 MODULE AUTO-UPDATE PRO (Pterodactyl & GitHub) — Avec préservation intégrale de data/
 // =========================
 const { exec } = require('child_process');
 const { promisify } = require('util');
+const fs = require('fs');
+const path = require('path');
+const os = require('os');
 const execAsync = promisify(exec);
 
 const CONFIG = {
     enabled: process.env.AUTO_UPDATE !== 'false',
-    interval: parseInt(process.env.AUTO_UPDATE_INTERVAL || '30000'), // Vérifie toutes les 30 secondes en temps réel
+    interval: parseInt(process.env.AUTO_UPDATE_INTERVAL || '30000', 10),
     branch: process.env.GITHUB_BRANCH || 'main',
     forceReset: true,
     npmInstall: true
@@ -22,6 +25,20 @@ const log = {
     err: (m) => console.error(`\x1b[31m[AUTO-UPDATE]\x1b[0m ✖ ${m}`)
 };
 
+function copyDirRecursive(src, dest) {
+    if (!fs.existsSync(src)) return;
+    if (!fs.existsSync(dest)) fs.mkdirSync(dest, { recursive: true });
+    for (const entry of fs.readdirSync(src, { withFileTypes: true })) {
+        const srcPath = path.join(src, entry.name);
+        const destPath = path.join(dest, entry.name);
+        if (entry.isDirectory()) {
+            copyDirRecursive(srcPath, destPath);
+        } else {
+            fs.copyFileSync(srcPath, destPath);
+        }
+    }
+}
+
 /**
  * Vérifie si le repo distant a de nouveaux commits
  */
@@ -32,27 +49,43 @@ async function checkForUpdates() {
         const { stdout: remote } = await execAsync(`git rev-parse origin/${CONFIG.branch}`);
 
         return local.trim() !== remote.trim();
-    } catch (e) {
-        // En cas de non-git environnement ou erreur réseau
+    } catch {
         return false;
     }
 }
 
 /**
- * Procédure de téléchargement et redémarrage
+ * Procédure de téléchargement et redémarrage SANS JAMAIS perdre data/
  */
 async function performUpdate(client) {
     if (isUpdating) return { success: false, message: "Mise à jour déjà en cours." };
     isUpdating = true;
 
+    const dataDir = path.join(process.cwd(), 'data');
+    const backupDir = path.join(os.tmpdir(), `shieldguard-data-bak-${process.pid}`);
+
     try {
-        log.warn('🔄 Nouveau commit détecté sur GitHub ! Téléchargement...');
+        log.warn('🔄 Nouveau commit détecté sur GitHub ! Téléchargement sécurisé...');
+
+        // 0. Sauvegarde de sécurité du dossier data/ avant tout git reset
+        if (fs.existsSync(dataDir)) {
+            copyDirRecursive(dataDir, backupDir);
+            log.info('💾 Données serveur (data/) sauvegardées avant synchronisation Git.');
+        }
 
         // 1. Reset et Pull
         if (CONFIG.forceReset) {
             await execAsync(`git reset --hard origin/${CONFIG.branch}`);
         }
         await execAsync(`git pull origin ${CONFIG.branch}`);
+
+        // 1.5 Restauration immédiate du dossier data/ pour préserver toutes les configs live
+        if (fs.existsSync(backupDir)) {
+            copyDirRecursive(backupDir, dataDir);
+            fs.rmSync(backupDir, { recursive: true, force: true });
+            log.ok('💾 Données serveur (data/) préservées et restaurées intactes.');
+        }
+
         log.ok('✅ Code synchronisé avec succès.');
 
         // 2. Dépendances npm si package.json a changé
@@ -72,12 +105,19 @@ async function performUpdate(client) {
         }
 
         setTimeout(() => {
-            process.exit(0); // Le conteneur Pterodactyl redémarre instantanément
+            process.exit(0);
         }, 1000);
 
         return { success: true };
 
     } catch (e) {
+        // Restauration en cas d'échec
+        try {
+            if (fs.existsSync(backupDir)) {
+                copyDirRecursive(backupDir, dataDir);
+                fs.rmSync(backupDir, { recursive: true, force: true });
+            }
+        } catch {}
         log.err(`Échec de la mise à jour: ${e.message}`);
         isUpdating = false;
         return { success: false, error: e.message };
@@ -106,8 +146,8 @@ function startAutoUpdate(client) {
     if (client?._intervals) client._intervals.add(timer);
 }
 
-module.exports = { 
-    startAutoUpdate, 
-    checkForUpdates, 
-    performUpdate 
+module.exports = {
+    startAutoUpdate,
+    checkForUpdates,
+    performUpdate
 };

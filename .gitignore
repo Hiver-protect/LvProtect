@@ -13,23 +13,11 @@ npm-debug.log*
 .DS_Store
 Thumbs.db
 
-# bot state
+# bot state & runtime data (jamais écrasé par git reset/pull)
 statusMessage.json
 status_storage.json
 deployCache.json
 welcome.json
-data/warns.json
-data/status_storage.json
-data/last_changelog.json
-data/verification_config.json
-data/temp_voice.json
-data/giveaways.json
-data/polls.json
-data/levels.json
-data/suggestions.json
-data/reminders.json
-data/starboard.json
-data/backups/
-data/*.tmp
+data/
 
 
