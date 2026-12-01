@@ -320,6 +320,128 @@ function buildGuildDashboardPayload(guild, client) {
 }
 
 // ==========================================
+// 🔁 APPLICATION UNIFIÉE D'UN PATCH SERVEUR (Web HTTP direct OU Queue Sync Render)
+// ==========================================
+async function applyGuildPatch(guild, section, body, client) {
+    const guildId = guild.id;
+
+    if (section === 'security') {
+        const boolKeys = ['antiRaid', 'antiNuke', 'antiBot', 'antiLink', 'antiSpam', 'antiMention', 'protectServer'];
+        for (const k of boolKeys) {
+            if (typeof body[k] === 'boolean') updateConfig(guildId, k, body[k]);
+        }
+        if (Number.isInteger(body.raidThreshold)) {
+            updateConfig(guildId, 'raidThreshold', Math.min(20, Math.max(2, body.raidThreshold)));
+        }
+        if (body.lang === 'fr' || body.lang === 'en') setLanguage(guildId, body.lang);
+        if (typeof body.timezone === 'string') updateConfig(guildId, 'timezone', body.timezone.slice(0, 20));
+        if (body.nightMode === false || body.nightMode === true || body.nightMode === 'auto') {
+            updateConfig(guildId, 'nightMode', body.nightMode);
+        }
+        if (['soft', 'normal', 'strict'].includes(body.warnTiers)) {
+            updateConfig(guildId, 'warnTiers', body.warnTiers);
+        }
+        if (Object.prototype.hasOwnProperty.call(body, 'honeypotChannel')) {
+            updateConfig(guildId, 'honeypotChannel', body.honeypotChannel || null);
+        }
+    } else if (section === 'automod') {
+        if (Array.isArray(body.badWords)) {
+            updateConfig(guildId, 'badWords', body.badWords.map(w => String(w).trim().toLowerCase()).filter(Boolean).slice(0, 100));
+        }
+        if (Number.isInteger(body.minAccountAgeDays)) {
+            updateConfig(guildId, 'minAccountAgeDays', Math.min(365, Math.max(0, body.minAccountAgeDays)));
+        }
+        if (Array.isArray(body.automodBypassChannels)) {
+            updateConfig(guildId, 'automodBypassChannels', body.automodBypassChannels.slice(0, 30));
+        }
+        if (Array.isArray(body.automodBypassRoles)) {
+            updateConfig(guildId, 'automodBypassRoles', body.automodBypassRoles.slice(0, 30));
+        }
+    } else if (section === 'tickets') {
+        const allowed = ['categoryId', 'supportRoleId', 'logChannelId', 'panelStyle', 'panelTitle', 'panelDescription', 'panelColor', 'panelBanner', 'panelThumbnail', 'panelFooter', 'welcomeMessage', 'maxTicketsPerUser', 'categories'];
+        const patch = {};
+        for (const k of allowed) {
+            if (Object.prototype.hasOwnProperty.call(body, k)) patch[k] = body[k];
+        }
+        if (patch.panelColor) patch.panelColor = ticketConfig.formatHexColor(patch.panelColor);
+        if (patch.maxTicketsPerUser !== undefined) {
+            patch.maxTicketsPerUser = Math.min(5, Math.max(1, parseInt(patch.maxTicketsPerUser, 10) || 1));
+        }
+        ticketConfig.updateTicketConfig(guildId, patch);
+        if (body.syncLive !== false) {
+            await ticketConfig.syncLivePanel(guild, client).catch(() => {});
+        }
+    } else if (section === 'voice-logs') {
+        if (Object.prototype.hasOwnProperty.call(body, 'tempVoiceHub')) updateConfig(guildId, 'tempVoiceHub', body.tempVoiceHub || null);
+        if (Object.prototype.hasOwnProperty.call(body, 'tempVoiceCategory')) updateConfig(guildId, 'tempVoiceCategory', body.tempVoiceCategory || null);
+        if (Object.prototype.hasOwnProperty.call(body, 'tempVoicePanelChannel')) updateConfig(guildId, 'tempVoicePanelChannel', body.tempVoicePanelChannel || null);
+        if (Object.prototype.hasOwnProperty.call(body, 'logChannel')) updateConfig(guildId, 'logChannel', body.logChannel || null);
+        if (body.advancedLogs && typeof body.advancedLogs === 'object') {
+            const prev = getConfig(guildId).advancedLogs || {};
+            updateConfig(guildId, 'advancedLogs', { ...prev, ...body.advancedLogs });
+        }
+    } else if (section === 'welcome') {
+        const curW = welcomeConfig.get(guildId) || {};
+        const nextW = { ...curW };
+        const wFields = ['enabled', 'channelId', 'message', 'color', 'image', 'leaveEnabled', 'leaveChannelId', 'leaveMessage', 'leaveColor'];
+        for (const k of wFields) {
+            if (Object.prototype.hasOwnProperty.call(body, k)) nextW[k] = body[k];
+        }
+        welcomeConfig.set(guildId, nextW);
+        if (body.autoroles && typeof body.autoroles === 'object') {
+            updateConfig(guildId, 'autoroles', {
+                members: Array.isArray(body.autoroles.members) ? body.autoroles.members.slice(0, 10) : [],
+                bots: Array.isArray(body.autoroles.bots) ? body.autoroles.bots.slice(0, 10) : []
+            });
+        }
+    } else if (section === 'community') {
+        if (typeof body.levelsEnabled === 'boolean') updateConfig(guildId, 'levelsEnabled', body.levelsEnabled);
+        if (Object.prototype.hasOwnProperty.call(body, 'levelChannel')) updateConfig(guildId, 'levelChannel', body.levelChannel || null);
+        if (Object.prototype.hasOwnProperty.call(body, 'starboardChannel')) updateConfig(guildId, 'starboardChannel', body.starboardChannel || null);
+        if (Number.isInteger(body.starboardThreshold)) {
+            updateConfig(guildId, 'starboardThreshold', Math.min(25, Math.max(1, body.starboardThreshold)));
+        }
+        if (Object.prototype.hasOwnProperty.call(body, 'birthdayChannel')) updateConfig(guildId, 'birthdayChannel', body.birthdayChannel || null);
+        if (Object.prototype.hasOwnProperty.call(body, 'suggestChannel')) updateConfig(guildId, 'suggestChannel', body.suggestChannel || null);
+        if (body.addTrigger?.trigger && body.addTrigger?.response) {
+            autoResponder.addTrigger(guildId, body.addTrigger.trigger, body.addTrigger.response, body.addTrigger.mode || 'exact');
+        }
+        if (body.removeTrigger) {
+            autoResponder.removeTrigger(guildId, body.removeTrigger);
+        }
+    } else if (section === 'actions') {
+        if (body.action === 'full_shield') {
+            for (const k of ['antiRaid', 'antiBot', 'antiNuke', 'antiLink', 'antiSpam', 'antiMention', 'protectServer']) {
+                updateConfig(guildId, k, true);
+            }
+            updateConfig(guildId, 'raidThreshold', 4);
+            updateConfig(guildId, 'warnTiers', 'strict');
+            updateConfig(guildId, 'nightMode', 'auto');
+        } else if (body.action === 'sync_ticket_panel') {
+            await ticketConfig.syncLivePanel(guild, client).catch(() => {});
+        } else if (body.action === 'create_backup' && typeof backupManager.createBackup === 'function') {
+            await backupManager.createBackup(guild, `web-${Date.now()}`).catch(() => {});
+        } else if (body.action === 'toggle_lockdown') {
+            if (typeof lockdownStore.isLocked === 'function' && lockdownStore.isLocked(guildId)) {
+                await lockdownStore.unlockGuild(guild).catch(() => {});
+            } else if (typeof lockdownStore.lockGuild === 'function') {
+                await lockdownStore.lockGuild(guild).catch(() => {});
+            }
+        } else if (body.action === 'release_quarantine' && body.userId) {
+            const member = guild.members.cache.get(body.userId)
+                || await guild.members.fetch(body.userId).catch(() => null);
+            if (member && typeof quarantineManager.releaseMember === 'function') {
+                await quarantineManager.releaseMember(guild, member).catch(() => {});
+            }
+        }
+    }
+
+    const fresh = buildGuildDashboardPayload(guild, client);
+    broadcastEvent('guild_updated', { guildId, timestamp: Date.now() });
+    return fresh;
+}
+
+// ==========================================
 // 📡 BROADCAST SSE TEMPS RÉEL
 // ==========================================
 function broadcastEvent(eventName, payload) {
@@ -610,108 +732,7 @@ async function handleRequest(req, res, client) {
         if (req.method === 'PATCH' || req.method === 'POST') {
             try {
                 const body = await readJsonBody(req);
-
-                if (section === 'security') {
-                    const boolKeys = ['antiRaid', 'antiNuke', 'antiBot', 'antiLink', 'antiSpam', 'antiMention', 'protectServer'];
-                    for (const k of boolKeys) {
-                        if (typeof body[k] === 'boolean') updateConfig(guildId, k, body[k]);
-                    }
-                    if (Number.isInteger(body.raidThreshold)) {
-                        updateConfig(guildId, 'raidThreshold', Math.min(20, Math.max(2, body.raidThreshold)));
-                    }
-                    if (body.lang === 'fr' || body.lang === 'en') setLanguage(guildId, body.lang);
-                    if (typeof body.timezone === 'string') updateConfig(guildId, 'timezone', body.timezone.slice(0, 20));
-                    if (body.nightMode === false || body.nightMode === true || body.nightMode === 'auto') {
-                        updateConfig(guildId, 'nightMode', body.nightMode);
-                    }
-                    if (['soft', 'normal', 'strict'].includes(body.warnTiers)) {
-                        updateConfig(guildId, 'warnTiers', body.warnTiers);
-                    }
-                    if (Object.prototype.hasOwnProperty.call(body, 'honeypotChannel')) {
-                        updateConfig(guildId, 'honeypotChannel', body.honeypotChannel || null);
-                    }
-                } else if (section === 'automod') {
-                    if (Array.isArray(body.badWords)) {
-                        updateConfig(guildId, 'badWords', body.badWords.map(w => String(w).trim().toLowerCase()).filter(Boolean).slice(0, 100));
-                    }
-                    if (Number.isInteger(body.minAccountAgeDays)) {
-                        updateConfig(guildId, 'minAccountAgeDays', Math.min(365, Math.max(0, body.minAccountAgeDays)));
-                    }
-                    if (Array.isArray(body.automodBypassChannels)) {
-                        updateConfig(guildId, 'automodBypassChannels', body.automodBypassChannels.slice(0, 30));
-                    }
-                    if (Array.isArray(body.automodBypassRoles)) {
-                        updateConfig(guildId, 'automodBypassRoles', body.automodBypassRoles.slice(0, 30));
-                    }
-                } else if (section === 'tickets') {
-                    const allowed = ['categoryId', 'supportRoleId', 'logChannelId', 'panelStyle', 'panelTitle', 'panelDescription', 'panelColor', 'panelBanner', 'panelThumbnail', 'panelFooter', 'welcomeMessage', 'maxTicketsPerUser', 'categories'];
-                    const patch = {};
-                    for (const k of allowed) {
-                        if (Object.prototype.hasOwnProperty.call(body, k)) patch[k] = body[k];
-                    }
-                    if (patch.panelColor) patch.panelColor = ticketConfig.formatHexColor(patch.panelColor);
-                    if (patch.maxTicketsPerUser !== undefined) {
-                        patch.maxTicketsPerUser = Math.min(5, Math.max(1, parseInt(patch.maxTicketsPerUser, 10) || 1));
-                    }
-                    ticketConfig.updateTicketConfig(guildId, patch);
-                    if (body.syncLive !== false) {
-                        await ticketConfig.syncLivePanel(guild, client).catch(() => {});
-                    }
-                } else if (section === 'voice-logs') {
-                    if (Object.prototype.hasOwnProperty.call(body, 'tempVoiceHub')) updateConfig(guildId, 'tempVoiceHub', body.tempVoiceHub || null);
-                    if (Object.prototype.hasOwnProperty.call(body, 'tempVoiceCategory')) updateConfig(guildId, 'tempVoiceCategory', body.tempVoiceCategory || null);
-                    if (Object.prototype.hasOwnProperty.call(body, 'tempVoicePanelChannel')) updateConfig(guildId, 'tempVoicePanelChannel', body.tempVoicePanelChannel || null);
-                    if (Object.prototype.hasOwnProperty.call(body, 'logChannel')) updateConfig(guildId, 'logChannel', body.logChannel || null);
-                    if (body.advancedLogs && typeof body.advancedLogs === 'object') {
-                        const prev = getConfig(guildId).advancedLogs || {};
-                        updateConfig(guildId, 'advancedLogs', { ...prev, ...body.advancedLogs });
-                    }
-                } else if (section === 'welcome') {
-                    const curW = welcomeConfig.get(guildId) || {};
-                    const nextW = { ...curW };
-                    const wFields = ['enabled', 'channelId', 'message', 'color', 'image', 'leaveEnabled', 'leaveChannelId', 'leaveMessage', 'leaveColor'];
-                    for (const k of wFields) {
-                        if (Object.prototype.hasOwnProperty.call(body, k)) nextW[k] = body[k];
-                    }
-                    welcomeConfig.set(guildId, nextW);
-                    if (body.autoroles && typeof body.autoroles === 'object') {
-                        updateConfig(guildId, 'autoroles', {
-                            members: Array.isArray(body.autoroles.members) ? body.autoroles.members.slice(0, 10) : [],
-                            bots: Array.isArray(body.autoroles.bots) ? body.autoroles.bots.slice(0, 10) : []
-                        });
-                    }
-                } else if (section === 'community') {
-                    if (typeof body.levelsEnabled === 'boolean') updateConfig(guildId, 'levelsEnabled', body.levelsEnabled);
-                    if (Object.prototype.hasOwnProperty.call(body, 'levelChannel')) updateConfig(guildId, 'levelChannel', body.levelChannel || null);
-                    if (Object.prototype.hasOwnProperty.call(body, 'starboardChannel')) updateConfig(guildId, 'starboardChannel', body.starboardChannel || null);
-                    if (Number.isInteger(body.starboardThreshold)) {
-                        updateConfig(guildId, 'starboardThreshold', Math.min(25, Math.max(1, body.starboardThreshold)));
-                    }
-                    if (Object.prototype.hasOwnProperty.call(body, 'birthdayChannel')) updateConfig(guildId, 'birthdayChannel', body.birthdayChannel || null);
-                    if (Object.prototype.hasOwnProperty.call(body, 'suggestChannel')) updateConfig(guildId, 'suggestChannel', body.suggestChannel || null);
-                    if (body.addTrigger?.trigger && body.addTrigger?.response) {
-                        autoResponder.addTrigger(guildId, body.addTrigger.trigger, body.addTrigger.response, body.addTrigger.mode || 'exact');
-                    }
-                    if (body.removeTrigger) {
-                        autoResponder.removeTrigger(guildId, body.removeTrigger);
-                    }
-                } else if (section === 'actions') {
-                    if (body.action === 'full_shield') {
-                        for (const k of ['antiRaid', 'antiBot', 'antiNuke', 'antiLink', 'antiSpam', 'antiMention', 'protectServer']) {
-                            updateConfig(guildId, k, true);
-                        }
-                        updateConfig(guildId, 'raidThreshold', 4);
-                        updateConfig(guildId, 'warnTiers', 'strict');
-                        updateConfig(guildId, 'nightMode', 'auto');
-                    } else if (body.action === 'sync_ticket_panel') {
-                        await ticketConfig.syncLivePanel(guild, client).catch(() => {});
-                    } else if (body.action === 'create_backup' && typeof backupManager.createBackup === 'function') {
-                        await backupManager.createBackup(guild, `web-${Date.now()}`).catch(() => {});
-                    }
-                }
-
-                const fresh = buildGuildDashboardPayload(guild, client);
-                broadcastEvent('guild_updated', { guildId, timestamp: Date.now() });
+                const fresh = await applyGuildPatch(guild, section, body, client);
                 return sendJson(req, res, 200, { ok: true, data: fresh });
             } catch (err) {
                 return sendJson(req, res, 400, { error: err.message });
@@ -733,6 +754,9 @@ async function handleRequest(req, res, client) {
                 '.json': 'application/json; charset=utf-8',
                 '.svg': 'image/svg+xml',
                 '.png': 'image/png',
+                '.jpg': 'image/jpeg',
+                '.jpeg': 'image/jpeg',
+                '.webp': 'image/webp',
                 '.ico': 'image/x-icon'
             };
             res.writeHead(200, { 'Content-Type': mimeTypes[ext] || 'application/octet-stream' });
@@ -800,6 +824,7 @@ module.exports = {
     broadcastEvent,
     buildStatsPayload,
     buildGuildDashboardPayload,
+    applyGuildPatch,
     createSession,
     getUserProfilePrefs,
     updateUserProfilePrefs

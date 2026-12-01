@@ -94,7 +94,7 @@ function buildStatusEmbed(client) {
     const totalMembers = client.guilds.cache.reduce((acc, g) => acc + (g.memberCount || 0), 0);
     const totalServers = client.guilds.cache.size;
     const totalChannels = client.channels.cache.size;
-    const totalCommands = client.commands.size || 33;
+    const totalCommands = client.commands.size || 34;
     const totalEvents = client._loadedEvents ? client._loadedEvents.size : 25;
     const ping = Math.max(0, Math.round(client.ws.ping));
     const uptimeStamp = Math.floor((Date.now() - (client.uptime || 0)) / 1000);

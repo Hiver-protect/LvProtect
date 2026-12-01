@@ -1,30 +1,30 @@
 /**
  * @file liveStatsPublisher.js
- * @description Publie les vraies statistiques temps réel du bot :
- *  1) Directement vers votre site Render (WEBSITE_SYNC_URL, toutes les 5s -> zéro latence !)
- *  2) Vers la branche `live-data` de ShieldGuard-wbsite via GitHub API si STATS_GITHUB_TOKEN est configuré.
+ * @description Synchronisation BIDIRECTIONNELLE en temps réel (3s) entre le bot Discord (Pterodactyl) et le Site Web (Render) :
+ *  - Bot -> Web : pousse toutes les 3s les vraies stats + la configuration complète de chaque serveur
+ *  - Web -> Bot : récupère les modifications faites sur le Dashboard Web, les applique immédiatement sur Discord (guildConfig, tickets, automod, lockdown, quarantine, backups...) et renvoie l'état confirmé !
  */
 
-const { buildStatsPayload, buildGuildDashboardPayload } = require('./webApi');
+const { buildStatsPayload, buildGuildDashboardPayload, applyGuildPatch } = require('./webApi');
 
 const TARGET_REPO = process.env.WEBSITE_REPO || 'Hiver-protect/ShieldGuard-wbsite';
 const TARGET_BRANCH = 'live-data';
 const TARGET_FILE = 'live-stats.json';
+const DEFAULT_RENDER_URL = 'https://shieldguard-wbsite.onrender.com';
 const GITHUB_INTERVAL_MS = 60 * 1000;
-const RENDER_INTERVAL_MS = 5 * 1000;
+const RENDER_INTERVAL_MS = 3 * 1000;
 
 let githubTimer = null;
 let renderTimer = null;
 let isPublishingGithub = false;
 let isPublishingRender = false;
+let pendingAckIds = [];
 
-const log = (m) => console.log(`\x1b[36m[LIVE-STATS]\x1b[0m ${m}`);
+const log = (m) => console.log(`\x1b[36m[SYNC-LIVE]\x1b[0m ${m}`);
 
 function getGithubToken() {
     return (process.env.STATS_GITHUB_TOKEN || process.env.GITHUB_TOKEN || '').trim();
 }
-
-const DEFAULT_RENDER_URL = 'https://shieldguard-wbsite.onrender.com';
 
 function getRenderSyncUrl() {
     if (process.env.WEBSITE_SYNC_URL === 'false') return '';
@@ -59,12 +59,48 @@ async function pushToRender(client) {
         const secret = (process.env.SYNC_SECRET || '').trim();
         if (secret) headers['X-Sync-Secret'] = secret;
 
+        const acksToSend = [...pendingAckIds];
         const res = await fetch(url, {
             method: 'POST',
             headers,
-            body: JSON.stringify({ ...stats, guildSummaries })
+            body: JSON.stringify({ ...stats, guildSummaries, ackIds: acksToSend })
         });
-        return res.ok;
+        if (!res.ok) return false;
+
+        // Nettoie les acks confirmés par Render
+        if (acksToSend.length > 0) {
+            pendingAckIds = pendingAckIds.filter(id => !acksToSend.includes(id));
+        }
+
+        // Exécute en temps réel toutes les modifications en attente venant du site web !
+        const data = await res.json().catch(() => ({}));
+        const commands = Array.isArray(data.commands) ? data.commands : [];
+        let appliedAny = false;
+
+        for (const cmd of commands) {
+            if (!cmd?.id || !cmd?.guildId || !cmd?.section) continue;
+            const guild = client.guilds.cache.get(cmd.guildId);
+            if (guild) {
+                try {
+                    await applyGuildPatch(guild, cmd.section, cmd.payload || {}, client);
+                    appliedAny = true;
+                    log(`🔄 Synchro Web -> Discord appliquée [${cmd.section}] sur ${guild.name}`);
+                } catch (e) {
+                    log(`⚠️ Erreur synchro Web -> Discord [${cmd.section}]: ${e.message}`);
+                }
+            }
+            if (!pendingAckIds.includes(cmd.id)) {
+                pendingAckIds.push(cmd.id);
+            }
+        }
+
+        // Si des modifications Web viennent d'être appliquées, renvoie immédiatement le nouvel état confirmé !
+        if (appliedAny) {
+            isPublishingRender = false;
+            return await pushToRender(client);
+        }
+
+        return true;
     } catch {
         return false;
     } finally {
@@ -158,7 +194,7 @@ function startLiveStatsPublisher(client) {
     const renderUrl = getRenderSyncUrl();
     if (renderUrl) {
         pushToRender(client).then(ok => {
-            if (ok) log(`✅ Push temps réel (5s) connecté à Render: ${renderUrl}`);
+            if (ok) log(`✅ Synchro bidirectionnelle temps réel (3s) active avec ${renderUrl}`);
         }).catch(() => {});
 
         if (renderTimer) clearInterval(renderTimer);
@@ -185,5 +221,6 @@ function startLiveStatsPublisher(client) {
 
 module.exports = {
     publishLiveStats,
+    pushToRender,
     startLiveStatsPublisher
 };
