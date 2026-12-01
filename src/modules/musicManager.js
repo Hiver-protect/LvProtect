@@ -3,12 +3,14 @@
  * @description Moteur Musique & Radio 24/7 pour ShieldGuard (@discordjs/voice) avec 6 playlists automatiques, file d'attente et synchro Web Dashboard.
  */
 
+const { Readable } = require('stream');
 const {
     joinVoiceChannel,
     createAudioPlayer,
     createAudioResource,
     AudioPlayerStatus,
     VoiceConnectionStatus,
+    StreamType,
     entersState,
     NoSubscriberBehavior
 } = require('@discordjs/voice');
@@ -163,8 +165,22 @@ async function playTrackInternal(state, track) {
     state.paused = false;
 
     const streamUrl = track.streamUrl || AUTO_PLAYLISTS.lofi.streamUrl;
-    const resource = createAudioResource(streamUrl, { inlineVolume: false });
-    state.player.play(resource);
+    try {
+        const res = await fetch(streamUrl, {
+            headers: { 'User-Agent': 'ShieldGuard-Music/6.0' }
+        });
+        if (!res.ok || !res.body) throw new Error(`HTTP ${res.status} sur le flux audio`);
+        const nodeStream = Readable.fromWeb(res.body);
+        const resource = createAudioResource(nodeStream, {
+            inputType: StreamType.Arbitrary,
+            inlineVolume: false
+        });
+        state.player.play(resource);
+    } catch (e) {
+        console.error(`[MUSIC] Stream fetch error (${state.guildId}):`, e.message);
+        const resource = createAudioResource(streamUrl, { inputType: StreamType.Arbitrary, inlineVolume: false });
+        state.player.play(resource);
+    }
 }
 
 function detectSource(query) {
