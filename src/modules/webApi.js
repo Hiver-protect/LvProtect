@@ -749,6 +749,22 @@ async function applyGuildPatch(guild, section, body, client, actor = null) {
                     reason: `Web Dashboard (${actor || 'Admin'})`
                 }).catch(() => {});
             }
+        } else if (body.action === 'channel_lock' && body.channelId) {
+            const targetCh = guild.channels.cache.get(body.channelId);
+            if (targetCh && targetCh.type === ChannelType.GuildText) {
+                const locked = Boolean(body.locked);
+                await targetCh.permissionOverwrites.edit(
+                    guild.roles.everyone,
+                    { SendMessages: locked ? false : null },
+                    { reason: `Web Dashboard (${actor || 'Admin'})` }
+                ).catch(() => {});
+            }
+        } else if (body.action === 'channel_slowmode' && body.channelId) {
+            const targetCh = guild.channels.cache.get(body.channelId);
+            if (targetCh && targetCh.type === ChannelType.GuildText) {
+                const secs = Math.min(21600, Math.max(0, Number(body.seconds) || 0));
+                await targetCh.setRateLimitPerUser(secs, `Web Dashboard (${actor || 'Admin'})`).catch(() => {});
+            }
         }
     }
 
