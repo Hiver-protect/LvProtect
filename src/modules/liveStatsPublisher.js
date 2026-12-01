@@ -102,6 +102,15 @@ async function pushToRender(client) {
                     log(`🔄 Synchro Web -> Discord appliquée [${cmd.section}] sur ${guild.name}`);
                 } catch (e) {
                     log(`⚠️ Erreur synchro Web -> Discord [${cmd.section}]: ${e.message}`);
+                    try {
+                        const errorLogger = require('./errorLogger');
+                        if (typeof errorLogger.logError === 'function') {
+                            errorLogger.logError(client, e, {
+                                context: `WebSync / ${cmd.section}${cmd.payload?.action ? ` (${cmd.payload.action})` : ''}`,
+                                guild
+                            }).catch(() => {});
+                        }
+                    } catch {}
                 }
             }
             if (!pendingAckIds.includes(cmd.id)) {
