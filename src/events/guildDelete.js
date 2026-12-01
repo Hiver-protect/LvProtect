@@ -39,6 +39,10 @@ module.exports = {
             await channel.send({ embeds: [embed] }).catch(() => {});
 
             console.log(`\x1b[31m[📤 Leave]\x1b[0m Retiré du serveur : ${guild.name} (${guild.id})`);
+
+            // Mise à jour instantanée en temps réel des salons Statut (539) & Infos (536)
+            require('../modules/statusDashboard').refreshDashboard(client, true).catch(() => {});
+            require('../modules/botInfo').publishBotInfo(client, true).catch(() => {});
         } catch (err) {
             console.error("Erreur guildDelete:", err.message);
         }

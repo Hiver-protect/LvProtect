@@ -1,12 +1,12 @@
 /**
  * @file botInfo.js
- * @description Présentation officielle du bot ShieldGuard, caractéristiques et liens d'invitation (Salon : 1577049234497216536)
+ * @description Présentation officielle ultra-clean et mise à jour en temps réel de ShieldGuard (Salon : 1577049234497216536)
  */
 
-const { 
-    EmbedBuilder, 
-    ActionRowBuilder, 
-    ButtonBuilder, 
+const {
+    EmbedBuilder,
+    ActionRowBuilder,
+    ButtonBuilder,
     ButtonStyle
 } = require('discord.js');
 const fs = require('fs');
@@ -16,18 +16,18 @@ const { atomicWriteJson } = require('./guildConfig');
 const INFO_CHANNEL_ID = process.env.INFO_CHANNEL_ID || "1577049234497216536";
 const STORAGE_FILE = path.join(process.cwd(), 'data', 'bot_info_storage.json');
 const SUPPORT_URL = "https://discord.gg/xzFhXQU9WR";
-const DOCS_URL = "https://discord.gg/xzFhXQU9WR";
 const RED_ACCENT = 0xED4245;
+
+let infoMessage = null;
+let infoInterval = null;
+let isUpdatingInfo = false;
+let lastInfoHash = "";
 
 const log = (m) => console.log(`\x1b[36m[BOT-INFO]\x1b[0m ${m}`);
 
 function getStoredMessageId() {
     try {
-        if (!fs.existsSync(STORAGE_FILE)) {
-            const dir = path.dirname(STORAGE_FILE);
-            if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
-            return null;
-        }
+        if (!fs.existsSync(STORAGE_FILE)) return null;
         const data = JSON.parse(fs.readFileSync(STORAGE_FILE, 'utf8') || '{}');
         return data.messageId || null;
     } catch {
@@ -56,63 +56,81 @@ function buildBotInfoEmbed(client) {
     const totalMembers = client.guilds.cache.reduce((acc, g) => acc + (g.memberCount || 0), 0);
     const totalServers = client.guilds.cache.size;
     const totalCommands = client.commands.size || 28;
-    const ping = client.ws.ping;
-    const botTag = client.user?.tag || "ShieldGuard#0000";
+    const ping = Math.max(0, Math.round(client.ws.ping));
+    const uptimeStamp = Math.floor((Date.now() - (client.uptime || 0)) / 1000);
+    const nowStamp = Math.floor(Date.now() / 1000);
     const avatar = client.user?.displayAvatarURL({ dynamic: true, size: 512 });
 
-    const embed = new EmbedBuilder()
+    return new EmbedBuilder()
         .setColor(RED_ACCENT)
-        .setTitle("🛡️ ShieldGuard • La Solution de Sécurité Proactive pour Discord")
+        .setAuthor({
+            name: 'SHIELDGUARD v5.1 • SÉCURITÉ & COMMUNAUTÉ DISCORD',
+            iconURL: avatar
+        })
+        .setTitle('🛡️ Protégez, automatisez et animez votre serveur 24/7')
         .setDescription(
-            `### ⚡ Protégez votre serveur contre les raids, scams et bots malveillants\n\n` +
-            `**ShieldGuard** est un bot de cyber-sécurité nouvelle génération conçu pour offrir une défense impénétrable, autonome et réactive 24/7 sur Discord. Inspiré des standards les plus stricts de RaidProtect, il garantit la tranquillité d'esprit de vos membres et administrateurs.\n\n` +
-            `━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\n` +
-            `### 🛡️ Piliers de Sécurité & Fonctionnalités Clés\n\n` +
-            `• **🚨 Anti-Raid 24/7, Anti-Nuke & Auto-Mod (/automod)**\n` +
-            `  └ Anti-raid adaptatif, mots interdits, exceptions salons/rôles, âge minimum de compte et anti-phishing.\n\n` +
-            `• **🔒 Protection Salons, Catégories, Rôles & Serveur (/protect)**\n` +
-            `  └ Rollback instantané des modifications/permissions et auto-restauration des salons & rôles supprimés.\n\n` +
-            `• **💾 Sauvegardes & Restauration Complètes (/backup)**\n` +
-            `  └ Snapshots complets avec autocomplétion native et restauration sécurisée.\n\n` +
-            `• **🔊 Vocaux Privés Auto (/voice), Logs 6 Catégories (/logs) & Compteurs (/stats)**\n` +
-            `  └ Join-to-Create (10 boutons), logs dédiés (Messages, Membres, Vocal, Mod, Serveur, Sécurité) et compteurs en direct.\n\n` +
-            `• **🎉 Communauté, Niveaux & Animation (/level, /starboard, /suggest, /giveaway, /poll, /rolepanel)**\n` +
-            `  └ Cartes de rang XP + rôles récompenses, Hall of Fame ⭐, suggestions votables, concours auto, sondages live et panneaux de rôles.\n\n` +
-            `• **🧰 Utilitaires, Rappels & AFK (/remind, /afk, /announce, /serverinfo, /utility)**\n` +
-            `  └ Rappels persistants, AFK intelligent, annonces Embed, snipe, avatar HD, bannière et diagnostics en direct.\n\n` +
-            `• **🍯 Pot de Miel (/honeypot), Captcha Visuel PNG, Audit (/security), Modération (/moderation), Tickets (/ticket) & Bilingue FR/EN**\n` +
-            `  └ Score /100 (Grade S–F), 14 outils de modération, billetterie 500 messages et interface 100% FR/EN.\n\n` +
+            `**ShieldGuard** réunit une défense anti-raid & anti-nuke nouvelle génération, des sauvegardes complètes, des vocaux privés automatiques, des logs multi-catégories et tous vos outils communautaires dans un seul bot **100 % bilingue FR/EN**.\n\n` +
+            `> 🟢 **En ligne** <t:${uptimeStamp}:R>  •  📡 **\`${ping} ms\`**  •  🔄 <t:${nowStamp}:R>\n\n` +
             `━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━`
         )
         .addFields(
             {
-                name: "📊 Télémétrie & Présence Réseau",
-                value: 
-                    `• **Serveurs protégés :** \`${totalServers.toLocaleString()}\`\n` +
-                    `• **Membres surveillés :** \`${totalMembers.toLocaleString()}\`\n` +
-                    `• **Commandes Slash :** \`${totalCommands} actives\`\n` +
-                    `• **Latence WebSocket :** \`${ping}ms\` (Optimal)\n` +
-                    `• **Disponibilité :** \`🟢 99.9% (24/7 En Ligne)\``,
+                name: '🛡️ Sécurité & Protection',
+                value:
+                    `• **Anti-Raid & Anti-Nuke** 24/7\n` +
+                    `• **ServerGuard** (\`/protect\`) : rollback salons, catégories & rôles\n` +
+                    `• **Auto-Mod** (\`/automod\`) : mots interdits, anti-scam & âge min\n` +
+                    `• **Honeypot** (\`/honeypot\`), **Captcha PNG** & **Audit /100** (\`/security\`)`,
                 inline: true
             },
             {
-                name: "🚀 Comment Ajouter ShieldGuard ?",
-                value: 
-                    `1. Cliquez sur le bouton vert **[➕ Inviter ShieldGuard]** ci-dessous.\n` +
-                    `2. Sélectionnez votre serveur Discord et validez les permissions.\n` +
-                    `3. **Important :** Placez le rôle **ShieldGuard** tout en haut de vos rôles dans les Paramètres du Serveur.\n` +
-                    `4. Tapez </setting:0> pour configurer votre serveur en 1 clic !`,
+                name: '💾 Backups, Logs & Modération',
+                value:
+                    `• **Backups complets** (\`/backup\`) avec autocomplétion\n` +
+                    `• **6 salons de Logs** (\`/logs auto-setup\`)\n` +
+                    `• **16 outils Modération** (\`/moderation\`) & Lockdown safe\n` +
+                    `• **Panneau interactif** (\`/setting\`) & **FR/EN** (\`/language\`)`,
                 inline: true
+            },
+            {
+                name: '🔊 Vocaux Privés & Tickets',
+                value:
+                    `• **Vocaux Privés Auto** (\`/voice\`) : *Join-to-Create* + 10 boutons\n` +
+                    `• **Tickets Support** (\`/ticket\`) : formulaire Modal & logs 500 msgs\n` +
+                    `• **Auto-Rôles** (\`/autoroles\`) & **Rôles Boutons** (\`/rolepanel\`)`,
+                inline: true
+            },
+            {
+                name: '🎉 Communauté & Utilitaires',
+                value:
+                    `• **Niveaux XP & Rôles** (\`/level\`) & **Starboard ⭐** (\`/starboard\`)\n` +
+                    `• **Giveaways** (\`/giveaway\`), **Sondages** (\`/poll\`) & **Suggestions** (\`/suggest\`)\n` +
+                    `• **Compteurs** (\`/stats\`), **Annonces**, **Rappels**, **AFK** & **Snipe**`,
+                inline: true
+            },
+            {
+                name: '📊 Statistiques en Direct',
+                value:
+                    `🏰 **\`${totalServers.toLocaleString()}\`** serveur(s)  •  ` +
+                    `👥 **\`${totalMembers.toLocaleString()}\`** membres protégés  •  ` +
+                    `📦 **\`${totalCommands}\`** commandes slash`,
+                inline: false
+            },
+            {
+                name: '🚀 Démarrage en 3 étapes',
+                value:
+                    `**1.** Cliquez sur **➕ Inviter ShieldGuard** ci-dessous et sélectionnez votre serveur.\n` +
+                    `**2.** Placez le rôle **ShieldGuard** tout en haut de la hiérarchie des rôles.\n` +
+                    `**3.** Lancez \`/setting\`, \`/logs auto-setup\` ou \`/help\` pour tout configurer en 1 clic !`,
+                inline: false
             }
         )
         .setThumbnail(avatar)
-        .setFooter({ 
-            text: `${botTag} • Système de Protection & Surveillance 24/7`, 
-            iconURL: avatar 
+        .setFooter({
+            text: 'ShieldGuard v5.1 • Statistiques synchronisées en temps réel',
+            iconURL: avatar
         })
         .setTimestamp();
-
-    return embed;
 }
 
 function buildBotInfoComponents(client) {
@@ -120,24 +138,19 @@ function buildBotInfoComponents(client) {
 
     const row = new ActionRowBuilder().addComponents(
         new ButtonBuilder()
-            .setLabel("Inviter ShieldGuard sur votre Serveur")
-            .setEmoji("➕")
+            .setLabel('Inviter ShieldGuard')
+            .setEmoji('➕')
             .setStyle(ButtonStyle.Link)
             .setURL(inviteUrl),
         new ButtonBuilder()
-            .setLabel("Serveur Support Discord")
-            .setEmoji("💬")
+            .setLabel('Serveur Support')
+            .setEmoji('💬')
             .setStyle(ButtonStyle.Link)
             .setURL(SUPPORT_URL),
         new ButtonBuilder()
-            .setLabel("Documentation")
-            .setEmoji("📖")
-            .setStyle(ButtonStyle.Link)
-            .setURL(DOCS_URL),
-        new ButtonBuilder()
-            .setCustomId("btn_botinfo_refresh")
-            .setLabel("Actualiser les Statistiques")
-            .setEmoji("🔄")
+            .setCustomId('btn_botinfo_refresh')
+            .setLabel('Actualiser')
+            .setEmoji('🔄')
             .setStyle(ButtonStyle.Primary)
     );
 
@@ -145,9 +158,43 @@ function buildBotInfoComponents(client) {
 }
 
 /**
- * Publie ou met à jour le message d'informations officiel dans le salon dédié
+ * Retrouve le message d'info existant et supprime tout éventuel doublon
+ */
+async function findOrRecoverMessage(channel, client) {
+    if (infoMessage) return infoMessage;
+
+    const storedId = getStoredMessageId();
+    if (storedId) {
+        const fetched = await channel.messages.fetch(storedId).catch(() => null);
+        if (fetched) {
+            infoMessage = fetched;
+            return infoMessage;
+        }
+    }
+
+    const recent = await channel.messages.fetch({ limit: 15 }).catch(() => null);
+    if (recent) {
+        const botMsgs = Array.from(recent.values()).filter(m => m.author.id === client.user?.id);
+        if (botMsgs.length > 0) {
+            infoMessage = botMsgs[0];
+            saveMessageId(infoMessage.id);
+            for (const extra of botMsgs.slice(1)) {
+                await extra.delete().catch(() => {});
+            }
+            return infoMessage;
+        }
+    }
+
+    return null;
+}
+
+/**
+ * Publie ou met à jour en temps réel le panneau officiel (1577049234497216536)
  */
 async function publishBotInfo(client, force = false) {
+    if (isUpdatingInfo || !client?.isReady?.()) return;
+    isUpdatingInfo = true;
+
     try {
         const channel = await client.channels.fetch(INFO_CHANNEL_ID).catch(() => null);
         if (!channel || !channel.isTextBased()) {
@@ -155,32 +202,41 @@ async function publishBotInfo(client, force = false) {
             return;
         }
 
+        const totalMembers = client.guilds.cache.reduce((acc, g) => acc + (g.memberCount || 0), 0);
+        const totalServers = client.guilds.cache.size;
+        const ping = Math.round(client.ws.ping);
+        const hash = `${totalServers}-${totalMembers}-${ping}-${client.commands.size}`;
+
+        if (!force && hash === lastInfoHash && infoMessage) return;
+        lastInfoHash = hash;
+
         const embed = buildBotInfoEmbed(client);
         const components = buildBotInfoComponents(client);
 
-        const storedId = getStoredMessageId();
-        let existingMessage = null;
+        const existing = await findOrRecoverMessage(channel, client);
 
-        if (storedId) {
-            existingMessage = await channel.messages.fetch(storedId).catch(() => null);
-        }
-
-        if (existingMessage) {
-            await existingMessage.edit({ embeds: [embed], components });
-            log(`✅ Message d'informations officiel mis à jour (ID: ${existingMessage.id})`);
+        if (existing) {
+            await existing.edit({ embeds: [embed], components }).catch(async (err) => {
+                if (err.code === 10008) {
+                    infoMessage = await channel.send({ embeds: [embed], components });
+                    saveMessageId(infoMessage.id);
+                    log(`✨ Message d'infos recréé après suppression.`);
+                }
+            });
         } else {
-            const newMsg = await channel.send({ embeds: [embed], components });
-            saveMessageId(newMsg.id);
-            log(`✨ Nouveau message d'informations créé dans ${INFO_CHANNEL_ID} (ID: ${newMsg.id})`);
+            infoMessage = await channel.send({ embeds: [embed], components });
+            saveMessageId(infoMessage.id);
+            log(`✨ Message d'informations officiel créé dans ${INFO_CHANNEL_ID} (ID: ${infoMessage.id})`);
         }
-
     } catch (err) {
-        log(`Erreur lors de la publication des infos du bot: ${err.message}`);
+        log(`Erreur publication bot-info: ${err.message}`);
+    } finally {
+        isUpdatingInfo = false;
     }
 }
 
 /**
- * Gère le clic sur le bouton Actualiser les Statistiques
+ * Gère le clic sur le bouton Actualiser
  */
 async function handleRefreshButton(interaction, client) {
     await interaction.deferUpdate().catch(() => {});
@@ -188,14 +244,16 @@ async function handleRefreshButton(interaction, client) {
 }
 
 /**
- * Démarre l'actualisation automatique périodique des infos (toutes les 10 minutes)
+ * Démarre l'actualisation automatique en temps réel (toutes les 30s)
  */
 function startBotInfoAutoRefresh(client) {
-    const timer = setInterval(() => {
+    if (infoInterval) clearInterval(infoInterval);
+    infoInterval = setInterval(() => {
         publishBotInfo(client, false).catch(() => {});
-    }, 10 * 60 * 1000);
-    if (client?._intervals) client._intervals.add(timer);
-    if (typeof timer.unref === 'function') timer.unref();
+    }, 30000);
+    if (client?._intervals) client._intervals.add(infoInterval);
+    if (typeof infoInterval.unref === 'function') infoInterval.unref();
+    log(`✅ Présentation temps réel active (Cycle 30s) sur ${INFO_CHANNEL_ID}`);
 }
 
 module.exports = {

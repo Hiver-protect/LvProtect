@@ -1,9 +1,9 @@
 /**
  * @file statusDashboard.js
- * @description Tableau de bord de statut haute fidélité en temps réel (Salon : 1577049234497216539)
+ * @description Tableau de bord de statut ultra-clean en temps réel (Salon : 1577049234497216539)
  */
 
-const { EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle, ActivityType } = require('discord.js');
+const { EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle } = require('discord.js');
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
@@ -12,7 +12,6 @@ const { atomicWriteJson } = require('./guildConfig');
 const STATUS_CHANNEL_ID = process.env.STATUS_CHANNEL_ID || "1577049234497216539";
 const STORAGE_FILE = path.join(process.cwd(), 'data', 'status_storage.json');
 const SUPPORT_URL = "https://discord.gg/xzFhXQU9WR";
-const DOCS_URL = "https://discord.gg/xzFhXQU9WR";
 
 let statusMessage = null;
 let updateInterval = null;
@@ -21,39 +20,36 @@ let lastUpdateHash = "";
 
 const log = (m) => console.log(`\x1b[35m[STATUS DASHBOARD]\x1b[0m ${m}`);
 
+function getInviteUrl(client) {
+    const clientId = client?.user?.id || process.env.CLIENT_ID || "123456789012345678";
+    return `https://discord.com/oauth2/authorize?client_id=${clientId}&permissions=8&scope=bot%20applications.commands`;
+}
+
 function getHardwareInfo() {
     const totalMem = os.totalmem();
     const freeMem = os.freemem();
     const usedMem = totalMem - freeMem;
     const memPercent = Math.min(100, Math.round((usedMem / totalMem) * 100));
     const load = os.loadavg()[0].toFixed(2);
-    const cpuModel = os.cpus()[0]?.model?.split(' ')[0] || "Pterodactyl vCPU";
     const botHeapMB = Math.round(process.memoryUsage().heapUsed / 1024 / 1024);
 
     return {
         memPercent,
-        memUsedMB: Math.round(usedMem / 1024 / 1024),
+        memUsedGB: (usedMem / 1024 / 1024 / 1024).toFixed(1),
         memTotalGB: (totalMem / 1024 / 1024 / 1024).toFixed(1),
         load,
-        cpuModel,
         botHeapMB
     };
 }
 
-function createProgressBar(percent) {
-    const size = 12;
-    const progress = Math.min(size, Math.max(0, Math.round((size * percent) / 100)));
-    const empty = size - progress;
-    return `[${"▰".repeat(progress)}${"▱".repeat(empty)}] ${percent}%`;
+function createProgressBar(percent, size = 10) {
+    const filled = Math.min(size, Math.max(0, Math.round((size * percent) / 100)));
+    return `${"▰".repeat(filled)}${"▱".repeat(size - filled)}`;
 }
 
 function getStoredMessageId() {
     try {
-        if (!fs.existsSync(STORAGE_FILE)) {
-            const dir = path.dirname(STORAGE_FILE);
-            if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
-            return null;
-        }
+        if (!fs.existsSync(STORAGE_FILE)) return null;
         const data = JSON.parse(fs.readFileSync(STORAGE_FILE, 'utf8') || '{}');
         return data.messageId || null;
     } catch {
@@ -73,21 +69,21 @@ function saveMessageId(id) {
     }
 }
 
-function buildStatusComponents() {
+function buildStatusComponents(client) {
     return new ActionRowBuilder().addComponents(
+        new ButtonBuilder()
+            .setLabel('Inviter ShieldGuard')
+            .setEmoji('➕')
+            .setStyle(ButtonStyle.Link)
+            .setURL(getInviteUrl(client)),
         new ButtonBuilder()
             .setLabel('Serveur Support')
             .setEmoji('💬')
             .setStyle(ButtonStyle.Link)
             .setURL(SUPPORT_URL),
         new ButtonBuilder()
-            .setLabel('Documentation')
-            .setEmoji('📖')
-            .setStyle(ButtonStyle.Link)
-            .setURL(DOCS_URL),
-        new ButtonBuilder()
             .setCustomId('btn_status_refresh')
-            .setLabel('Actualiser Direct')
+            .setLabel('Actualiser')
             .setEmoji('🔄')
             .setStyle(ButtonStyle.Primary)
     );
@@ -99,136 +95,157 @@ function buildStatusEmbed(client) {
     const totalServers = client.guilds.cache.size;
     const totalChannels = client.channels.cache.size;
     const totalCommands = client.commands.size || 28;
-    const ping = client.ws.ping;
+    const totalEvents = client._loadedEvents ? client._loadedEvents.size : 25;
+    const ping = Math.max(0, Math.round(client.ws.ping));
     const uptimeStamp = Math.floor((Date.now() - (client.uptime || 0)) / 1000);
     const nowStamp = Math.floor(Date.now() / 1000);
 
-    const pingStatus = ping < 120 
-        ? `🟢 \`${ping}ms\` (Optimal)` 
-        : (ping < 250 ? `🟡 \`${ping}ms\` (Modéré)` : `🔴 \`${ping}ms\` (Élevé)`);
+    const statusColor = ping < 150 ? 0x2ecc71 : (ping < 280 ? 0xf1c40f : 0xED4245);
+    const pingBadge = ping < 150
+        ? `🟢 \`${ping} ms\``
+        : (ping < 280 ? `🟡 \`${ping} ms\`` : `🔴 \`${ping} ms\``);
 
-    const embed = new EmbedBuilder()
-        .setColor(0x2ecc71)
-        .setTitle("🛡️ ShieldGuard • Centre de Contrôle & Statut en Direct")
+    const avatar = client.user?.displayAvatarURL({ dynamic: true, size: 256 });
+
+    return new EmbedBuilder()
+        .setColor(statusColor)
+        .setAuthor({
+            name: 'SHIELDGUARD v5.1 • STATUT EN TEMPS RÉEL',
+            iconURL: avatar
+        })
         .setDescription(
-            `⚡ **Infrastructure Haute Sécurité & Surveillance Proactive 24/7**\n` +
-            `*Tous les systèmes de défense sont en ligne, synchronisés et opérationnels.*\n\n` +
-            `━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\n` +
-            `🟢 **État global :** \`100% OPÉRATIONNEL\` • **Dernier scan :** <t:${nowStamp}:R>\n` +
-            `🕒 **Uptime continu :** <t:${uptimeStamp}:R> • **Surveillance :** \`Temps Réel (15s)\`\n\n` +
+            `### 🟢 Tous les systèmes sont opérationnels\n` +
+            `> 🕒 **En ligne depuis** <t:${uptimeStamp}:R>  •  🔄 **Actualisé** <t:${nowStamp}:R>\n\n` +
             `━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━`
         )
         .addFields(
             {
-                name: "🛡️ Matrice de Défense ShieldGuard (Piliers Actifs)",
-                value: 
-                    `\`\`\`yaml\n` +
-                    `Anti-Raid & Auto-Mod  : [🟢 Actif - Mots interdits / Âge min]\n` +
-                    `Protection Serveur    : [🛡️ Salons/Catégories/Rôles - /protect]\n` +
-                    `Sauvegardes (Backup)  : [💾 Snapshots + Autocomplete - /backup]\n` +
-                    `Vocaux Privés Auto    : [🔊 Join-to-Create + 10 boutons - /voice]\n` +
-                    `Logs Avancés (6 Cat.) : [📜 Messages/Vocal/Serveur - /logs]\n` +
-                    `Communauté & Engagement: [🎉 Giveaways/Polls/Suggest/Starboard]\n` +
-                    `Niveaux XP & Utilitaires: [🏆 /level, /remind, /afk, /stats]\n` +
-                    `Captcha Visuel PNG    : [🔐 Sessions serveur sécurisées]\n` +
-                    `Audit & Score Sécu    : [📊 8 Piliers Grade S–F - /security]\n` +
-                    `Multilangue (FR / EN) : [🌐 Actif serveur-large - /language]\n` +
-                    `\`\`\``,
-                inline: false
-            },
-            {
-                name: "📊 Portée & Statistiques Réseau",
-                value: 
-                    `• **Serveurs protégés :** \`${totalServers.toLocaleString()}\`\n` +
-                    `• **Membres surveillés :** \`${totalMembers.toLocaleString()}\`\n` +
-                    `• **Salons sécurisés :** \`${totalChannels.toLocaleString()}\`\n` +
-                    `• **Commandes Slash :** \`${totalCommands} commandes actives\``,
+                name: '🌐 Réseau',
+                value:
+                    `• Serveurs : **\`${totalServers.toLocaleString()}\`**\n` +
+                    `• Membres : **\`${totalMembers.toLocaleString()}\`**\n` +
+                    `• Salons : **\`${totalChannels.toLocaleString()}\`**`,
                 inline: true
             },
             {
-                name: "⚡ Infrastructure & Latence",
-                value: 
-                    `• **Latence WebSocket :** ${pingStatus}\n` +
-                    `• **Environnement :** \`Node.js ${process.version} (Pterodactyl)\`\n` +
-                    `• **Auto-Update :** \`🟢 Synchronisé GitHub (30s)\`\n` +
-                    `• **Registre d'Audit :** \`🟢 Logs en Direct\``,
+                name: '⚡ Performances',
+                value:
+                    `• Latence : ${pingBadge}\n` +
+                    `• RAM Bot : **\`${hw.botHeapMB} MB\`**\n` +
+                    `• Runtime : **\`Node ${process.version}\`**`,
                 inline: true
             },
             {
-                name: "⚙️ Charge Machine & Processus (RAM & CPU)",
-                value: 
-                    `\`\`\`prolog\n` +
-                    `Bot Process : ${hw.botHeapMB} MB (Heap RAM) • Node.js ${process.version}\n` +
-                    `Host System : ${hw.memUsedMB} MB / ${hw.memTotalGB} GB (${hw.cpuModel})\n` +
-                    `CPU Load    : [${hw.load}] • System RAM: ${createProgressBar(hw.memPercent)}\n` +
-                    `\`\`\``,
+                name: '📦 Architecture',
+                value:
+                    `• Commandes : **\`${totalCommands}\`**\n` +
+                    `• Événements : **\`${totalEvents}\`**\n` +
+                    `• Sync : **\`🟢 Auto 30s\`**`,
+                inline: true
+            },
+            {
+                name: '🛡️ Sécurité & Protection',
+                value:
+                    `🟢 Anti-Raid & Anti-Nuke 24/7\n` +
+                    `🟢 ServerGuard Salons / Rôles\n` +
+                    `🟢 Auto-Mod, Honeypot & Captcha\n` +
+                    `🟢 Backups & Restauration`,
+                inline: true
+            },
+            {
+                name: '⚙️ Systèmes & Communauté',
+                value:
+                    `🟢 Vocaux Privés Auto (10 boutons)\n` +
+                    `🟢 Logs Avancés (6 catégories)\n` +
+                    `🟢 Tickets Modal & Transcriptions\n` +
+                    `🟢 Niveaux, Giveaways & Sondages`,
+                inline: true
+            },
+            {
+                name: '🖥️ Ressources Serveur',
+                value:
+                    `\`RAM\` \`[${createProgressBar(hw.memPercent, 12)}]\` **${hw.memPercent}%** *(${hw.memUsedGB}/${hw.memTotalGB} GB)*  •  \`CPU\` **${hw.load}**`,
                 inline: false
             }
         )
-        .setFooter({ 
-            text: `ShieldGuard Core Security • Actualisation automatique en direct`, 
-            iconURL: client.user.displayAvatarURL({ dynamic: true }) 
+        .setThumbnail(avatar)
+        .setFooter({
+            text: 'ShieldGuard Core • Mise à jour automatique toutes les 15s',
+            iconURL: avatar
         })
         .setTimestamp();
-
-    return embed;
 }
 
 /**
- * Actualise le message du dashboard
+ * Retrouve le message dashboard existant (évite tout doublon après redémarrage)
+ */
+async function findOrRecoverMessage(channel, client) {
+    if (statusMessage) return statusMessage;
+
+    const storedId = getStoredMessageId();
+    if (storedId) {
+        const fetched = await channel.messages.fetch(storedId).catch(() => null);
+        if (fetched) {
+            statusMessage = fetched;
+            return statusMessage;
+        }
+    }
+
+    // Recherche un message précédent envoyé par le bot dans ce salon et nettoie les doublons
+    const recent = await channel.messages.fetch({ limit: 15 }).catch(() => null);
+    if (recent) {
+        const botMsgs = Array.from(recent.values()).filter(m => m.author.id === client.user?.id);
+        if (botMsgs.length > 0) {
+            statusMessage = botMsgs[0];
+            saveMessageId(statusMessage.id);
+            for (const extra of botMsgs.slice(1)) {
+                await extra.delete().catch(() => {});
+            }
+            return statusMessage;
+        }
+    }
+
+    return null;
+}
+
+/**
+ * Actualise le message du dashboard en temps réel
  */
 async function refreshDashboard(client, force = false) {
-    if (isProcessing) return;
+    if (isProcessing || !client?.isReady?.()) return;
     isProcessing = true;
 
     try {
         const channel = await client.channels.fetch(STATUS_CHANNEL_ID).catch(() => null);
-        if (!channel || !channel.isTextBased()) {
-            isProcessing = false;
-            return;
-        }
+        if (!channel || !channel.isTextBased()) return;
 
-        const ping = client.ws.ping;
+        const ping = Math.round(client.ws.ping);
         const hw = getHardwareInfo();
         const totalMembers = client.guilds.cache.reduce((acc, g) => acc + (g.memberCount || 0), 0);
+        const totalServers = client.guilds.cache.size;
 
-        const currentHash = `${ping}-${hw.memPercent}-${totalMembers}`;
-        if (!force && currentHash === lastUpdateHash && statusMessage) {
-            isProcessing = false;
-            return;
-        }
+        const currentHash = `${ping}-${hw.botHeapMB}-${hw.memPercent}-${totalMembers}-${totalServers}`;
+        if (!force && currentHash === lastUpdateHash && statusMessage) return;
         lastUpdateHash = currentHash;
 
         const embed = buildStatusEmbed(client);
-        const components = buildStatusComponents();
+        const components = [buildStatusComponents(client)];
 
-        if (!statusMessage) {
-            const storedId = getStoredMessageId();
-            if (storedId) {
-                statusMessage = await channel.messages.fetch(storedId).catch(() => null);
-            }
-        }
+        const existing = await findOrRecoverMessage(channel, client);
 
-        if (!statusMessage) {
-            statusMessage = await channel.send({ embeds: [embed], components: [components] });
+        if (!existing) {
+            statusMessage = await channel.send({ embeds: [embed], components });
             saveMessageId(statusMessage.id);
-            log(`✨ Nouveau Dashboard créé dans le salon ${STATUS_CHANNEL_ID} (ID: ${statusMessage.id})`);
+            log(`✨ Dashboard créé dans ${STATUS_CHANNEL_ID} (ID: ${statusMessage.id})`);
         } else {
-            await statusMessage.edit({ embeds: [embed], components: [components] }).catch(async (err) => {
+            await existing.edit({ embeds: [embed], components }).catch(async (err) => {
                 if (err.code === 10008) {
-                    statusMessage = await channel.send({ embeds: [embed], components: [components] });
+                    statusMessage = await channel.send({ embeds: [embed], components });
                     saveMessageId(statusMessage.id);
-                    log(`✨ Message recréé après suppression.`);
+                    log(`✨ Dashboard recréé après suppression.`);
                 }
             });
         }
-
-        // Mise à jour de la présence Discord
-        client.user.setPresence({
-            activities: [{ name: `/setting • ${totalMembers} membres protégés 🛡️`, type: ActivityType.Watching }],
-            status: 'online'
-        });
-
     } catch (err) {
         log(`Erreur refreshDashboard: ${err.message}`);
     } finally {
@@ -237,7 +254,7 @@ async function refreshDashboard(client, force = false) {
 }
 
 /**
- * Démarre le cycle de mise à jour automatique en temps réel
+ * Démarre le cycle de mise à jour automatique en temps réel (15s)
  */
 function startDashboard(client) {
     log(`Initialisation du dashboard temps réel sur le salon ${STATUS_CHANNEL_ID}...`);
@@ -246,15 +263,16 @@ function startDashboard(client) {
 
     if (updateInterval) clearInterval(updateInterval);
     updateInterval = setInterval(() => {
-        refreshDashboard(client).catch(() => {});
-    }, 15000); // 15 secondes d'intervalle
-    if (client._intervals) client._intervals.add(updateInterval);
+        refreshDashboard(client, false).catch(() => {});
+    }, 15000);
+    if (client?._intervals) client._intervals.add(updateInterval);
+    if (typeof updateInterval.unref === 'function') updateInterval.unref();
 
-    log(`✅ Dashboard opérationnel (Cycle 15s) sur ${STATUS_CHANNEL_ID}`);
+    log(`✅ Dashboard opérationnel (Temps Réel 15s) sur ${STATUS_CHANNEL_ID}`);
 }
 
 /**
- * Gestion du bouton "Actualiser Direct"
+ * Gestion du bouton "Actualiser"
  */
 async function handleRefreshButton(interaction, client) {
     await interaction.deferUpdate().catch(() => {});
