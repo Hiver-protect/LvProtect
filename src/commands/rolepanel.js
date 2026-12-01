@@ -104,7 +104,19 @@ module.exports = {
                     ephemeral: true
                 });
             }
-            if (r.permissions.has(PermissionFlagsBits.Administrator) || r.permissions.has(PermissionFlagsBits.ManageGuild) || r.permissions.has(PermissionFlagsBits.BanMembers)) {
+            const DANGEROUS_PERMISSIONS = [
+                PermissionFlagsBits.Administrator,
+                PermissionFlagsBits.ManageGuild,
+                PermissionFlagsBits.ManageRoles,
+                PermissionFlagsBits.ManageChannels,
+                PermissionFlagsBits.ManageWebhooks,
+                PermissionFlagsBits.BanMembers,
+                PermissionFlagsBits.KickMembers,
+                PermissionFlagsBits.ModerateMembers,
+                PermissionFlagsBits.ManageMessages,
+                PermissionFlagsBits.MentionEveryone
+            ];
+            if (r.permissions.any(DANGEROUS_PERMISSIONS)) {
                 return interaction.reply({
                     content: isEn
                         ? `🚨 Security block: Role ${r} has dangerous staff permissions and cannot be put on a public self-role panel!`

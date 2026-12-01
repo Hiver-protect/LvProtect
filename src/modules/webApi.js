@@ -280,7 +280,8 @@ function buildGuildDashboardPayload(guild, client) {
             id: r.id,
             name: r.name,
             color: r.hexColor,
-            position: r.position
+            position: r.position,
+            dangerous: isDangerousRole(r)
         });
     }
     roles.sort((a, b) => b.position - a.position);
