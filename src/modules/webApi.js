@@ -765,6 +765,12 @@ async function applyGuildPatch(guild, section, body, client, actor = null) {
                 const secs = Math.min(21600, Math.max(0, Number(body.seconds) || 0));
                 await targetCh.setRateLimitPerUser(secs, `Web Dashboard (${actor || 'Admin'})`).catch(() => {});
             }
+        } else if (body.action === 'channel_purge' && body.channelId) {
+            const targetCh = guild.channels.cache.get(body.channelId);
+            if (targetCh && targetCh.type === ChannelType.GuildText) {
+                const count = Math.min(50, Math.max(1, Number(body.amount) || 10));
+                await targetCh.bulkDelete(count, true).catch(() => {});
+            }
         }
     }
 
