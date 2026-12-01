@@ -1,153 +1,81 @@
-const {
-    SlashCommandBuilder,
-    PermissionFlagsBits,
-    ChannelType
-} = require('discord.js');
-const pollManager = require('../modules/pollManager');
-const { parseDurationMs } = require('../modules/giveawayManager');
-const { getLanguage } = require('../modules/i18n');
+/**
+ * @file poll.js
+ * @description Crée un sondage interactif bilingue FR/EN avec réactions de vote automatiques.
+ */
+
+const { SlashCommandBuilder, EmbedBuilder } = require('discord.js');
+const { getLanguage } = require('../modules/guildConfig');
+
+const NUM_EMOJIS = ['1️⃣', '2️⃣', '3️⃣', '4️⃣'];
 
 module.exports = {
     data: new SlashCommandBuilder()
         .setName('poll')
-        .setDescription('Créer des sondages interactifs en direct avec barres de progression')
+        .setDescription('Créer un sondage interactif avec jusqu\'à 4 choix de vote.')
         .setDescriptionLocalizations({
-            'en-US': 'Create live interactive polls with real-time progress bars',
-            'en-GB': 'Create live interactive polls with real-time progress bars'
+            'en-US': 'Create an interactive poll with up to 4 voting choices.',
+            'en-GB': 'Create an interactive poll with up to 4 voting choices.'
         })
-        .setDefaultMemberPermissions(PermissionFlagsBits.ManageMessages)
+        .addStringOption(opt =>
+            opt.setName('question')
+                .setDescription('Question du sondage')
+                .setDescriptionLocalizations({ 'en-US': 'Poll question', 'en-GB': 'Poll question' })
+                .setMaxLength(250)
+                .setRequired(true)
+        )
+        .addStringOption(opt =>
+            opt.setName('option1')
+                .setDescription('Premier choix')
+                .setDescriptionLocalizations({ 'en-US': 'First choice', 'en-GB': 'First choice' })
+                .setMaxLength(100)
+                .setRequired(true)
+        )
+        .addStringOption(opt =>
+            opt.setName('option2')
+                .setDescription('Deuxième choix')
+                .setDescriptionLocalizations({ 'en-US': 'Second choice', 'en-GB': 'Second choice' })
+                .setMaxLength(100)
+                .setRequired(true)
+        )
+        .addStringOption(opt =>
+            opt.setName('option3')
+                .setDescription('Troisième choix (optionnel)')
+                .setDescriptionLocalizations({ 'en-US': 'Third choice (optional)', 'en-GB': 'Third choice (optional)' })
+                .setMaxLength(100)
+                .setRequired(false)
+        )
+        .addStringOption(opt =>
+            opt.setName('option4')
+                .setDescription('Quatrième choix (optionnel)')
+                .setDescriptionLocalizations({ 'en-US': 'Fourth choice (optional)', 'en-GB': 'Fourth choice (optional)' })
+                .setMaxLength(100)
+                .setRequired(false)
+        ),
 
-        // 1. CREATE
-        .addSubcommand(sub =>
-            sub.setName('create')
-                .setDescription('Publier un nouveau sondage interactif avec boutons de vote')
-                .setDescriptionLocalizations({
-                    'en-US': 'Publish a new interactive poll with voting buttons',
-                    'en-GB': 'Publish a new interactive poll with voting buttons'
-                })
-                .addStringOption(opt =>
-                    opt.setName('question')
-                        .setDescription('Question du sondage')
-                        .setDescriptionLocalizations({ 'en-US': 'Poll question', 'en-GB': 'Poll question' })
-                        .setRequired(true))
-                .addStringOption(opt =>
-                    opt.setName('option1')
-                        .setDescription('Choix #1')
-                        .setDescriptionLocalizations({ 'en-US': 'Option #1', 'en-GB': 'Option #1' })
-                        .setRequired(true))
-                .addStringOption(opt =>
-                    opt.setName('option2')
-                        .setDescription('Choix #2')
-                        .setDescriptionLocalizations({ 'en-US': 'Option #2', 'en-GB': 'Option #2' })
-                        .setRequired(true))
-                .addStringOption(opt =>
-                    opt.setName('option3')
-                        .setDescription('Choix #3 (optionnel)')
-                        .setDescriptionLocalizations({ 'en-US': 'Option #3 (optional)', 'en-GB': 'Option #3 (optional)' })
-                        .setRequired(false))
-                .addStringOption(opt =>
-                    opt.setName('option4')
-                        .setDescription('Choix #4 (optionnel)')
-                        .setDescriptionLocalizations({ 'en-US': 'Option #4 (optional)', 'en-GB': 'Option #4 (optional)' })
-                        .setRequired(false))
-                .addStringOption(opt =>
-                    opt.setName('duree')
-                        .setDescription('Durée avant clôture auto (ex: 30m, 2h, 1j — optionnel)')
-                        .setDescriptionLocalizations({ 'en-US': 'Auto-close duration (e.g. 30m, 2h, 1d — optional)', 'en-GB': 'Auto-close duration (e.g. 30m, 2h, 1d — optional)' })
-                        .setRequired(false))
-                .addChannelOption(opt =>
-                    opt.setName('salon')
-                        .setDescription('Salon cible (salon actuel par défaut)')
-                        .setDescriptionLocalizations({ 'en-US': 'Target channel (default: current)', 'en-GB': 'Target channel (default: current)' })
-                        .addChannelTypes(ChannelType.GuildText, ChannelType.GuildAnnouncement)
-                        .setRequired(false)))
+    async execute(interaction) {
+        const isEn = getLanguage(interaction.guildId) === 'en';
+        const question = interaction.options.getString('question', true);
+        const options = [
+            interaction.options.getString('option1', true),
+            interaction.options.getString('option2', true),
+            interaction.options.getString('option3'),
+            interaction.options.getString('option4')
+        ].filter(Boolean);
 
-        // 2. END
-        .addSubcommand(sub =>
-            sub.setName('end')
-                .setDescription('Clôturer manuellement un sondage en cours')
-                .setDescriptionLocalizations({
-                    'en-US': 'Manually close an active poll',
-                    'en-GB': 'Manually close an active poll'
-                })
-                .addStringOption(opt =>
-                    opt.setName('id')
-                        .setDescription('ID du sondage (ex: PL-A1B2C3)')
-                        .setDescriptionLocalizations({ 'en-US': 'Poll ID (e.g. PL-A1B2C3)', 'en-GB': 'Poll ID (e.g. PL-A1B2C3)' })
-                        .setAutocomplete(true)
-                        .setRequired(true))),
+        const desc = options.map((opt, idx) => `${NUM_EMOJIS[idx]}  **${opt}**`).join('\n\n');
+        const embed = new EmbedBuilder()
+            .setColor(0xED4245)
+            .setTitle(`📊 ${question}`)
+            .setDescription(desc)
+            .setFooter({
+                text: isEn ? `Poll by ${interaction.user.username} • React to vote` : `Sondage par ${interaction.user.username} • Réagissez pour voter`,
+                iconURL: interaction.user.displayAvatarURL({ size: 64 })
+            })
+            .setTimestamp();
 
-    async autocomplete(interaction) {
-        if (!interaction.guildId) return interaction.respond([]).catch(() => {});
-        const focused = (interaction.options.getFocused() || '').toLowerCase();
-        const polls = pollManager.listGuildPolls(interaction.guildId).filter(p => !p.ended);
-        const choices = polls
-            .filter(p => p.id.toLowerCase().includes(focused) || p.question.toLowerCase().includes(focused))
-            .slice(0, 25)
-            .map(p => ({
-                name: `📊 ${p.id} — ${p.question}`.slice(0, 100),
-                value: p.id
-            }));
-        return interaction.respond(choices).catch(() => {});
-    },
-
-    async execute(interaction, client) {
-        const sub = interaction.options.getSubcommand();
-        const guild = interaction.guild;
-        const isEn = getLanguage(guild.id) === 'en';
-
-        if (sub === 'create') {
-            const question = interaction.options.getString('question').trim();
-            const options = [
-                interaction.options.getString('option1'),
-                interaction.options.getString('option2'),
-                interaction.options.getString('option3'),
-                interaction.options.getString('option4')
-            ].filter(Boolean).map(s => s.trim()).filter(Boolean);
-
-            const rawDur = interaction.options.getString('duree');
-            let durationMs = null;
-            if (rawDur) {
-                durationMs = parseDurationMs(rawDur);
-                if (!durationMs) {
-                    return interaction.reply({
-                        content: isEn ? '❌ Invalid duration (use e.g. `30m`, `2h`, `1d`).' : '❌ Durée invalide (ex: `30m`, `2h`, `1j`).',
-                        ephemeral: true
-                    });
-                }
-            }
-
-            const channel = interaction.options.getChannel('salon') || interaction.channel;
-            const poll = await pollManager.createPoll({
-                guild,
-                channel,
-                authorId: interaction.user.id,
-                question,
-                options,
-                durationMs
-            });
-
-            return interaction.reply({
-                content: isEn
-                    ? `📊 Live poll **\`${poll.id}\`** posted in ${channel}!`
-                    : `📊 Sondage en direct **\`${poll.id}\`** publié dans ${channel} !`,
-                ephemeral: true
-            });
-        }
-
-        if (sub === 'end') {
-            const id = interaction.options.getString('id').trim().toUpperCase();
-            const closed = await pollManager.endPoll(client, id);
-            if (!closed) {
-                return interaction.reply({
-                    content: isEn ? `❌ Active poll \`${id}\` not found.` : `❌ Sondage actif \`${id}\` introuvable.`,
-                    ephemeral: true
-                });
-            }
-            return interaction.reply({
-                content: isEn ? `🔒 Poll \`${id}\` has been closed.` : `🔒 Le sondage \`${id}\` a été clôturé.`,
-                ephemeral: true
-            });
+        const msg = await interaction.reply({ embeds: [embed], fetchReply: true });
+        for (let i = 0; i < options.length; i++) {
+            await msg.react(NUM_EMOJIS[i]).catch(() => {});
         }
     }
 };
