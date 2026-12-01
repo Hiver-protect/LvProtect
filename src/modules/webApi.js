@@ -773,6 +773,34 @@ async function applyGuildPatch(guild, section, body, client, actor = null) {
                 const count = Math.min(50, Math.max(1, Number(body.amount) || 10));
                 await targetCh.bulkDelete(count, true).catch(() => {});
             }
+        } else if (body.action === 'deploy_role_menu' && body.channelId && Array.isArray(body.roleIds)) {
+            const targetCh = guild.channels.cache.get(body.channelId);
+            if (targetCh && targetCh.isTextBased()) {
+                const { ActionRowBuilder, ButtonBuilder, ButtonStyle } = require('discord.js');
+                const validRoles = body.roleIds
+                    .map(id => guild.roles.cache.get(id))
+                    .filter(r => r && !r.managed && r.id !== guild.id)
+                    .slice(0, 5);
+                if (validRoles.length > 0) {
+                    const title = String(body.title || '🎭 Choisissez vos Rôles').trim().slice(0, 120);
+                    const desc = String(body.description || 'Cliquez sur un bouton ci-dessous pour ajouter ou retirer un rôle.').trim().slice(0, 500);
+                    const embed = new EmbedBuilder()
+                        .setColor(0xED4245)
+                        .setTitle(title)
+                        .setDescription(desc + '\n\n' + validRoles.map(r => `• <@&${r.id}>`).join('\n'))
+                        .setFooter({ text: `ShieldGuard v6.0 • ${guild.name}` })
+                        .setTimestamp();
+                    const row = new ActionRowBuilder().addComponents(
+                        validRoles.map(r =>
+                            new ButtonBuilder()
+                                .setCustomId(`rolepanel:${r.id}`)
+                                .setLabel(r.name.slice(0, 60))
+                                .setStyle(ButtonStyle.Secondary)
+                        )
+                    );
+                    await targetCh.send({ embeds: [embed], components: [row] }).catch(() => {});
+                }
+            }
         }
     }
 
