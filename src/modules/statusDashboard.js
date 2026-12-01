@@ -72,6 +72,11 @@ function saveMessageId(id) {
 function buildStatusComponents(client) {
     return new ActionRowBuilder().addComponents(
         new ButtonBuilder()
+            .setLabel('Panel Web')
+            .setEmoji('🌐')
+            .setStyle(ButtonStyle.Link)
+            .setURL('https://shieldguard-wbsite.onrender.com'),
+        new ButtonBuilder()
             .setLabel('Inviter ShieldGuard')
             .setEmoji('➕')
             .setStyle(ButtonStyle.Link)
