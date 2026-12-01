@@ -24,8 +24,11 @@ function getGithubToken() {
     return (process.env.STATS_GITHUB_TOKEN || process.env.GITHUB_TOKEN || '').trim();
 }
 
+const DEFAULT_RENDER_URL = 'https://shieldguard-wbsite.onrender.com';
+
 function getRenderSyncUrl() {
-    const raw = (process.env.WEBSITE_SYNC_URL || process.env.RENDER_URL || '').trim().replace(/\/+$/, '');
+    if (process.env.WEBSITE_SYNC_URL === 'false') return '';
+    const raw = (process.env.WEBSITE_SYNC_URL || process.env.RENDER_URL || DEFAULT_RENDER_URL).trim().replace(/\/+$/, '');
     if (!raw) return '';
     return raw.endsWith('/api/push-stats') ? raw : `${raw}/api/push-stats`;
 }
