@@ -61,6 +61,7 @@ module.exports = {
                             'en-US': 'Backup ID (e.g., BK-A1B2C3)',
                             'en-GB': 'Backup ID (e.g., BK-A1B2C3)'
                         })
+                        .setAutocomplete(true)
                         .setRequired(true)))
 
         // 4. LOAD
@@ -78,6 +79,7 @@ module.exports = {
                             'en-US': 'Backup ID to restore (e.g., BK-A1B2C3)',
                             'en-GB': 'Backup ID to restore (e.g., BK-A1B2C3)'
                         })
+                        .setAutocomplete(true)
                         .setRequired(true))
                 .addBooleanOption(opt =>
                     opt.setName('vider_avant')
@@ -103,7 +105,22 @@ module.exports = {
                             'en-US': 'Backup ID to delete',
                             'en-GB': 'Backup ID to delete'
                         })
+                        .setAutocomplete(true)
                         .setRequired(true))),
+
+    async autocomplete(interaction) {
+        if (!interaction.guildId) return interaction.respond([]).catch(() => {});
+        const focused = (interaction.options.getFocused() || '').toLowerCase();
+        const backups = backupManager.listBackups(interaction.guildId);
+        const filtered = backups
+            .filter(b => b.id.toLowerCase().includes(focused) || (b.name || '').toLowerCase().includes(focused))
+            .slice(0, 25)
+            .map(b => ({
+                name: `${b.id} — ${b.name} (${b.roles.length} rôles, ${b.channels.length} salons)`.slice(0, 100),
+                value: b.id
+            }));
+        return interaction.respond(filtered).catch(() => {});
+    },
 
     async execute(interaction, client) {
         const sub = interaction.options.getSubcommand();

@@ -5,10 +5,13 @@ const {
     ChannelType
 } = require('discord.js');
 
-const { sendSecurityLog, applyWarnEscalation } = require('../modules/antiraid');
+const { applyWarnEscalation } = require('../modules/antiraid');
+const { sendCategoryLog } = require('../modules/advancedLogger');
 const { getLanguage } = require('../modules/i18n');
 const store = require('../modules/lockdownStore');
 const warnStore = require('../modules/warnStore');
+
+const sendModLog = (guild, embed, client) => sendCategoryLog(guild, 'moderation', embed, client);
 
 module.exports = {
     data: new SlashCommandBuilder()
@@ -404,7 +407,7 @@ module.exports = {
                 .setThumbnail(targetUser.displayAvatarURL())
                 .setTimestamp();
 
-            return sendSecurityLog(guild, logEmbed, client);
+            return sendModLog(guild, logEmbed, client);
         }
 
         // ==========================================
@@ -467,7 +470,7 @@ module.exports = {
                 .setThumbnail(targetUser.displayAvatarURL())
                 .setTimestamp();
 
-            return sendSecurityLog(guild, logEmbed, client);
+            return sendModLog(guild, logEmbed, client);
         }
 
         // ==========================================
@@ -514,7 +517,7 @@ module.exports = {
                 )
                 .setTimestamp();
 
-            return sendSecurityLog(guild, logEmbed, client);
+            return sendModLog(guild, logEmbed, client);
         }
 
         // ==========================================
@@ -554,7 +557,7 @@ module.exports = {
                 )
                 .setTimestamp();
 
-            return sendSecurityLog(guild, logEmbed, client);
+            return sendModLog(guild, logEmbed, client);
         }
 
         // ==========================================
@@ -615,7 +618,7 @@ module.exports = {
                 )
                 .setTimestamp();
 
-            return sendSecurityLog(guild, logEmbed, client);
+            return sendModLog(guild, logEmbed, client);
         }
 
         // ==========================================
@@ -730,7 +733,7 @@ module.exports = {
                 )
                 .setTimestamp();
 
-            return sendSecurityLog(guild, logEmbed, client);
+            return sendModLog(guild, logEmbed, client);
         }
 
         // ==========================================
@@ -777,7 +780,7 @@ module.exports = {
                 )
                 .setTimestamp();
 
-            return sendSecurityLog(guild, logEmbed, client);
+            return sendModLog(guild, logEmbed, client);
         }
 
         // ==========================================
@@ -821,7 +824,7 @@ module.exports = {
                 )
                 .setTimestamp();
 
-            return sendSecurityLog(guild, logEmbed, client);
+            return sendModLog(guild, logEmbed, client);
         }
 
         // ==========================================
@@ -876,7 +879,7 @@ module.exports = {
                     )
                     .setTimestamp();
 
-                return sendSecurityLog(guild, logEmbed, client);
+                return sendModLog(guild, logEmbed, client);
 
             } catch (err) {
                 console.error("Erreur unban:", err.message);
@@ -925,7 +928,7 @@ module.exports = {
                     )
                     .setTimestamp();
 
-                return sendSecurityLog(guild, logEmbed, client);
+                return sendModLog(guild, logEmbed, client);
 
             } catch (err) {
                 return interaction.reply({ content: isEn ? `❌ Failed to update slowmode: ${err.message}` : `❌ Impossible de modifier le slowmode : ${err.message}`, ephemeral: true });
@@ -979,7 +982,7 @@ module.exports = {
                     )
                     .setTimestamp();
 
-                return sendSecurityLog(guild, logEmbed, client);
+                return sendModLog(guild, logEmbed, client);
 
             } catch (err) {
                 return interaction.followUp({ content: isEn ? `❌ Renewal failed: ${err.message}` : `❌ Échec du renouvellement : ${err.message}`, ephemeral: true }).catch(() => {});

@@ -1,5 +1,6 @@
 const { Events } = require('discord.js');
 const antiraid = require('../modules/antiraid');
+const serverGuard = require('../modules/serverGuard');
 const advancedLogger = require('../modules/advancedLogger');
 
 module.exports = {
@@ -7,6 +8,7 @@ module.exports = {
 
     async execute(role, client) {
         try {
+            await serverGuard.guardRoleDelete(role, client);
             await antiraid.handleRoleDelete(role, client);
             await advancedLogger.logRoleDelete(role, client);
         } catch (err) {

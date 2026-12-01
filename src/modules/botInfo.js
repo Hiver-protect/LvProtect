@@ -56,7 +56,7 @@ function getInviteUrl(client) {
 function buildBotInfoEmbed(client) {
     const totalMembers = client.guilds.cache.reduce((acc, g) => acc + (g.memberCount || 0), 0);
     const totalServers = client.guilds.cache.size;
-    const totalCommands = client.commands.size || 15;
+    const totalCommands = client.commands.size || 16;
     const ping = client.ws.ping;
     const botTag = client.user?.tag || "ShieldGuard#0000";
     const avatar = client.user?.displayAvatarURL({ dynamic: true, size: 512 });

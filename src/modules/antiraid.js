@@ -884,35 +884,51 @@ function calculateSecurityScore(guild) {
     const checks = [];
     let score = 0;
 
-    // 1. Anti-Raid 24/7 (20 pts)
+    // 1. Anti-Raid 24/7 (15 pts)
     const antiraidActive = config.antiRaid !== false;
     checks.push({
         id: 'antiraid',
         titleFr: 'Bouclier Anti-Raid 24/7',
         titleEn: 'Anti-Raid Shield 24/7',
-        points: antiraidActive ? 20 : 0,
-        max: 20,
+        points: antiraidActive ? 15 : 0,
+        max: 15,
         active: antiraidActive,
         detailFr: antiraidActive ? `Seuil : ${config.raidThreshold || 6} arrivées / 15s (${config.raidAction || 'timeout'})` : 'Désactivé',
         detailEn: antiraidActive ? `Threshold: ${config.raidThreshold || 6} joins / 15s (${config.raidAction || 'timeout'})` : 'Disabled'
     });
-    if (antiraidActive) score += 20;
+    if (antiraidActive) score += 15;
 
-    // 2. Pot de Miel / Honeypot (20 pts)
+    // 2. ServerGuard — Protection Serveur, Catégories & Salons (15 pts)
+    const protChans = Array.isArray(config.protectedChannels) ? config.protectedChannels.length : 0;
+    const protCats = Array.isArray(config.protectedCategories) ? config.protectedCategories.length : 0;
+    const guardActive = Boolean(config.protectServer || protChans > 0 || protCats > 0);
+    checks.push({
+        id: 'serverguard',
+        titleFr: 'Protection Serveur, Catégories & Salons (/protect)',
+        titleEn: 'Server, Category & Channel Guard (/protect)',
+        points: guardActive ? 15 : 0,
+        max: 15,
+        active: guardActive,
+        detailFr: guardActive ? `Serveur: ${config.protectServer ? 'ON' : 'OFF'} • ${protCats} cat • ${protChans} salons` : 'Non configuré (/protect)',
+        detailEn: guardActive ? `Server: ${config.protectServer ? 'ON' : 'OFF'} • ${protCats} cat • ${protChans} channels` : 'Not configured (/protect)'
+    });
+    if (guardActive) score += 15;
+
+    // 3. Pot de Miel / Honeypot (15 pts)
     const hpActive = Boolean(config.honeypotChannel && guild.channels.cache.has(config.honeypotChannel));
     checks.push({
         id: 'honeypot',
         titleFr: 'Piège Pot de Miel (Honeypot)',
         titleEn: 'Honeypot Trap Channel',
-        points: hpActive ? 20 : 0,
-        max: 20,
+        points: hpActive ? 15 : 0,
+        max: 15,
         active: hpActive,
         detailFr: hpActive ? `<#${config.honeypotChannel}> (${config.honeypotAction || 'ban'})` : 'Non configuré (/honeypot)',
         detailEn: hpActive ? `<#${config.honeypotChannel}> (${config.honeypotAction || 'ban'})` : 'Not configured (/honeypot)'
     });
-    if (hpActive) score += 20;
+    if (hpActive) score += 15;
 
-    // 3. Captcha / Verification Engine (15 pts)
+    // 4. Captcha / Verification Engine (15 pts)
     let vActive = false;
     try {
         const vEngine = require('./verificationEngine');
@@ -921,31 +937,32 @@ function calculateSecurityScore(guild) {
     } catch { }
     checks.push({
         id: 'captcha',
-        titleFr: 'Vérification Captcha à l\'arrivée',
-        titleEn: 'Entry Captcha Verification',
+        titleFr: 'Vérification Captcha Visuel à l\'arrivée',
+        titleEn: 'Visual Entry Captcha Verification',
         points: vActive ? 15 : 0,
         max: 15,
         active: vActive,
-        detailFr: vActive ? 'Vérification visuelle active' : 'Désactivé (/setting)',
-        detailEn: vActive ? 'Visual captcha verification active' : 'Disabled (/setting)'
+        detailFr: vActive ? 'Vérification visuelle PNG active' : 'Désactivé (/setting)',
+        detailEn: vActive ? 'Visual PNG captcha active' : 'Disabled (/setting)'
     });
     if (vActive) score += 15;
 
-    // 4. Audit & Security Log Channel (15 pts)
-    const logActive = Boolean(config.logChannel && guild.channels.cache.has(config.logChannel));
+    // 5. Audit & Security Log Channel (15 pts)
+    const hasCatLogs = Object.values(config.logsChannels || {}).some(id => guild.channels.cache.has(id));
+    const logActive = Boolean((config.logChannel && guild.channels.cache.has(config.logChannel)) || hasCatLogs);
     checks.push({
         id: 'logs',
-        titleFr: 'Registre de Logs & Audit de Sécurité',
-        titleEn: 'Security & Audit Logs Channel',
+        titleFr: 'Logs Avancés & Audit de Sécurité (/logs)',
+        titleEn: 'Advanced Multi-Category Logs (/logs)',
         points: logActive ? 15 : 0,
         max: 15,
         active: logActive,
-        detailFr: logActive ? `<#${config.logChannel}>` : 'Non configuré (/setting)',
-        detailEn: logActive ? `<#${config.logChannel}>` : 'Not configured (/setting)'
+        detailFr: logActive ? (hasCatLogs ? 'Multi-catégories actif' : `<#${config.logChannel}>`) : 'Non configuré (/logs auto-setup)',
+        detailEn: logActive ? (hasCatLogs ? 'Multi-category active' : `<#${config.logChannel}>`) : 'Not configured (/logs auto-setup)'
     });
     if (logActive) score += 15;
 
-    // 5. Anti-Bot Rogue & Nuke (10 pts)
+    // 6. Anti-Bot Rogue & Nuke (10 pts)
     const antibotActive = config.antiBot !== false && config.antiNuke !== false;
     checks.push({
         id: 'antibot',
@@ -959,7 +976,7 @@ function calculateSecurityScore(guild) {
     });
     if (antibotActive) score += 10;
 
-    // 6. Anti-Phishing & Anti-Scam Links (10 pts)
+    // 7. Anti-Phishing & Anti-Scam Links (10 pts)
     const antilinkActive = config.antiLink !== false;
     checks.push({
         id: 'antilink',
@@ -973,19 +990,19 @@ function calculateSecurityScore(guild) {
     });
     if (antilinkActive) score += 10;
 
-    // 7. Mode Nuit Vigilance 24/7 (10 pts)
+    // 8. Mode Nuit Vigilance 24/7 (5 pts)
     const nightActive = Boolean(config.nightMode);
     checks.push({
         id: 'nightmode',
         titleFr: 'Mode Nuit Vigilance 24/7',
         titleEn: 'Night Mode 24/7 Watchdog',
-        points: nightActive ? 10 : 0,
-        max: 10,
+        points: nightActive ? 5 : 0,
+        max: 5,
         active: nightActive,
         detailFr: nightActive ? (config.nightMode === 'auto' ? 'Automatique (23h-07h)' : 'Actif 24/7') : 'Désactivé (/setting)',
         detailEn: nightActive ? (config.nightMode === 'auto' ? 'Automatic (11 PM - 7 AM)' : 'Always active') : 'Disabled (/setting)'
     });
-    if (nightActive) score += 10;
+    if (nightActive) score += 5;
 
     let grade = 'F';
     let color = 0xED4245;

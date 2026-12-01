@@ -20,7 +20,7 @@ const welcomeConfig = require('../modules/welcomeConfig');
 const lockdownStore = require('../modules/lockdownStore');
 
 const RED_ACCENT = 0xED4245;
-const BOT_VERSION = 'ShieldGuard v2.0';
+const BOT_VERSION = 'ShieldGuard v3.0';
 
 /**
  * Construit l'Embed selon l'onglet actif et la langue configurée sur le serveur
@@ -139,20 +139,23 @@ function buildTabEmbed(guild, activeTab, config, vConf, wConf, isLockdown) {
     else if (activeTab === 'utilitaires') {
         const ticketLabel = config.ticketCategory ? `<#${config.ticketCategory}>` : (isEn ? '🔴 Not configured' : '🔴 Non configurée');
         const supportRoleLabel = config.supportRole ? `<@&${config.supportRole}>` : (isEn ? '⚪ Optional (Staff with Manage Channels)' : '⚪ Optionnel (Staff avec Gérer les salons)');
+        const voiceHubLabel = config.voiceHubChannel ? `<#${config.voiceHubChannel}>` : (isEn ? '⚪ Off (`/voice setup`)' : '⚪ Inactif (`/voice setup`)');
+        const guardLabel = config.protectServer ? (isEn ? '🟢 Active (`/protect`)' : '🟢 Actif (`/protect`)') : (isEn ? '⚪ Off (`/protect server`)' : '⚪ Inactif (`/protect server`)');
 
         embed
             .setTitle(isEn ? '⚙️ Configuration - Utilities' : '⚙️ Configuration - Utilitaires')
             .setDescription(
                 isEn
-                    ? `**${BOT_VERSION}**\n\nTicketing support modules, verification gateway deployment, and 1-click security presets.\nAll changes apply immediately.`
-                    : `**${BOT_VERSION}**\n\nModules de billetterie support, déploiement du portail Captcha et raccourcis de sécurité globale.\nTout changement s'applique immédiatement.`
+                    ? `**${BOT_VERSION}**\n\nTicketing support modules, Private Voice, ServerGuard, Backups and 1-click security presets.\nAll changes apply immediately.`
+                    : `**${BOT_VERSION}**\n\nBilletterie support, Vocaux Privés, ServerGuard, Backups et raccourcis de sécurité globale.\nTout changement s'applique immédiatement.`
             )
             .addFields(
                 { name: isEn ? '🎫 Ticket Category' : '🎫 Catégorie Système de Tickets', value: `│ ${ticketLabel}`, inline: false },
                 { name: isEn ? '👮 Ticket Support Role' : '👮 Rôle Staff Tickets', value: `│ ${supportRoleLabel}`, inline: false },
-                { name: isEn ? '⚡ 100% Full Shield' : '⚡ Bouclier Global 100%', value: isEn ? '│ Instantly activate all shields at maximum security' : '│ Active instantanément tous les modules au maximum de sécurité', inline: false },
-                { name: isEn ? '🚀 Interactive Captcha Panel' : '🚀 Panneau Captcha Interactif', value: isEn ? '│ Deploy the interactive verification panel into a channel' : '│ Déployer le portail de vérification interactif dans un salon', inline: false },
-                { name: isEn ? '🔄 Reset Settings' : '🔄 Réinitialisation', value: isEn ? '│ Restore all default recommended security presets' : '│ Restaure tous les paramètres recommandés par défaut', inline: false }
+                { name: isEn ? '🔊 Private Voice Hub' : '🔊 Hub Vocaux Privés', value: `│ ${voiceHubLabel}`, inline: true },
+                { name: isEn ? '🛡️ ServerGuard' : '🛡️ Protection Serveur', value: `│ ${guardLabel}`, inline: true },
+                { name: isEn ? '⚡ 100% Full Shield' : '⚡ Bouclier Global 100%', value: isEn ? '│ Instantly activate all shields + ServerGuard at maximum security' : '│ Active instantanément tous les boucliers + ServerGuard au maximum', inline: false },
+                { name: isEn ? '🚀 Interactive Captcha Panel' : '🚀 Panneau Captcha Interactif', value: isEn ? '│ Deploy the interactive verification panel into a channel' : '│ Déployer le portail de vérification interactif dans un salon', inline: false }
             );
     }
 
@@ -567,6 +570,7 @@ module.exports = {
                 updateConfig(guild.id, 'antiLink', true);
                 updateConfig(guild.id, 'antiSpam', true);
                 updateConfig(guild.id, 'antiMention', true);
+                updateConfig(guild.id, 'protectServer', true);
                 updateConfig(guild.id, 'raidThreshold', 4);
                 updateConfig(guild.id, 'nightMode', 'auto');
                 updateConfig(guild.id, 'warnTiers', 'strict');

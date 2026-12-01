@@ -1,6 +1,6 @@
 /**
  * @file tempVoice.js
- * @description Système complet de salons vocaux privés automatiques (Join-to-Create) avec panneau de contrôle interactif (Lock, Hide, Rename, Limit, Permit, Kick, Claim) et auto-suppression.
+ * @description Système complet de salons vocaux privés automatiques (Join-to-Create) avec anti-spam, panneau interactif (Lock, Hide, Rename, Limit, Permit, Kick, Transfer, Claim) et auto-suppression.
  */
 
 const fs = require('fs');
@@ -22,6 +22,15 @@ const { getLanguage } = require('./i18n');
 
 const STORAGE_PATH = path.join(process.cwd(), 'data', 'temp_voice.json');
 let tempVoiceCache = null;
+const creationCooldowns = new Map(); // userId -> timestamp (Anti-spam 5s)
+
+const vcCooldownPruner = setInterval(() => {
+    const now = Date.now();
+    for (const [uid, ts] of creationCooldowns.entries()) {
+        if (now - ts > 60000) creationCooldowns.delete(uid);
+    }
+}, 5 * 60 * 1000);
+if (typeof vcCooldownPruner.unref === 'function') vcCooldownPruner.unref();
 
 function loadStore() {
     if (tempVoiceCache !== null) return tempVoiceCache;
@@ -48,6 +57,12 @@ function saveStore(data) {
     }
 }
 
+function isTempRoom(channelId) {
+    if (!channelId) return false;
+    const store = loadStore();
+    return Boolean(store[channelId]);
+}
+
 function buildVoiceControlPanel(ownerId, isEn = false) {
     const embed = new EmbedBuilder()
         .setColor(0xED4245)
@@ -60,7 +75,7 @@ function buildVoiceControlPanel(ownerId, isEn = false) {
                   `• 👻 **Hide / Show** : Make the room invisible or visible\n` +
                   `• ✏️ **Rename & 👥 Limit** : Customize room name and max slots\n` +
                   `• ➕ **Permit & 🚫 Kick** : Whitelist a friend or kick an intruder\n` +
-                  `• 👑 **Claim** : Take ownership if the creator left\n\n` +
+                  `• 🔁 **Transfer & 👑 Claim** : Hand over ownership or claim an abandoned room\n\n` +
                   `*This channel is automatically deleted when empty.*`
                 : `👑 **Propriétaire du salon :** <@${ownerId}>\n\n` +
                   `Gérez votre salon vocal privé en direct avec les boutons ci-dessous :\n` +
@@ -68,7 +83,7 @@ function buildVoiceControlPanel(ownerId, isEn = false) {
                   `• 👻 **Cacher / Afficher** : Rendre le salon invisible ou visible\n` +
                   `• ✏️ **Renommer & 👥 Limite** : Modifier le nom ou le nombre max de places\n` +
                   `• ➕ **Autoriser & 🚫 Expulser** : Inviter un ami ou exclure un intrus\n` +
-                  `• 👑 **Claim** : Reprendre la propriété si le créateur a quitté\n\n` +
+                  `• 🔁 **Transférer & 👑 Claim** : Céder la propriété ou récupérer un salon abandonné\n\n` +
                   `*Ce salon sera supprimé automatiquement dès qu'il sera vide.*`
         )
         .setFooter({ text: 'ShieldGuard TempVoice Engine' })
@@ -84,9 +99,10 @@ function buildVoiceControlPanel(ownerId, isEn = false) {
 
     const row2 = new ActionRowBuilder().addComponents(
         new ButtonBuilder().setCustomId('vc_limit').setLabel(isEn ? 'Limit' : 'Limite').setEmoji('👥').setStyle(ButtonStyle.Primary),
-        new ButtonBuilder().setCustomId('vc_permit').setLabel(isEn ? 'Permit User' : 'Autoriser').setEmoji('➕').setStyle(ButtonStyle.Success),
-        new ButtonBuilder().setCustomId('vc_kick').setLabel(isEn ? 'Kick User' : 'Expulser').setEmoji('🚫').setStyle(ButtonStyle.Danger),
-        new ButtonBuilder().setCustomId('vc_claim').setLabel(isEn ? 'Claim Room' : 'Claim').setEmoji('👑').setStyle(ButtonStyle.Secondary)
+        new ButtonBuilder().setCustomId('vc_permit').setLabel(isEn ? 'Permit' : 'Autoriser').setEmoji('➕').setStyle(ButtonStyle.Success),
+        new ButtonBuilder().setCustomId('vc_kick').setLabel(isEn ? 'Kick' : 'Expulser').setEmoji('🚫').setStyle(ButtonStyle.Danger),
+        new ButtonBuilder().setCustomId('vc_transfer').setLabel(isEn ? 'Transfer' : 'Transférer').setEmoji('🔁').setStyle(ButtonStyle.Primary),
+        new ButtonBuilder().setCustomId('vc_claim').setLabel(isEn ? 'Claim' : 'Claim').setEmoji('👑').setStyle(ButtonStyle.Secondary)
     );
 
     return { embeds: [embed], components: [row1, row2] };
@@ -106,6 +122,11 @@ async function handleVoiceStateUpdate(oldState, newState, client) {
     if (newState.channelId && config.voiceHubChannel && newState.channelId === config.voiceHubChannel) {
         const member = newState.member;
         if (member && !member.user.bot) {
+            const now = Date.now();
+            const lastCreate = creationCooldowns.get(member.id) || 0;
+            if (now - lastCreate < 5000) return; // Anti-spam 5s
+            creationCooldowns.set(member.id, now);
+
             try {
                 const isEn = getLanguage(guild.id) === 'en';
                 const hubChannel = newState.channel;
@@ -153,9 +174,16 @@ async function handleVoiceStateUpdate(oldState, newState, client) {
                 };
                 saveStore(store);
 
-                await member.voice.setChannel(tempChannel).catch(() => {});
+                const moved = await member.voice.setChannel(tempChannel).then(() => true).catch(() => false);
 
-                // Envoie le panneau interactif directement dans le chat texte du salon vocal
+                // Nettoyage immédiat si le membre a quitté avant d'être déplacé (anti salon orphelin)
+                if (!moved || !member.voice.channelId) {
+                    delete store[tempChannel.id];
+                    saveStore(store);
+                    await tempChannel.delete('[ShieldGuard TempVoice] Nettoyage salon orphelin').catch(() => {});
+                    return;
+                }
+
                 const panel = buildVoiceControlPanel(member.id, isEn);
                 await tempChannel.send({ content: `<@${member.id}>`, ...panel, allowedMentions: { users: [member.id] } }).catch(() => {});
             } catch (err) {
@@ -199,15 +227,11 @@ async function cleanupEmptyTempChannels(client) {
     if (changed) saveStore(store);
 }
 
-/**
- * Trouve le salon vocal temporaire associé à l'interaction
- */
 function resolveTempRoom(interaction) {
     const store = loadStore();
     const vc = interaction.member?.voice?.channel;
     const chan = interaction.channel;
 
-    // Priorité au salon vocal où l'interaction a eu lieu (chat du salon vocal), sinon le vocal actif du membre
     if (chan && store[chan.id]) return { channel: chan, meta: store[chan.id] };
     if (vc && store[vc.id]) return { channel: vc, meta: store[vc.id] };
     return null;
@@ -339,6 +363,19 @@ async function handleButton(interaction) {
             ephemeral: true
         });
     }
+
+    if (id === 'vc_transfer') {
+        const row = new ActionRowBuilder().addComponents(
+            new UserSelectMenuBuilder()
+                .setCustomId(`vc_select_transfer_${channel.id}`)
+                .setPlaceholder(isEn ? '🔁 Choose the new room owner...' : '🔁 Choisissez le nouveau propriétaire du salon...')
+        );
+        return interaction.reply({
+            content: isEn ? 'Select a member to transfer ownership of this voice room to:' : 'Sélectionnez le membre auquel transférer la propriété de ce salon :',
+            components: [row],
+            ephemeral: true
+        });
+    }
 }
 
 /**
@@ -353,13 +390,13 @@ async function handleModal(interaction) {
         const channelId = id.replace('vc_modal_rename_', '');
         const meta = store[channelId];
         const channel = interaction.guild.channels.cache.get(channelId);
-        if (!meta || !channel) return interaction.reply({ content: '❌ Salon introuvable.', ephemeral: true });
+        if (!meta || !channel) return interaction.reply({ content: isEn ? '❌ Voice room not found.' : '❌ Salon introuvable.', ephemeral: true });
         if (meta.ownerId !== interaction.user.id && !interaction.member.permissions.has(PermissionsBitField.Flags.Administrator)) {
-            return interaction.reply({ content: '❌ Action non autorisée.', ephemeral: true });
+            return interaction.reply({ content: isEn ? '❌ Unauthorized action.' : '❌ Action non autorisée.', ephemeral: true });
         }
 
         const newName = interaction.fields.getTextInputValue('vc_new_name').trim().slice(0, 60);
-        if (!newName) return interaction.reply({ content: '❌ Nom invalide.', ephemeral: true });
+        if (!newName) return interaction.reply({ content: isEn ? '❌ Invalid room name.' : '❌ Nom invalide.', ephemeral: true });
 
         await channel.setName(newName).catch(() => {});
         return interaction.reply({
@@ -372,9 +409,9 @@ async function handleModal(interaction) {
         const channelId = id.replace('vc_modal_limit_', '');
         const meta = store[channelId];
         const channel = interaction.guild.channels.cache.get(channelId);
-        if (!meta || !channel) return interaction.reply({ content: '❌ Salon introuvable.', ephemeral: true });
+        if (!meta || !channel) return interaction.reply({ content: isEn ? '❌ Voice room not found.' : '❌ Salon introuvable.', ephemeral: true });
         if (meta.ownerId !== interaction.user.id && !interaction.member.permissions.has(PermissionsBitField.Flags.Administrator)) {
-            return interaction.reply({ content: '❌ Action non autorisée.', ephemeral: true });
+            return interaction.reply({ content: isEn ? '❌ Unauthorized action.' : '❌ Action non autorisée.', ephemeral: true });
         }
 
         const limit = parseInt(interaction.fields.getTextInputValue('vc_new_limit').trim(), 10);
@@ -396,7 +433,7 @@ async function handleModal(interaction) {
 }
 
 /**
- * Gestionnaire des UserSelectMenus (Permit & Kick)
+ * Gestionnaire des UserSelectMenus (Permit, Kick & Transfer)
  */
 async function handleUserSelect(interaction) {
     const id = interaction.customId;
@@ -405,13 +442,16 @@ async function handleUserSelect(interaction) {
     const targetId = interaction.values?.[0];
     if (!targetId) return;
 
+    const notFoundMsg = isEn ? '❌ Voice room not found.' : '❌ Salon introuvable.';
+    const unauthMsg = isEn ? '❌ Unauthorized action.' : '❌ Action non autorisée.';
+
     if (id.startsWith('vc_select_permit_')) {
         const channelId = id.replace('vc_select_permit_', '');
         const meta = store[channelId];
         const channel = interaction.guild.channels.cache.get(channelId);
-        if (!meta || !channel) return interaction.update({ content: '❌ Salon introuvable.', components: [] });
+        if (!meta || !channel) return interaction.update({ content: notFoundMsg, components: [] });
         if (meta.ownerId !== interaction.user.id && !interaction.member.permissions.has(PermissionsBitField.Flags.Administrator)) {
-            return interaction.update({ content: '❌ Action non autorisée.', components: [] });
+            return interaction.update({ content: unauthMsg, components: [] });
         }
 
         await channel.permissionOverwrites.edit(targetId, { ViewChannel: true, Connect: true, Speak: true }).catch(() => {});
@@ -425,9 +465,9 @@ async function handleUserSelect(interaction) {
         const channelId = id.replace('vc_select_kick_', '');
         const meta = store[channelId];
         const channel = interaction.guild.channels.cache.get(channelId);
-        if (!meta || !channel) return interaction.update({ content: '❌ Salon introuvable.', components: [] });
+        if (!meta || !channel) return interaction.update({ content: notFoundMsg, components: [] });
         if (meta.ownerId !== interaction.user.id && !interaction.member.permissions.has(PermissionsBitField.Flags.Administrator)) {
-            return interaction.update({ content: '❌ Action non autorisée.', components: [] });
+            return interaction.update({ content: unauthMsg, components: [] });
         }
         if (targetId === meta.ownerId) {
             return interaction.update({ content: isEn ? '❌ You cannot kick yourself.' : '❌ Vous ne pouvez pas vous expulser vous-même.', components: [] });
@@ -443,6 +483,28 @@ async function handleUserSelect(interaction) {
             components: []
         });
     }
+
+    if (id.startsWith('vc_select_transfer_')) {
+        const channelId = id.replace('vc_select_transfer_', '');
+        const meta = store[channelId];
+        const channel = interaction.guild.channels.cache.get(channelId);
+        if (!meta || !channel) return interaction.update({ content: notFoundMsg, components: [] });
+        if (meta.ownerId !== interaction.user.id && !interaction.member.permissions.has(PermissionsBitField.Flags.Administrator)) {
+            return interaction.update({ content: unauthMsg, components: [] });
+        }
+
+        store[channel.id].ownerId = targetId;
+        saveStore(store);
+
+        await channel.permissionOverwrites.edit(targetId, {
+            ViewChannel: true, Connect: true, Speak: true, MoveMembers: true, ManageChannels: true
+        }).catch(() => {});
+
+        return interaction.update({
+            content: isEn ? `🔁 Ownership of <#${channel.id}> has been transferred to <@${targetId}>!` : `🔁 La propriété de <#${channel.id}> a été transférée à <@${targetId}> !`,
+            components: []
+        });
+    }
 }
 
 function getActiveRoomCount(guildId) {
@@ -451,6 +513,7 @@ function getActiveRoomCount(guildId) {
 }
 
 module.exports = {
+    isTempRoom,
     handleVoiceStateUpdate,
     cleanupEmptyTempChannels,
     handleButton,

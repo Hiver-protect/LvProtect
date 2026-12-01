@@ -176,6 +176,7 @@ module.exports = {
             updateConfig(guild.id, 'antiLink', true);
             updateConfig(guild.id, 'antiSpam', true);
             updateConfig(guild.id, 'antiMention', true);
+            updateConfig(guild.id, 'protectServer', true);
             updateConfig(guild.id, 'warnTiers', 'strict');
             updateConfig(guild.id, 'nightMode', 'auto');
 

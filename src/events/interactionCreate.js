@@ -19,7 +19,9 @@ module.exports = {
 
     async execute(interaction, client) {
         try {
-            if (interaction.isChatInputCommand()) {
+            if (interaction.isAutocomplete()) {
+                await handleAutocomplete(interaction, client);
+            } else if (interaction.isChatInputCommand()) {
                 await handleSlash(interaction, client);
             } else if (interaction.isButton()) {
                 await handleButton(interaction, client);
@@ -37,6 +39,20 @@ module.exports = {
         }
     },
 };
+
+// =========================
+// 🔍 AUTOCOMPLETE HANDLER
+// =========================
+async function handleAutocomplete(interaction, client) {
+    const command = client.commands.get(interaction.commandName);
+    if (!command || typeof command.autocomplete !== 'function') return;
+    try {
+        await command.autocomplete(interaction, client);
+    } catch (err) {
+        console.error(`❌ Autocomplete error [${interaction.commandName}]:`, err.message);
+        await interaction.respond([]).catch(() => {});
+    }
+}
 
 // =========================
 // ⚡ SLASH COMMAND HANDLER
@@ -155,12 +171,14 @@ async function handleButton(interaction, client) {
             const backupManager = require('../modules/backupManager');
             try {
                 const { stats } = await backupManager.restoreBackup(interaction.guild, backupId, clearBefore);
-                return await interaction.followUp({
-                    content: isEn
-                        ? `✅ **Backup \`${backupId}\` restored!**\n• Roles created: \`${stats.rolesCreated}\`\n• Categories created: \`${stats.categoriesCreated}\`\n• Channels created: \`${stats.channelsCreated}\``
-                        : `✅ **Sauvegarde \`${backupId}\` restaurée avec succès !**\n• Rôles créés : \`${stats.rolesCreated}\`\n• Catégories créées : \`${stats.categoriesCreated}\`\n• Salons créés : \`${stats.channelsCreated}\``,
-                    ephemeral: true
-                }).catch(() => {});
+                const reportText = isEn
+                    ? `✅ **Backup \`${backupId}\` restored on ${interaction.guild.name}!**\n• Roles created: \`${stats.rolesCreated}\`\n• Categories created: \`${stats.categoriesCreated}\`\n• Channels created: \`${stats.channelsCreated}\``
+                    : `✅ **Sauvegarde \`${backupId}\` restaurée avec succès sur ${interaction.guild.name} !**\n• Rôles créés : \`${stats.rolesCreated}\`\n• Catégories créées : \`${stats.categoriesCreated}\`\n• Salons créés : \`${stats.channelsCreated}\``;
+
+                if (clearBefore) {
+                    await interaction.user.send({ content: reportText }).catch(() => {});
+                }
+                return await interaction.followUp({ content: reportText, ephemeral: true }).catch(() => {});
             } catch (bErr) {
                 return await interaction.followUp({
                     content: isEn ? `❌ Restore failed: ${bErr.message}` : `❌ Échec de la restauration : ${bErr.message}`,
@@ -227,6 +245,7 @@ async function handleButton(interaction, client) {
                 updateConfig(interaction.guild.id, 'antiLink', true);
                 updateConfig(interaction.guild.id, 'antiSpam', true);
                 updateConfig(interaction.guild.id, 'antiMention', true);
+                updateConfig(interaction.guild.id, 'protectServer', true);
                 updateConfig(interaction.guild.id, 'warnTiers', 'strict');
                 updateConfig(interaction.guild.id, 'nightMode', 'auto');
 

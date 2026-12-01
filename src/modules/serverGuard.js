@@ -1,6 +1,6 @@
 /**
  * @file serverGuard.js
- * @description Protection temps réel des salons, catégories, rôles, webhooks et paramètres serveur avec rollback automatique et whitelist.
+ * @description Protection temps réel des salons, catégories, permissions, rôles, webhooks et paramètres serveur avec rollback automatique, auto-restauration et whitelist.
  */
 
 const { EmbedBuilder, AuditLogEvent, PermissionsBitField, ChannelType } = require('discord.js');
@@ -13,9 +13,32 @@ const { sendCategoryLog } = require('./advancedLogger');
 const botGuardIds = new Set();
 const channelCreateTracker = new Map(); // `${guildId}-${userId}` -> timestamps[]
 
+// Nettoyage mémoire périodique
+const guardPruner = setInterval(() => {
+    const now = Date.now();
+    for (const [key, list] of channelCreateTracker.entries()) {
+        const fresh = list.filter(x => now - x.time < 30000);
+        if (fresh.length === 0) channelCreateTracker.delete(key);
+        else channelCreateTracker.set(key, fresh);
+    }
+}, 10 * 60 * 1000);
+if (typeof guardPruner.unref === 'function') guardPruner.unref();
+
 function markBotAction(id) {
     botGuardIds.add(id);
     setTimeout(() => botGuardIds.delete(id), 5000);
+}
+
+/**
+ * Vérifie si un salon est un salon vocal temporaire géré par TempVoice (exclu des rollbacks)
+ */
+function isTempVoiceChannel(channelId) {
+    try {
+        const tempVoice = require('./tempVoice');
+        return typeof tempVoice.isTempRoom === 'function' && tempVoice.isTempRoom(channelId);
+    } catch {
+        return false;
+    }
 }
 
 /**
@@ -34,6 +57,8 @@ function isWhitelisted(guild, userId, client) {
  */
 function isChannelProtected(guild, channel) {
     if (!guild || !channel) return false;
+    if (isTempVoiceChannel(channel.id)) return false;
+
     const config = getConfig(guild.id) || {};
     const protChans = Array.isArray(config.protectedChannels) ? config.protectedChannels : [];
     const protCats = Array.isArray(config.protectedCategories) ? config.protectedCategories : [];
@@ -41,6 +66,25 @@ function isChannelProtected(guild, channel) {
     if (protChans.includes(channel.id)) return true;
     if (channel.type === ChannelType.GuildCategory && protCats.includes(channel.id)) return true;
     if (channel.parentId && protCats.includes(channel.parentId)) return true;
+    return false;
+}
+
+/**
+ * Compare les permissionOverwrites de deux états d'un salon
+ */
+function haveOverwritesChanged(oldChannel, newChannel) {
+    const oldCache = oldChannel.permissionOverwrites?.cache;
+    const newCache = newChannel.permissionOverwrites?.cache;
+    if (!oldCache || !newCache) return false;
+    if (oldCache.size !== newCache.size) return true;
+
+    for (const [id, ow] of oldCache.entries()) {
+        const next = newCache.get(id);
+        if (!next) return true;
+        if (ow.allow.bitfield !== next.allow.bitfield || ow.deny.bitfield !== next.deny.bitfield) {
+            return true;
+        }
+    }
     return false;
 }
 
@@ -74,7 +118,6 @@ async function guardChannelDelete(channel, client) {
     const isEn = getLanguage(guild.id) === 'en';
     const config = getConfig(guild.id) || {};
 
-    // Neutralisation de l'attaquant si identifié
     if (executor) {
         const member = await guild.members.fetch(executor.id).catch(() => null);
         if (member) {
@@ -82,7 +125,6 @@ async function guardChannelDelete(channel, client) {
         }
     }
 
-    // Recréation immédiate à l'identique
     try {
         const overwrites = channel.permissionOverwrites?.cache?.map(o => ({
             id: o.id,
@@ -112,7 +154,6 @@ async function guardChannelDelete(channel, client) {
         const restored = await guild.channels.create(createOptions);
         markBotAction(restored.id);
 
-        // Met à jour la liste de protection avec le nouvel ID restauré
         if (Array.isArray(config.protectedChannels) && config.protectedChannels.includes(channel.id)) {
             const updated = config.protectedChannels.map(id => id === channel.id ? restored.id : id);
             updateConfig(guild.id, 'protectedChannels', updated);
@@ -144,7 +185,7 @@ async function guardChannelDelete(channel, client) {
 }
 
 /**
- * 2. PROTECTION CONTRE LA MODIFICATION NON AUTORISÉE D'UN SALON / CATÉGORIE PROTÉGÉE
+ * 2. PROTECTION CONTRE LA MODIFICATION NON AUTORISÉE D'UN SALON / CATÉGORIE PROTÉGÉE (y compris les permissions !)
  */
 async function guardChannelUpdate(oldChannel, newChannel, client) {
     const guild = newChannel?.guild;
@@ -156,11 +197,18 @@ async function guardChannelUpdate(oldChannel, newChannel, client) {
     const changedNsfw = oldChannel.nsfw !== newChannel.nsfw;
     const changedParent = oldChannel.parentId !== newChannel.parentId;
     const changedSlowmode = oldChannel.rateLimitPerUser !== newChannel.rateLimitPerUser;
+    const changedPerms = haveOverwritesChanged(oldChannel, newChannel);
 
-    if (!changedName && !changedTopic && !changedNsfw && !changedParent && !changedSlowmode) return;
+    if (!changedName && !changedTopic && !changedNsfw && !changedParent && !changedSlowmode && !changedPerms) return;
 
     await new Promise(r => setTimeout(r, 600));
-    const executor = await getRecentAuditExecutor(guild, AuditLogEvent.ChannelUpdate, newChannel.id);
+    const auditType = changedPerms && !changedName && !changedTopic ? AuditLogEvent.ChannelOverwriteUpdate : AuditLogEvent.ChannelUpdate;
+    let executor = await getRecentAuditExecutor(guild, auditType, newChannel.id);
+    if (!executor && changedPerms) {
+        executor = await getRecentAuditExecutor(guild, AuditLogEvent.ChannelOverwriteCreate, newChannel.id)
+            || await getRecentAuditExecutor(guild, AuditLogEvent.ChannelOverwriteDelete, newChannel.id)
+            || await getRecentAuditExecutor(guild, AuditLogEvent.ChannelUpdate, newChannel.id);
+    }
     if (executor && isWhitelisted(guild, executor.id, client)) return;
 
     const isEn = getLanguage(guild.id) === 'en';
@@ -174,15 +222,27 @@ async function guardChannelUpdate(oldChannel, newChannel, client) {
         if (changedSlowmode && 'rateLimitPerUser' in newChannel) revertPayload.rateLimitPerUser = oldChannel.rateLimitPerUser || 0;
         if (changedParent && newChannel.type !== ChannelType.GuildCategory) revertPayload.parent = oldChannel.parentId || null;
 
-        await newChannel.edit(revertPayload, '[ShieldGuard ServerGuard] Rollback modification non autorisée');
+        if (Object.keys(revertPayload).length > 0) {
+            await newChannel.edit(revertPayload, '[ShieldGuard ServerGuard] Rollback modification non autorisée');
+        }
+
+        if (changedPerms && oldChannel.permissionOverwrites?.cache) {
+            const restoredOverwrites = oldChannel.permissionOverwrites.cache.map(o => ({
+                id: o.id,
+                type: o.type,
+                allow: o.allow.bitfield,
+                deny: o.deny.bitfield
+            }));
+            await newChannel.permissionOverwrites.set(restoredOverwrites, '[ShieldGuard ServerGuard] Rollback permissions salon protégé');
+        }
 
         const alertEmbed = new EmbedBuilder()
             .setColor(0xe67e22)
             .setTitle(isEn ? '🛡️ SERVER GUARD: Channel Change Reverted' : '🛡️ PROTECTION SALON : Modification Annulée')
             .setDescription(
                 isEn
-                    ? `Unauthorized edits on protected channel <#${newChannel.id}> were automatically rolled back.`
-                    : `Des modifications non autorisées sur le salon protégé <#${newChannel.id}> ont été automatiquement annulées.`
+                    ? `Unauthorized edits${changedPerms ? ' (including permissions)' : ''} on protected channel <#${newChannel.id}> were automatically rolled back.`
+                    : `Des modifications non autorisées${changedPerms ? ' (permissions incluses)' : ''} sur le salon protégé <#${newChannel.id}> ont été automatiquement annulées.`
             )
             .addFields(
                 { name: isEn ? '👤 User' : '👤 Auteur', value: executor ? `${executor.tag} (\`${executor.id}\`)` : (isEn ? 'Unknown' : 'Inconnu'), inline: true },
@@ -202,7 +262,7 @@ async function guardChannelUpdate(oldChannel, newChannel, client) {
  */
 async function guardChannelCreate(channel, client) {
     const guild = channel?.guild;
-    if (!guild || botGuardIds.has(channel.id)) return;
+    if (!guild || botGuardIds.has(channel.id) || isTempVoiceChannel(channel.id)) return;
 
     const config = getConfig(guild.id) || {};
     if (!config.protectServer && config.antiNuke === false) return;
@@ -225,7 +285,6 @@ async function guardChannelCreate(channel, client) {
             await neutralizeAttacker(member, 'Mass channel creation spam (Anti-Nuke)', client);
         }
 
-        // Supprime les salons de spam créés
         for (const item of list) {
             const ch = guild.channels.cache.get(item.id);
             if (ch) {
@@ -308,7 +367,60 @@ async function guardRoleUpdate(oldRole, newRole, client) {
 }
 
 /**
- * 5. PROTECTION DES PARAMÈTRES DU SERVEUR (Nom, Niveau de Vérification)
+ * 5. AUTO-RESTAURATION DE RÔLE SUPPRIMÉ (QUAND SERVER GUARD EST ACTIF)
+ */
+async function guardRoleDelete(role, client) {
+    const guild = role?.guild;
+    if (!guild || role.managed || botGuardIds.has(role.id)) return;
+
+    const config = getConfig(guild.id) || {};
+    if (!config.protectServer) return;
+
+    await new Promise(r => setTimeout(r, 700));
+    const executor = await getRecentAuditExecutor(guild, AuditLogEvent.RoleDelete, role.id);
+    if (executor && isWhitelisted(guild, executor.id, client)) return;
+
+    const isEn = getLanguage(guild.id) === 'en';
+    try {
+        if (executor) {
+            const member = await guild.members.fetch(executor.id).catch(() => null);
+            if (member) {
+                await neutralizeAttacker(member, `Unauthorized role deletion: ${role.name}`, client);
+            }
+        }
+
+        const recreated = await guild.roles.create({
+            name: role.name,
+            color: role.color,
+            hoist: role.hoist,
+            mentionable: role.mentionable,
+            permissions: role.permissions,
+            reason: '[ShieldGuard ServerGuard] Auto-restauration rôle supprimé'
+        });
+        markBotAction(recreated.id);
+
+        const alertEmbed = new EmbedBuilder()
+            .setColor(0xED4245)
+            .setTitle(isEn ? '🛡️ SERVER GUARD: Deleted Role Restored!' : '🛡️ PROTECTION SERVEUR : Rôle Supprimé Restauré !')
+            .setDescription(
+                isEn
+                    ? `Role **\`${role.name}\`** was deleted without authorization and automatically restored as ${recreated}.`
+                    : `Le rôle **\`${role.name}\`** a été supprimé sans autorisation et automatiquement restauré (${recreated}).`
+            )
+            .addFields(
+                { name: isEn ? '👤 Attacker' : '👤 Responsable', value: executor ? `${executor.tag} (\`${executor.id}\`)` : (isEn ? 'Unknown' : 'Inconnu'), inline: true },
+                { name: isEn ? '♻️ Restored Role' : '♻️ Rôle Restauré', value: `${recreated}`, inline: true }
+            )
+            .setTimestamp();
+
+        await sendCategoryLog(guild, 'security', alertEmbed, client);
+    } catch (err) {
+        console.error('❌ Erreur guardRoleDelete:', err.message);
+    }
+}
+
+/**
+ * 6. PROTECTION DES PARAMÈTRES DU SERVEUR (Nom, Niveau de Vérification)
  */
 async function guardGuildUpdate(oldGuild, newGuild, client) {
     if (!newGuild || botGuardIds.has(newGuild.id)) return;
@@ -359,7 +471,7 @@ async function guardGuildUpdate(oldGuild, newGuild, client) {
 }
 
 /**
- * 6. PROTECTION ANTI-WEBHOOK NUKE
+ * 7. PROTECTION ANTI-WEBHOOK NUKE
  */
 async function guardWebhooksUpdate(channel, client) {
     const guild = channel?.guild;
@@ -410,6 +522,7 @@ module.exports = {
     guardChannelUpdate,
     guardChannelCreate,
     guardRoleUpdate,
+    guardRoleDelete,
     guardGuildUpdate,
     guardWebhooksUpdate
 };

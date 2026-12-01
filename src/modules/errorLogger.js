@@ -8,12 +8,21 @@ const { EmbedBuilder } = require('discord.js');
 const ERROR_LOG_CHANNEL_ID = process.env.ERROR_LOG_CHANNEL || "1577049234983620630";
 const recentErrors = new Map(); // hash -> timestamp (Anti-Spam de logs)
 
+// Nettoyage mémoire périodique
+const errPruner = setInterval(() => {
+    const now = Date.now();
+    for (const [hash, ts] of recentErrors.entries()) {
+        if (now - ts > 120000) recentErrors.delete(hash);
+    }
+}, 10 * 60 * 1000);
+if (typeof errPruner.unref === 'function') errPruner.unref();
+
 /**
  * Envoie un log d'erreur formaté dans le salon dédié aux erreurs
  */
 async function sendErrorLog(client, options = {}) {
     try {
-        if (!client) return;
+        if (!client || (typeof client.isReady === 'function' && !client.isReady())) return;
 
         const {
             title = "❌ Erreur Détectée",
@@ -55,7 +64,7 @@ async function sendErrorLog(client, options = {}) {
                 { name: "💬 Message d'erreur", value: `\`\`\`${errorMsg.slice(0, 500)}\`\`\``, inline: false },
                 { name: "📜 Stack Trace (Extrait)", value: `\`\`\`js\n${stackTrace.slice(0, 800)}\n\`\`\``, inline: false }
             )
-            .setFooter({ text: "ShieldGuard Sentinel • Crash Watchdog", iconURL: client.user.displayAvatarURL() })
+            .setFooter({ text: "ShieldGuard Sentinel • Crash Watchdog", iconURL: client.user?.displayAvatarURL() || undefined })
             .setTimestamp();
 
         await channel.send({ embeds: [embed] }).catch(() => {});

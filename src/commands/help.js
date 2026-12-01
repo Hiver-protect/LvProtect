@@ -16,7 +16,7 @@ const ACCENT_COLOR = 0xED4245;
 
 function buildHelpEmbed(category = 'all', guild, client) {
     const isEn = (getLanguage(guild?.id) === 'en');
-    const cmdCount = client?.commands?.size || 15;
+    const cmdCount = client?.commands?.size || 16;
     const embed = new EmbedBuilder()
         .setColor(ACCENT_COLOR)
         .setThumbnail(client.user.displayAvatarURL({ dynamic: true }))
@@ -47,7 +47,7 @@ function buildHelpEmbed(category = 'all', guild, client) {
                       `• </language:0> — Live server bilingual toggle (FR 🇫🇷 / EN 🇬🇧).\n\n` +
                       `🔨 **Moderation, Roles & Tickets :**\n` +
                       `• </moderation:0> — 14 moderation tools (\`ban\`, \`kick\`, \`mute\`, \`warn\`, \`lockdown\`, \`purge\`...).\n` +
-                      `• </ticket:0>, </addrole:0>, </removerole:0>, </autoroles:0>, </changelog:0>, </help:0>.\n\n` +
+                      `• </ticket:0>, </addrole:0>, </removerole:0>, </autoroles:0>, </serverinfo:0>, </changelog:0>, </help:0>.\n\n` +
                       `━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n` +
                       `💡 *Use the dropdown menu below to inspect each module in detail.*`
                     : `⚡ **Protection Proactive 24/7, Backups, Protection Serveur, Vocaux Privés Auto & Logs Avancés**\n` +
@@ -66,7 +66,7 @@ function buildHelpEmbed(category = 'all', guild, client) {
                       `• </language:0> — Bascule instantanée Français 🇫🇷 / English 🇬🇧.\n\n` +
                       `🔨 **Modération, Rôles & Tickets :**\n` +
                       `• </moderation:0> — 14 outils complets (\`ban\`, \`kick\`, \`mute\`, \`warn\`, \`lockdown\`, \`purge\`...).\n` +
-                      `• </ticket:0>, </addrole:0>, </removerole:0>, </autoroles:0>, </changelog:0>, </help:0>.\n\n` +
+                      `• </ticket:0>, </addrole:0>, </removerole:0>, </autoroles:0>, </serverinfo:0>, </changelog:0>, </help:0>.\n\n` +
                       `━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n` +
                       `💡 *Utilisez le menu déroulant ci-dessous pour explorer chaque catégorie en détail.*`
             );
@@ -194,9 +194,9 @@ function buildHelpComponents(currentCategory = 'all', guild) {
         .setPlaceholder(isEn ? '📖 Select a module to explore...' : '📖 Choisir un module à explorer...')
         .addOptions([
             new StringSelectMenuOptionBuilder()
-                .setLabel(isEn ? 'Overview & All Commands (15)' : 'Vue d\'Ensemble & Toutes les Commandes (15)')
+                .setLabel(isEn ? 'Overview & All Commands (16)' : 'Vue d\'Ensemble & Toutes les Commandes (16)')
                 .setValue('all')
-                .setDescription(isEn ? 'Full summary of ShieldGuard v3.0 commands' : 'Résumé complet des 15 commandes de ShieldGuard v3.0')
+                .setDescription(isEn ? 'Full summary of ShieldGuard v3.0 commands' : 'Résumé complet des 16 commandes de ShieldGuard v3.0')
                 .setEmoji('📌')
                 .setDefault(currentCategory === 'all'),
             new StringSelectMenuOptionBuilder()
