@@ -116,6 +116,26 @@ module.exports = {
                     ephemeral: true 
                 });
             }
+            const DANGEROUS_PERMISSIONS = [
+                PermissionFlagsBits.Administrator,
+                PermissionFlagsBits.ManageGuild,
+                PermissionFlagsBits.ManageRoles,
+                PermissionFlagsBits.ManageChannels,
+                PermissionFlagsBits.ManageWebhooks,
+                PermissionFlagsBits.BanMembers,
+                PermissionFlagsBits.KickMembers,
+                PermissionFlagsBits.ModerateMembers,
+                PermissionFlagsBits.ManageMessages,
+                PermissionFlagsBits.MentionEveryone
+            ];
+            if (role.permissions.any(DANGEROUS_PERMISSIONS)) {
+                return interaction.reply({
+                    content: isEn
+                        ? `🚨 Security block: ${role} has dangerous staff permissions and cannot be used as an auto-role!`
+                        : `🚨 Blocage sécurité : ${role} possède des permissions dangereuses et ne peut pas être utilisé en auto-rôle !`,
+                    ephemeral: true
+                });
+            }
 
             let addedTo = [];
             if (target === 'members' || target === 'both') {
