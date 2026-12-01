@@ -20,7 +20,7 @@ const welcomeConfig = require('../modules/welcomeConfig');
 const lockdownStore = require('../modules/lockdownStore');
 
 const RED_ACCENT = 0xED4245;
-const BOT_VERSION = 'ShieldGuard v5.0';
+const BOT_VERSION = 'ShieldGuard v6.0';
 
 /**
  * Construit l'Embed selon l'onglet actif et la langue configurée sur le serveur

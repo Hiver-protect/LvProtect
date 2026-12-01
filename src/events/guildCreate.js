@@ -138,7 +138,8 @@ module.exports = {
 
             log(`Nouveau serveur : ${guild.name} (${guild.id}) - ${guild.memberCount} membres`);
 
-            // Mise à jour instantanée en temps réel des salons Statut (539) & Infos (536)
+            // Mise en cache des invitations + rafraîchissement temps réel des salons Statut (539) & Infos (536)
+            require('../modules/inviteTracker').cacheGuildInvites(guild).catch(() => {});
             require('../modules/statusDashboard').refreshDashboard(client, true).catch(() => {});
             require('../modules/botInfo').publishBotInfo(client, true).catch(() => {});
 

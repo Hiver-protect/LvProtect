@@ -55,7 +55,7 @@ function getInviteUrl(client) {
 function buildBotInfoEmbed(client) {
     const totalMembers = client.guilds.cache.reduce((acc, g) => acc + (g.memberCount || 0), 0);
     const totalServers = client.guilds.cache.size;
-    const totalCommands = client.commands.size || 28;
+    const totalCommands = client.commands.size || 33;
     const ping = Math.max(0, Math.round(client.ws.ping));
     const uptimeStamp = Math.floor((Date.now() - (client.uptime || 0)) / 1000);
     const nowStamp = Math.floor(Date.now() / 1000);
@@ -64,12 +64,12 @@ function buildBotInfoEmbed(client) {
     return new EmbedBuilder()
         .setColor(RED_ACCENT)
         .setAuthor({
-            name: 'SHIELDGUARD v5.1 • SÉCURITÉ & COMMUNAUTÉ DISCORD',
+            name: 'SHIELDGUARD v6.0 • SÉCURITÉ & COMMUNAUTÉ DISCORD',
             iconURL: avatar
         })
         .setTitle('🛡️ Protégez, automatisez et animez votre serveur 24/7')
         .setDescription(
-            `**ShieldGuard** réunit une défense anti-raid & anti-nuke nouvelle génération, des sauvegardes complètes, des vocaux privés automatiques, des logs multi-catégories et tous vos outils communautaires dans un seul bot **100 % bilingue FR/EN**.\n\n` +
+            `**ShieldGuard** réunit une défense anti-raid, anti-nuke & quarantaine nouvelle génération, des sauvegardes complètes, des vocaux privés automatiques, des logs multi-catégories, le suivi d'invitations et tous vos outils communautaires dans un seul bot **100 % bilingue FR/EN**.\n\n` +
             `> 🟢 **En ligne** <t:${uptimeStamp}:R>  •  📡 **\`${ping} ms\`**  •  🔄 <t:${nowStamp}:R>\n\n` +
             `━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━`
         )
@@ -77,7 +77,7 @@ function buildBotInfoEmbed(client) {
             {
                 name: '🛡️ Sécurité & Protection',
                 value:
-                    `• **Anti-Raid & Anti-Nuke** 24/7\n` +
+                    `• **Anti-Raid, Anti-Nuke & Quarantaine** (\`/quarantine\`)\n` +
                     `• **ServerGuard** (\`/protect\`) : rollback salons, catégories & rôles\n` +
                     `• **Auto-Mod** (\`/automod\`) : mots interdits, anti-scam & âge min\n` +
                     `• **Honeypot** (\`/honeypot\`), **Captcha PNG** & **Audit /100** (\`/security\`)`,
@@ -87,25 +87,25 @@ function buildBotInfoEmbed(client) {
                 name: '💾 Backups, Logs & Modération',
                 value:
                     `• **Backups complets** (\`/backup\`) avec autocomplétion\n` +
-                    `• **6 salons de Logs** (\`/logs auto-setup\`)\n` +
+                    `• **6 salons de Logs** (\`/logs\`) + **Invite Tracker** (\`/invites\`)\n` +
                     `• **16 outils Modération** (\`/moderation\`) & Lockdown safe\n` +
                     `• **Panneau interactif** (\`/setting\`) & **FR/EN** (\`/language\`)`,
                 inline: true
             },
             {
-                name: '🔊 Vocaux Privés & Tickets',
+                name: '🔊 Vocaux Privés, Tickets & Auto',
                 value:
                     `• **Vocaux Privés Auto** (\`/voice\`) : *Join-to-Create* + 10 boutons\n` +
                     `• **Tickets Support** (\`/ticket\`) : formulaire Modal & logs 500 msgs\n` +
-                    `• **Auto-Rôles** (\`/autoroles\`) & **Rôles Boutons** (\`/rolepanel\`)`,
+                    `• **Auto-Responder** (\`/autoresponder\`), **Auto-Rôles** & **RolePanel**`,
                 inline: true
             },
             {
-                name: '🎉 Communauté & Utilitaires',
+                name: '🎉 Communauté, Fun & Utilitaires',
                 value:
                     `• **Niveaux XP & Rôles** (\`/level\`) & **Starboard ⭐** (\`/starboard\`)\n` +
-                    `• **Giveaways** (\`/giveaway\`), **Sondages** (\`/poll\`) & **Suggestions** (\`/suggest\`)\n` +
-                    `• **Compteurs** (\`/stats\`), **Annonces**, **Rappels**, **AFK** & **Snipe**`,
+                    `• **Giveaways**, **Sondages**, **Suggestions** & **Anniversaires** (\`/birthday\`)\n` +
+                    `• **Mini-Jeux** (\`/fun\`), **Stats**, **Annonces**, **Rappels**, **AFK** & **Snipe**`,
                 inline: true
             },
             {
@@ -127,7 +127,7 @@ function buildBotInfoEmbed(client) {
         )
         .setThumbnail(avatar)
         .setFooter({
-            text: 'ShieldGuard v5.1 • Statistiques synchronisées en temps réel',
+            text: 'ShieldGuard v6.0 • Statistiques synchronisées en temps réel',
             iconURL: avatar
         })
         .setTimestamp();

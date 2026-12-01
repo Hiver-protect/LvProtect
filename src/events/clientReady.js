@@ -11,9 +11,9 @@ module.exports = {
             const membersCount = client.guilds.cache.reduce((acc, g) => acc + (g.memberCount || 0), 0);
             const guildsCount = client.guilds.cache.size;
             const activities = [
-                { name: `/help • ShieldGuard v5.0 🛡️`, type: ActivityType.Watching },
+                { name: `/help • ShieldGuard v6.0 🛡️`, type: ActivityType.Watching },
                 { name: `${membersCount.toLocaleString()} membres sur ${guildsCount} serveur(s)`, type: ActivityType.Watching },
-                { name: `Anti-Raid, Backups & Vocaux Privés 🔒`, type: ActivityType.Competing },
+                { name: `Anti-Raid, Quarantaine & Backups 🔒`, type: ActivityType.Competing },
                 { name: `/setting • Protection 24/7 ⚡`, type: ActivityType.Listening }
             ];
             client.user.setPresence({
@@ -116,15 +116,17 @@ module.exports = {
         }
 
         // =========================
-        // 🎉 VEILLES GIVEAWAYS, SONDAGES, RAPPELS & COMPTEURS STATS
+        // 🎉 VEILLES GIVEAWAYS, SONDAGES, RAPPELS, ANNIVERSAIRES, INVITES & STATS
         // =========================
         try {
             require('../modules/giveawayManager').startGiveawayWatcher(client);
             require('../modules/pollManager').startPollWatcher(client);
             require('../modules/reminderManager').startReminderWatcher(client);
             require('../modules/serverStats').startStatsWatcher(client);
+            require('../modules/birthdayManager').startBirthdayWatcher(client);
+            await require('../modules/inviteTracker').initInviteTracker(client);
         } catch (e) {
-            console.error(`⚠️ Erreur initialisation watchers v5.0: ${e.message}`);
+            console.error(`⚠️ Erreur initialisation watchers v6.0: ${e.message}`);
         }
     }
 };

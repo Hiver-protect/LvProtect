@@ -94,7 +94,7 @@ function buildStatusEmbed(client) {
     const totalMembers = client.guilds.cache.reduce((acc, g) => acc + (g.memberCount || 0), 0);
     const totalServers = client.guilds.cache.size;
     const totalChannels = client.channels.cache.size;
-    const totalCommands = client.commands.size || 28;
+    const totalCommands = client.commands.size || 33;
     const totalEvents = client._loadedEvents ? client._loadedEvents.size : 25;
     const ping = Math.max(0, Math.round(client.ws.ping));
     const uptimeStamp = Math.floor((Date.now() - (client.uptime || 0)) / 1000);
@@ -110,7 +110,7 @@ function buildStatusEmbed(client) {
     return new EmbedBuilder()
         .setColor(statusColor)
         .setAuthor({
-            name: 'SHIELDGUARD v5.1 • STATUT EN TEMPS RÉEL',
+            name: 'SHIELDGUARD v6.0 • STATUT EN TEMPS RÉEL',
             iconURL: avatar
         })
         .setDescription(
@@ -146,7 +146,7 @@ function buildStatusEmbed(client) {
             {
                 name: '🛡️ Sécurité & Protection',
                 value:
-                    `🟢 Anti-Raid & Anti-Nuke 24/7\n` +
+                    `🟢 Anti-Raid, Anti-Nuke & Quarantaine\n` +
                     `🟢 ServerGuard Salons / Rôles\n` +
                     `🟢 Auto-Mod, Honeypot & Captcha\n` +
                     `🟢 Backups & Restauration`,
@@ -156,9 +156,9 @@ function buildStatusEmbed(client) {
                 name: '⚙️ Systèmes & Communauté',
                 value:
                     `🟢 Vocaux Privés Auto (10 boutons)\n` +
-                    `🟢 Logs Avancés (6 catégories)\n` +
-                    `🟢 Tickets Modal & Transcriptions\n` +
-                    `🟢 Niveaux, Giveaways & Sondages`,
+                    `🟢 Logs 6 Catégories & Invite Tracker\n` +
+                    `🟢 Tickets Modal & Auto-Responder\n` +
+                    `🟢 Niveaux, Giveaways, Sondages & Fun`,
                 inline: true
             },
             {

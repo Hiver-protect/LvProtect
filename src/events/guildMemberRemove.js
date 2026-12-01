@@ -1,6 +1,7 @@
 const { Events, EmbedBuilder } = require('discord.js');
 const welcomeConfig = require('../modules/welcomeConfig');
 const advancedLogger = require('../modules/advancedLogger');
+const inviteTracker = require('../modules/inviteTracker');
 const { getLanguage } = require('../modules/i18n');
 
 module.exports = {
@@ -8,7 +9,8 @@ module.exports = {
 
     async execute(member, client) {
         try {
-            // Log de départ avancé (catégorie Membres)
+            // Suivi des départs d'invitations + Log de départ avancé (catégorie Membres)
+            await inviteTracker.trackMemberLeave(member).catch(() => {});
             await advancedLogger.logMemberLeave(member, client);
 
             const guild = member.guild;

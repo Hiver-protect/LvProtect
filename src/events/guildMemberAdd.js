@@ -2,6 +2,7 @@ const { Events, EmbedBuilder } = require('discord.js');
 const antiraid = require('../modules/antiraid');
 const welcomeConfig = require('../modules/welcomeConfig');
 const advancedLogger = require('../modules/advancedLogger');
+const inviteTracker = require('../modules/inviteTracker');
 const { getConfig } = require('../modules/guildConfig');
 const { getLanguage } = require('../modules/i18n');
 
@@ -10,8 +11,9 @@ module.exports = {
 
     async execute(member, client) {
         try {
-            // 0. Log d'arrivée avancé (catégorie Membres)
-            await advancedLogger.logMemberJoin(member, client);
+            // 0. Suivi des invitations en direct + Log d'arrivée avancé (catégorie Membres)
+            const inviteInfo = await inviteTracker.trackMemberJoin(member).catch(() => null);
+            await advancedLogger.logMemberJoin(member, client, inviteInfo);
 
             // 1. Analyse Anti-Raid, Âge de Compte et Anti-Bot en temps réel
             const joinResult = await antiraid.handleMemberJoin(member, client);

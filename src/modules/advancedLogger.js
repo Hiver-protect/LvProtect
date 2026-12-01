@@ -127,7 +127,7 @@ async function logMessageBulkDelete(messages, channel, client) {
 // ==========================================
 // 👥 2. LOGS MEMBRES
 // ==========================================
-async function logMemberJoin(member, client) {
+async function logMemberJoin(member, client, inviteInfo = null) {
     if (!member?.guild) return;
     const isEn = getLanguage(member.guild.id) === 'en';
     const ageDays = Math.floor((Date.now() - member.user.createdTimestamp) / (1000 * 60 * 60 * 24));
@@ -135,16 +135,27 @@ async function logMemberJoin(member, client) {
         ? (isEn ? '🔴 < 24h (High Risk)' : '🔴 < 24h (Risque élevé)')
         : (ageDays < 7 ? (isEn ? '🟡 < 7 days' : '🟡 < 7 jours') : (isEn ? '🟢 Verified Age' : '🟢 Compte ancien'));
 
+    const fields = [
+        { name: isEn ? '👤 User' : '👤 Utilisateur', value: `${member.user.tag} (\`${member.id}\`)`, inline: true },
+        { name: isEn ? '🤖 Bot?' : '🤖 Bot ?', value: member.user.bot ? '✅ Yes' : '❌ No', inline: true },
+        { name: isEn ? '🛡️ Account Age' : '🛡️ Âge du Compte', value: `<t:${Math.floor(member.user.createdTimestamp / 1000)}:R> • ${badge}`, inline: false },
+        { name: isEn ? '📊 Member Count' : '📊 Total Membres', value: `\`${member.guild.memberCount}\``, inline: true }
+    ];
+
+    if (inviteInfo?.inviterId) {
+        const fakeTag = inviteInfo.isFake ? (isEn ? ' *(⚠️ Alt / < 3d)*' : ' *(⚠️ Compte récent)*') : '';
+        fields.push({
+            name: isEn ? '📨 Invited By' : '📨 Invité par',
+            value: `<@${inviteInfo.inviterId}> (\`${inviteInfo.code}\`)${fakeTag}`,
+            inline: true
+        });
+    }
+
     const embed = new EmbedBuilder()
         .setColor(0x2ecc71)
         .setTitle(isEn ? '📥 Member Joined' : '📥 Arrivée d\'un Membre')
         .setThumbnail(member.user.displayAvatarURL({ dynamic: true }))
-        .addFields(
-            { name: isEn ? '👤 User' : '👤 Utilisateur', value: `${member.user.tag} (\`${member.id}\`)`, inline: true },
-            { name: isEn ? '🤖 Bot?' : '🤖 Bot ?', value: member.user.bot ? '✅ Yes' : '❌ No', inline: true },
-            { name: isEn ? '🛡️ Account Age' : '🛡️ Âge du Compte', value: `<t:${Math.floor(member.user.createdTimestamp / 1000)}:R> • ${badge}`, inline: false },
-            { name: isEn ? '📊 Member Count' : '📊 Total Membres', value: `\`${member.guild.memberCount}\``, inline: true }
-        )
+        .addFields(fields)
         .setFooter({ text: 'ShieldGuard Advanced Logs • Members' })
         .setTimestamp();
 
