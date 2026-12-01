@@ -4,7 +4,7 @@
  */
 
 const { SlashCommandBuilder, EmbedBuilder } = require('discord.js');
-const { getLanguage } = require('../modules/guildConfig');
+const { getLanguage } = require('../modules/i18n');
 
 const NUM_EMOJIS = ['1️⃣', '2️⃣', '3️⃣', '4️⃣'];
 

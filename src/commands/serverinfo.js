@@ -4,7 +4,7 @@
  */
 
 const { SlashCommandBuilder, EmbedBuilder, ChannelType } = require('discord.js');
-const { getLanguage } = require('../modules/guildConfig');
+const { getLanguage } = require('../modules/i18n');
 
 module.exports = {
     data: new SlashCommandBuilder()
