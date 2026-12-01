@@ -50,34 +50,56 @@ module.exports = {
                 const wChannel = guild.channels.cache.get(wConf.channelId);
                 if (wChannel && wChannel.isTextBased()) {
                     const defaultWelcome = isEn
-                        ? "👋 **Welcome {user} to {server}!**\nWe are glad to have you with us. Please read the rules and enjoy the community."
-                        : "👋 **Bienvenue {user} sur {server} !**\nNous sommes ravis de t'accueillir parmi nous. N'hésite pas à lire les règles et à explorer les salons.";
+                        ? "Welcome {user} to **{server}**!"
+                        : "Bienvenue {user} sur **{server}** !";
 
-                    const welcomeText = (wConf.message || defaultWelcome)
+                    const replaceVars = (str) => String(str || '')
                         .replace(/{user}/g, `<@${member.id}>`)
                         .replace(/{username}/g, member.user.username)
                         .replace(/{tag}/g, member.user.tag)
                         .replace(/{server}/g, guild.name)
                         .replace(/{count}/g, guild.memberCount);
 
-                    const welcomeEmbed = new EmbedBuilder()
-                        .setColor(wConf.color || 0xED4245)
-                        .setTitle(isEn ? `✨ New Member • Welcome to ${guild.name}!` : `✨ Nouveau Membre • Bienvenue sur ${guild.name} !`)
-                        .setDescription(welcomeText)
-                        .setThumbnail(member.user.displayAvatarURL({ dynamic: true, size: 256 }))
-                        .addFields(
-                            { name: isEn ? "👤 User" : "👤 Utilisateur", value: `${member.user.tag} (\`${member.id}\`)`, inline: true },
-                            { name: isEn ? "📅 Account Created" : "📅 Création compte", value: `<t:${Math.floor(member.user.createdTimestamp / 1000)}:R>`, inline: true },
-                            { name: isEn ? "📈 Member Count" : "📈 Compteur", value: `**#${guild.memberCount}** ${isEn ? 'members' : 'membres'}`, inline: true }
-                        )
-                        .setFooter({ text: `${guild.name} • ${isEn ? 'Welcome' : 'Bienvenue'}`, iconURL: guild.iconURL({ dynamic: true }) })
-                        .setTimestamp();
+                    const welcomeText = replaceVars(wConf.message || defaultWelcome);
 
-                    if (wConf.image) {
-                        welcomeEmbed.setImage(wConf.image);
+                    if (wConf.cardEnabled !== false) {
+                        try {
+                            const { AttachmentBuilder } = require('discord.js');
+                            const { renderWelcomeCard } = require('../modules/welcomeCard');
+                            const pngBuffer = await renderWelcomeCard({
+                                username: member.displayName || member.user.username,
+                                title: replaceVars(wConf.cardTitle || (isEn ? 'WELCOME' : 'BIENVENUE')),
+                                subtitle: replaceVars(wConf.cardSubtitle ?? (isEn ? 'Member #{count}' : 'Membre #{count}')),
+                                avatarUrl: member.user.displayAvatarURL({ extension: 'png', size: 256 }),
+                                backgroundUrl: wConf.cardBackgroundUrl || wConf.image || '',
+                                backgroundTheme: wConf.cardTheme || 'aurora',
+                                accentColor: wConf.cardAccent || '#FFFFFF',
+                                overlayOpacity: wConf.cardOverlay ?? 42
+                            });
+                            const attachment = new AttachmentBuilder(pngBuffer, { name: 'welcome-card.png' });
+                            await wChannel.send({ content: welcomeText, files: [attachment] }).catch(() => {});
+                        } catch {
+                            await wChannel.send({ content: welcomeText }).catch(() => {});
+                        }
+                    } else {
+                        const welcomeEmbed = new EmbedBuilder()
+                            .setColor(wConf.color || 0xED4245)
+                            .setTitle(isEn ? `✨ New Member • Welcome to ${guild.name}!` : `✨ Nouveau Membre • Bienvenue sur ${guild.name} !`)
+                            .setDescription(welcomeText)
+                            .setThumbnail(member.user.displayAvatarURL({ dynamic: true, size: 256 }))
+                            .addFields(
+                                { name: isEn ? "👤 User" : "👤 Utilisateur", value: `${member.user.tag} (\`${member.id}\`)`, inline: true },
+                                { name: isEn ? "📅 Account Created" : "📅 Création compte", value: `<t:${Math.floor(member.user.createdTimestamp / 1000)}:R>`, inline: true },
+                                { name: isEn ? "📈 Member Count" : "📈 Compteur", value: `**#${guild.memberCount}** ${isEn ? 'members' : 'membres'}`, inline: true }
+                            )
+                            .setFooter({ text: `${guild.name} • ${isEn ? 'Welcome' : 'Bienvenue'}`, iconURL: guild.iconURL({ dynamic: true }) })
+                            .setTimestamp();
+
+                        if (wConf.image || wConf.cardBackgroundUrl) {
+                            welcomeEmbed.setImage(wConf.cardBackgroundUrl || wConf.image);
+                        }
+                        await wChannel.send({ embeds: [welcomeEmbed] }).catch(() => {});
                     }
-
-                    await wChannel.send({ embeds: [welcomeEmbed] }).catch(() => {});
                 }
             }
 

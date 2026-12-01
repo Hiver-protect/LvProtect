@@ -472,7 +472,12 @@ async function applyGuildPatch(guild, section, body, client, actor = null) {
     } else if (section === 'welcome') {
         const curW = welcomeConfig.get(guildId) || {};
         const nextW = { ...curW };
-        const wFields = ['enabled', 'channelId', 'message', 'color', 'image', 'leaveEnabled', 'leaveChannelId', 'leaveMessage', 'leaveColor'];
+        const wFields = [
+            'enabled', 'channelId', 'message', 'color', 'image',
+            'cardEnabled', 'cardTitle', 'cardSubtitle', 'cardBackgroundUrl', 'cardTheme', 'cardAccent', 'cardOverlay',
+            'leaveEnabled', 'leaveChannelId', 'leaveMessage', 'leaveColor',
+            'leaveCardEnabled', 'leaveCardTitle', 'leaveCardSubtitle', 'leaveCardBackgroundUrl', 'leaveCardTheme', 'leaveCardAccent'
+        ];
         for (const k of wFields) {
             if (Object.prototype.hasOwnProperty.call(body, k)) nextW[k] = body[k];
         }

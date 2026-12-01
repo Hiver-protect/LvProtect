@@ -40,13 +40,27 @@ function save(data) {
 function get(guildId) {
     if (!guildId) return {};
     const data = load();
-    return data[guildId] || {
+    return {
         channelId: null,
-        message: null,
+        message: 'Bienvenue {user} sur **{server}** !',
         enabled: true,
+        cardEnabled: true,
+        cardTitle: 'BIENVENUE',
+        cardSubtitle: 'Membre #{count}',
+        cardBackgroundUrl: '',
+        cardTheme: 'aurora',
+        cardAccent: '#FFFFFF',
+        cardOverlay: 42,
         leaveChannelId: null,
-        leaveMessage: null,
-        leaveEnabled: true
+        leaveMessage: 'Au revoir **{username}**, bonne continuation !',
+        leaveEnabled: true,
+        leaveCardEnabled: true,
+        leaveCardTitle: 'AU REVOIR',
+        leaveCardSubtitle: '{server}',
+        leaveCardBackgroundUrl: '',
+        leaveCardTheme: 'crimson',
+        leaveCardAccent: '#ED4245',
+        ...(data[guildId] || {})
     };
 }
 

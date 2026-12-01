@@ -29,30 +29,53 @@ module.exports = {
             const remainingCount = guild.memberCount;
 
             const defaultLeave = isEn
-                ? "👋 **{tag}** has left the server.\nWe wish them all the best!"
-                : "👋 **{tag}** a quitté le serveur.\nNous lui souhaitons une excellente continuation !";
+                ? "Goodbye **{username}**, we wish you all the best!"
+                : "Au revoir **{username}**, bonne continuation !";
 
-            const leaveText = (wConf.leaveMessage || defaultLeave)
+            const replaceVars = (str) => String(str || '')
                 .replace(/{user}/g, user.tag)
                 .replace(/{username}/g, user.username)
                 .replace(/{tag}/g, user.tag)
                 .replace(/{server}/g, guild.name)
                 .replace(/{count}/g, remainingCount);
 
-            const leaveEmbed = new EmbedBuilder()
-                .setColor(wConf.leaveColor || 0xe74c3c)
-                .setTitle(isEn ? "👋 Member Left" : "👋 Départ d'un membre")
-                .setDescription(leaveText)
-                .setThumbnail(user.displayAvatarURL({ dynamic: true, size: 256 }))
-                .addFields(
-                    { name: isEn ? "👤 Member" : "👤 Membre", value: `${user.tag} (\`${user.id}\`)`, inline: true },
-                    { name: isEn ? "📥 Joined" : "📥 Avait rejoint", value: joinedStamp ? `<t:${joinedStamp}:R>` : (isEn ? "Unknown" : "Date inconnue"), inline: true },
-                    { name: isEn ? "📉 Remaining" : "📉 Membres restants", value: `**${remainingCount}** ${isEn ? 'members' : 'membres'}`, inline: true }
-                )
-                .setFooter({ text: `${guild.name} • ${isEn ? 'Departures' : 'Départs'}`, iconURL: guild.iconURL({ dynamic: true }) })
-                .setTimestamp();
+            const leaveText = replaceVars(wConf.leaveMessage || defaultLeave);
 
-            await channel.send({ embeds: [leaveEmbed] }).catch(() => {});
+            if (wConf.leaveCardEnabled !== false) {
+                try {
+                    const { AttachmentBuilder } = require('discord.js');
+                    const { renderWelcomeCard } = require('../modules/welcomeCard');
+                    const pngBuffer = await renderWelcomeCard({
+                        username: user.username,
+                        title: replaceVars(wConf.leaveCardTitle || (isEn ? 'GOODBYE' : 'AU REVOIR')),
+                        subtitle: replaceVars(wConf.leaveCardSubtitle ?? '{server}'),
+                        avatarUrl: user.displayAvatarURL({ extension: 'png', size: 256 }),
+                        backgroundUrl: wConf.leaveCardBackgroundUrl || '',
+                        backgroundTheme: wConf.leaveCardTheme || 'crimson',
+                        accentColor: wConf.leaveCardAccent || '#ED4245',
+                        overlayOpacity: wConf.cardOverlay ?? 42
+                    });
+                    const attachment = new AttachmentBuilder(pngBuffer, { name: 'goodbye-card.png' });
+                    await channel.send({ content: leaveText, files: [attachment] }).catch(() => {});
+                } catch {
+                    await channel.send({ content: leaveText }).catch(() => {});
+                }
+            } else {
+                const leaveEmbed = new EmbedBuilder()
+                    .setColor(wConf.leaveColor || 0xe74c3c)
+                    .setTitle(isEn ? "👋 Member Left" : "👋 Départ d'un membre")
+                    .setDescription(leaveText)
+                    .setThumbnail(user.displayAvatarURL({ dynamic: true, size: 256 }))
+                    .addFields(
+                        { name: isEn ? "👤 Member" : "👤 Membre", value: `${user.tag} (\`${user.id}\`)`, inline: true },
+                        { name: isEn ? "📥 Joined" : "📥 Avait rejoint", value: joinedStamp ? `<t:${joinedStamp}:R>` : (isEn ? "Unknown" : "Date inconnue"), inline: true },
+                        { name: isEn ? "📉 Remaining" : "📉 Membres restants", value: `**${remainingCount}** ${isEn ? 'members' : 'membres'}`, inline: true }
+                    )
+                    .setFooter({ text: `${guild.name} • ${isEn ? 'Departures' : 'Départs'}`, iconURL: guild.iconURL({ dynamic: true }) })
+                    .setTimestamp();
+
+                await channel.send({ embeds: [leaveEmbed] }).catch(() => {});
+            }
 
         } catch (err) {
             console.error("❌ Erreur event GuildMemberRemove:", err.message);
