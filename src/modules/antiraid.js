@@ -801,7 +801,7 @@ function calculateSecurityScore(guild) {
         } else if (config.verifiedRole) {
             vActive = true;
         }
-    } catch {}
+    } catch { }
     checks.push({
         id: 'captcha',
         titleFr: 'Vérification Captcha à l\'arrivée',

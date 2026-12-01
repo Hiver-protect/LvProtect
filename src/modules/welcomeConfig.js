@@ -1,10 +1,18 @@
 const fs = require('fs');
 const path = require('path');
 
-const file = path.join(process.cwd(), 'welcome.json');
+const dataDir = path.join(process.cwd(), 'data');
+const file = path.join(dataDir, 'welcome.json');
+
+function ensureDir() {
+    if (!fs.existsSync(dataDir)) {
+        fs.mkdirSync(dataDir, { recursive: true });
+    }
+}
 
 function load() {
     try {
+        ensureDir();
         if (!fs.existsSync(file)) {
             fs.writeFileSync(file, '{}', 'utf-8');
             return {};
@@ -17,6 +25,7 @@ function load() {
 
 function save(data) {
     try {
+        ensureDir();
         fs.writeFileSync(file, JSON.stringify(data, null, 2), 'utf-8');
     } catch (e) {
         console.error("Erreur save welcomeConfig:", e);
