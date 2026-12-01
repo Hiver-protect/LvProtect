@@ -474,7 +474,7 @@ async function applyGuildPatch(guild, section, body, client, actor = null) {
         const nextW = { ...curW };
         const wFields = [
             'enabled', 'channelId', 'message', 'color', 'image',
-            'cardEnabled', 'cardTitle', 'cardSubtitle', 'cardBackgroundUrl', 'cardTheme', 'cardAccent', 'cardOverlay',
+            'cardEnabled', 'cardTitle', 'cardSubtitle', 'cardBackgroundUrl', 'cardTheme', 'cardAccent', 'cardTitleColor', 'cardStyle', 'cardOverlay',
             'leaveEnabled', 'leaveChannelId', 'leaveMessage', 'leaveColor',
             'leaveCardEnabled', 'leaveCardTitle', 'leaveCardSubtitle', 'leaveCardBackgroundUrl', 'leaveCardTheme', 'leaveCardAccent'
         ];
@@ -611,6 +611,8 @@ async function applyGuildPatch(guild, section, body, client, actor = null) {
                         backgroundUrl: isLeave ? (wConf.leaveCardBackgroundUrl || '') : (wConf.cardBackgroundUrl || ''),
                         backgroundTheme: isLeave ? (wConf.leaveCardTheme || 'crimson') : (wConf.cardTheme || 'aurora'),
                         accentColor: isLeave ? (wConf.leaveCardAccent || '#ED4245') : (wConf.cardAccent || '#FFFFFF'),
+                        titleColor: wConf.cardTitleColor || '#FFFFFF',
+                        cardStyle: wConf.cardStyle || 'classic',
                         overlayOpacity: wConf.cardOverlay ?? 42
                     });
                     const att = new AttachmentBuilder(pngBuf, { name: isLeave ? 'test-goodbye.png' : 'test-welcome.png' });

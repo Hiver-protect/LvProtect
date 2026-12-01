@@ -53,6 +53,8 @@ module.exports = {
                         backgroundUrl: wConf.leaveCardBackgroundUrl || '',
                         backgroundTheme: wConf.leaveCardTheme || 'crimson',
                         accentColor: wConf.leaveCardAccent || '#ED4245',
+                        titleColor: wConf.cardTitleColor || '#FFFFFF',
+                        cardStyle: wConf.cardStyle || 'classic',
                         overlayOpacity: wConf.cardOverlay ?? 42
                     });
                     const attachment = new AttachmentBuilder(pngBuffer, { name: 'goodbye-card.png' });
