@@ -508,6 +508,19 @@ async function syncVoicePanel(guild) {
     if (!vCh || typeof vCh.send !== 'function') return;
     const payload = buildMusicPanelPayload(guild);
     try {
+        if (!state.panelMsg && vCh.messages?.fetch) {
+            const recent = await vCh.messages.fetch({ limit: 15 }).catch(() => null);
+            const existingPanels = recent
+                ? [...recent.values()].filter(m => m.author?.id === guild.client.user?.id && m.embeds?.[0]?.title?.includes('ShieldGuard Music'))
+                : [];
+            if (existingPanels.length > 0) {
+                state.panelMsg = existingPanels[0];
+                // Supprime automatiquement les doublons éventuels
+                for (const dup of existingPanels.slice(1)) {
+                    await dup.delete().catch(() => {});
+                }
+            }
+        }
         if (state.panelMsg) {
             await state.panelMsg.edit(payload);
         } else {
