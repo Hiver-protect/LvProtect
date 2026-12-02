@@ -153,50 +153,69 @@ function getOrCreateSession(guildId) {
         });
         const state = {
             guildId,
+            guild: null,
             connection: null,
             player,
             channelId: null,
             channelName: null,
             mode247: true,
             loop: false,
+            queueLoop: false,
             paused: false,
             volume: 80,
             resource: null,
             current: null,
+            activePlaylistId: null,
+            playToken: 0,
+            switching: false,
             queue: []
         };
         player.on('stateChange', (oldS, newS) => {
             console.log(`[MUSIC] Player (${guildId}): ${oldS.status} -> ${newS.status}`);
         });
         player.on(AudioPlayerStatus.Idle, () => {
-            if (state.loop && state.current) {
-                // Cooldown 3s anti-spam si un flux coupe brutalement
-                if (Date.now() - (state.lastPlayAt || 0) < 3000) return;
-                playTrackInternal(state, state.current).catch(() => { });
+            // Ignore les événements Idle provoqués par un changement de playlist ou un stop volontaire
+            if (state.switching) return;
+            if (state.queue.length > 0) {
+                const prev = state.current;
+                if (state.queueLoop && prev) {
+                    state.queue.push({ ...prev });
+                }
+                const next = state.queue.shift();
+                playTrackInternal(state, next, state.playToken).then(() => {
+                    if (state.guild) syncVoicePanel(state.guild).catch(() => { });
+                }).catch(() => { });
                 return;
             }
-            if (state.queue.length > 0) {
-                const next = state.queue.shift();
-                playTrackInternal(state, next).catch(() => { });
-            } else {
-                state.current = null;
-                state.paused = false;
-                // En mode 24/7, le bot reste connecté dans le salon vocal !
-                if (!state.mode247 && state.connection) {
-                    try { state.connection.destroy(); } catch { }
-                    state.connection = null;
-                    state.channelId = null;
-                    state.channelName = null;
-                }
+            if (state.loop && state.current) {
+                // Cooldown 3s anti-spam si un flux radio coupe brutalement
+                if (Date.now() - (state.lastPlayAt || 0) < 3000) return;
+                playTrackInternal(state, state.current, state.playToken).catch(() => { });
+                return;
+            }
+            state.current = null;
+            state.activePlaylistId = null;
+            state.paused = false;
+            if (state.guild) syncVoicePanel(state.guild).catch(() => { });
+            // En mode 24/7, le bot reste connecté dans le salon vocal !
+            if (!state.mode247 && state.connection) {
+                try { state.connection.destroy(); } catch { }
+                state.connection = null;
+                state.channelId = null;
+                state.channelName = null;
             }
         });
         player.on('error', (err) => {
             console.error(`[MUSIC] Player error (${guildId}):`, err.message);
+            if (state.switching) return;
             if (state.queue.length > 0) {
                 const next = state.queue.shift();
-                playTrackInternal(state, next).catch(() => { });
+                playTrackInternal(state, next, state.playToken).then(() => {
+                    if (state.guild) syncVoicePanel(state.guild).catch(() => { });
+                }).catch(() => { });
             } else {
                 state.current = null;
+                if (state.guild) syncVoicePanel(state.guild).catch(() => { });
             }
         });
         sessions.set(guildId, state);
@@ -211,6 +230,7 @@ async function joinChannel(guild, voiceChannel, mode247 = true) {
         console.log('[MUSIC] Voice Dependencies:\n' + generateDependencyReport());
     }
     const state = getOrCreateSession(guild.id);
+    state.guild = guild;
     state.mode247 = Boolean(mode247);
 
     if (state.connection && state.channelId === voiceChannel.id) {
@@ -298,8 +318,11 @@ async function fetchIcyNowPlaying(streamUrl) {
     } catch { return null; }
 }
 
-async function playTrackInternal(state, track) {
+async function playTrackInternal(state, track, expectedToken = null) {
     if (!track || !state.connection) return;
+    if (expectedToken !== null && expectedToken !== state.playToken) return;
+    const token = expectedToken ?? state.playToken;
+
     if (state.ffmpegProc) {
         try { state.ffmpegProc.kill('SIGKILL'); } catch { }
         state.ffmpegProc = null;
@@ -312,18 +335,23 @@ async function playTrackInternal(state, track) {
     if (track.lazyQuery && !track.ytUrl && !track.streamUrl) {
         try {
             const resolved = await resolvePlayableTrack(track.lazyQuery, track.requestedBy || 'Playlist');
+            if (token !== state.playToken) return;
             track.title = resolved.title || track.title;
             track.source = resolved.source || track.source;
             track.ytUrl = resolved.ytUrl || null;
             track.streamUrl = resolved.streamUrl || null;
-        } catch {}
+        } catch (e) {
+            console.warn(`[MUSIC] Résolution impossible pour "${track.lazyQuery}":`, e.message);
+        }
     }
+    if (token !== state.playToken) return;
 
     if (track.ytUrl) {
         try {
             const { Ytdl, chooseFormat } = require('@distube/ytdl-core');
             if (!global.__sgYtdl) global.__sgYtdl = new Ytdl();
             const info = await global.__sgYtdl.getInfo(track.ytUrl);
+            if (token !== state.playToken) return;
             const fmt = chooseFormat(info.formats, { filter: { hasAudio: true, hasVideo: false } });
             if (!fmt?.url) throw new Error('Aucun flux audio trouvé');
             if (info.videoDetails?.title) track.title = info.videoDetails.title;
@@ -333,6 +361,7 @@ async function playTrackInternal(state, track) {
                     'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36'
                 }
             });
+            if (token !== state.playToken) return;
             if (!res.ok || !res.body) throw new Error(`YouTube Audio HTTP ${res.status}`);
             const nodeStream = Readable.fromWeb(res.body);
             const resource = createAudioResource(nodeStream, {
@@ -341,17 +370,20 @@ async function playTrackInternal(state, track) {
             });
             resource.volume?.setVolume((state.volume ?? 80) / 100);
             state.resource = resource;
+            state.switching = false;
             state.player.play(resource);
             console.log(`[MUSIC] ▶️ VRAIE Musique YouTube (${state.guildId}): ${track.title} | bitrate=${fmt.audioBitrate}kbps`);
             return;
         } catch (e) {
             console.error(`[MUSIC] Erreur stream YouTube (${state.guildId}) [${track.title}]:`, e.message);
+            if (token !== state.playToken) return;
             // Ne joue JAMAIS une fausse radio jazz à la place : passe au titre suivant si disponible
             if (state.queue.length > 0) {
                 const next = state.queue.shift();
-                return await playTrackInternal(state, next);
+                return await playTrackInternal(state, next, token);
             }
             state.current = null;
+            state.switching = false;
             return;
         }
     }
@@ -359,11 +391,17 @@ async function playTrackInternal(state, track) {
     const streamUrl = track.streamUrl;
     if (!streamUrl) {
         console.warn(`[MUSIC] Aucune URL audio valide pour: ${track.title}`);
+        if (state.queue.length > 0 && token === state.playToken) {
+            const next = state.queue.shift();
+            return await playTrackInternal(state, next, token);
+        }
         state.current = null;
+        state.switching = false;
         return;
     }
     try {
         const res = await fetch(streamUrl, { headers: { 'User-Agent': 'ShieldGuard-Music/6.0' } });
+        if (token !== state.playToken) return;
         if (!res.ok || !res.body) throw new Error(`HTTP ${res.status}`);
         const nodeStream = Readable.fromWeb(res.body);
         const resource = createAudioResource(nodeStream, {
@@ -372,6 +410,7 @@ async function playTrackInternal(state, track) {
         });
         resource.volume?.setVolume((state.volume ?? 80) / 100);
         state.resource = resource;
+        state.switching = false;
         state.player.play(resource);
         console.log(`[MUSIC] ▶️ Lecture Radio (${state.guildId}): ${track.title} | conn=${state.connection.state.status} | player=${state.player.state.status}`);
         // Récupère le vrai titre en cours de diffusion (ICY StreamTitle)
@@ -382,6 +421,7 @@ async function playTrackInternal(state, track) {
         }).catch(() => { });
     } catch (e) {
         console.error(`[MUSIC] Stream error (${state.guildId}):`, e.message);
+        state.switching = false;
     }
 }
 
@@ -444,8 +484,16 @@ async function resolvePlayableTrack(query, requestedBy) {
                 addedAt: Date.now()
             };
         }
-        const resS = await ytdl.search(searchTerm, { limit: 1 });
-        const vid = resS?.items?.[0] || (Array.isArray(resS) ? resS[0] : null);
+        const resS = await ytdl.search(searchTerm, { limit: 1 }).catch(() => null);
+        let vid = resS?.items?.[0] || (Array.isArray(resS) ? resS[0] : null);
+        // 2e essai sans accents si la requête contenait des caractères spéciaux
+        if (!vid?.url) {
+            const asciiTerm = searchTerm.normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
+            if (asciiTerm && asciiTerm !== searchTerm) {
+                const res2 = await ytdl.search(asciiTerm, { limit: 1 }).catch(() => null);
+                vid = res2?.items?.[0] || (Array.isArray(res2) ? res2[0] : null);
+            }
+        }
         if (vid?.url) {
             return {
                 id: `yt_${Date.now()}`,
@@ -456,30 +504,34 @@ async function resolvePlayableTrack(query, requestedBy) {
                 addedAt: Date.now()
             };
         }
+        // 3e essai natif direct sur YouTube Search HTML (zéro dépendance, ne substitue JAMAIS une radio !)
+        const htmlRes = await fetch(`https://www.youtube.com/results?search_query=${encodeURIComponent(searchTerm)}`, {
+            headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36' }
+        }).catch(() => null);
+        if (htmlRes?.ok) {
+            const html = await htmlRes.text();
+            const m = html.match(/"videoId":"([a-zA-Z0-9_-]{11})"/);
+            if (m?.[1]) {
+                return {
+                    id: `yt_${Date.now()}`,
+                    title: searchTerm.slice(0, 100),
+                    source: sourceLabel === 'Auto-Search' ? 'YouTube' : sourceLabel,
+                    ytUrl: `https://www.youtube.com/watch?v=${m[1]}`,
+                    requestedBy: String(requestedBy || 'Admin').slice(0, 32),
+                    addedAt: Date.now()
+                };
+            }
+        }
     } catch (e) {
         console.warn('[MUSIC] ytdl-core search error:', e.message);
     }
 
-    // Fallback radio thématique fiable si play-dl indisponible
-    let matchedPl = AUTO_PLAYLISTS.lofi;
-    if (/rap|hip|drill|trap/i.test(cleanQ)) matchedPl = AUTO_PLAYLISTS.rap;
-    else if (/phonk|gaming|bass|hard/i.test(cleanQ)) matchedPl = AUTO_PLAYLISTS.gaming;
-    else if (/electro|edm|dance|synth|techno/i.test(cleanQ)) matchedPl = AUTO_PLAYLISTS.synthwave;
-    else if (/pop|hit|top|radio/i.test(cleanQ)) matchedPl = AUTO_PLAYLISTS.pop;
-    else if (/night|sleep|relax|ambient/i.test(cleanQ)) matchedPl = AUTO_PLAYLISTS.night;
-
-    return {
-        id: `trk_${Date.now()}`,
-        title: cleanQ.slice(0, 100),
-        source: src,
-        streamUrl: matchedPl.streamUrl,
-        requestedBy: String(requestedBy || 'Admin').slice(0, 32),
-        addedAt: Date.now()
-    };
+    throw new Error(`Impossible de trouver la musique "${cleanQ.slice(0, 60)}" sur YouTube.`);
 }
 
 async function enqueueOrPlay(guild, voiceChannel, query, requestedBy = 'Admin') {
     const state = getOrCreateSession(guild.id);
+    state.guild = guild;
     if (!state.connection && voiceChannel) {
         await joinChannel(guild, voiceChannel, state.mode247);
     }
@@ -488,23 +540,37 @@ async function enqueueOrPlay(guild, voiceChannel, query, requestedBy = 'Admin') 
     const track = await resolvePlayableTrack(query, requestedBy);
 
     if (!state.current) {
-        await playTrackInternal(state, track);
+        state.playToken = (state.playToken || 0) + 1;
+        state.queueLoop = false;
+        state.loop = false;
+        state.activePlaylistId = null;
+        await playTrackInternal(state, track, state.playToken);
     } else {
         state.queue.push(track);
     }
+    syncVoicePanel(guild).catch(() => {});
     return { track, state: getState(guild.id) };
 }
 
 async function startAutoPlaylist(guild, voiceChannel, playlistId, requestedBy = 'Admin') {
     const pl = AUTO_PLAYLISTS[playlistId] || AUTO_PLAYLISTS.lofi;
     const state = getOrCreateSession(guild.id);
+    state.guild = guild;
     if (voiceChannel) {
         await joinChannel(guild, voiceChannel, true);
     }
     if (!state.connection) throw new Error('Sélectionnez un salon vocal ou utilisez /join d\'abord.');
 
+    // Stoppe proprement l'ancienne lecture et incrémente le token anti-collision
+    state.playToken = (state.playToken || 0) + 1;
+    const token = state.playToken;
+    state.switching = true;
+    try { state.player.stop(true); } catch { }
+
     if (pl.kind === 'music' && Array.isArray(pl.tracks) && pl.tracks.length > 0) {
-        const firstTrack = await resolvePlayableTrack(pl.tracks[0], `${requestedBy || 'Dashboard'} • ${pl.name}`);
+        state.activePlaylistId = pl.id;
+        state.loop = false;
+        state.queueLoop = true;
         state.queue = pl.tracks.slice(1).map((q, idx) => ({
             id: `plq_${pl.id}_${idx}_${Date.now()}`,
             title: q,
@@ -513,9 +579,16 @@ async function startAutoPlaylist(guild, voiceChannel, playlistId, requestedBy = 
             requestedBy: pl.name.slice(0, 32),
             addedAt: Date.now()
         }));
-        state.loop = true;
+        const firstTrack = {
+            id: `plq_${pl.id}_0_${Date.now()}`,
+            title: pl.tracks[0],
+            source: detectSource(pl.tracks[0]) === 'Auto-Search' ? 'YouTube / Spotify' : detectSource(pl.tracks[0]),
+            lazyQuery: pl.tracks[0],
+            requestedBy: `${requestedBy || 'Dashboard'} • ${pl.name}`.slice(0, 48),
+            addedAt: Date.now()
+        };
         save247Entry(guild.id, { channelId: state.channelId, mode247: true, playlistId: pl.id, volume: state.volume ?? 80 });
-        await playTrackInternal(state, firstTrack);
+        await playTrackInternal(state, firstTrack, token);
         syncVoicePanel(guild).catch(() => {});
         return { playlist: pl, state: getState(guild.id) };
     }
@@ -528,20 +601,12 @@ async function startAutoPlaylist(guild, voiceChannel, playlistId, requestedBy = 
         requestedBy: String(requestedBy || 'Admin').slice(0, 32),
         addedAt: Date.now()
     };
-    state.queue = Object.values(AUTO_PLAYLISTS)
-        .filter(x => x.kind === 'radio' && x.id !== pl.id)
-        .slice(0, 5)
-        .map(x => ({
-            id: `rot_${x.id}_${Date.now()}`,
-            title: x.name,
-            source: x.source,
-            streamUrl: x.streamUrl,
-            requestedBy: 'Auto-Rotation',
-            addedAt: Date.now()
-        }));
+    state.activePlaylistId = pl.id;
+    state.queue = [];
+    state.queueLoop = false;
     state.loop = true;
     save247Entry(guild.id, { channelId: state.channelId, mode247: true, playlistId: pl.id, volume: state.volume ?? 80 });
-    await playTrackInternal(state, track);
+    await playTrackInternal(state, track, token);
     syncVoicePanel(guild).catch(() => {});
     return { playlist: pl, state: getState(guild.id) };
 }
@@ -553,12 +618,20 @@ async function playCustomPlaylist(guild, voiceChannel, playlistId, requestedBy =
         throw new Error('Playlist custom vide ou introuvable.');
     }
     const state = getOrCreateSession(guild.id);
+    state.guild = guild;
     if (voiceChannel) {
         await joinChannel(guild, voiceChannel, state.mode247);
     }
     if (!state.connection) throw new Error('Sélectionnez un salon vocal d\'abord.');
 
-    const firstTrack = await resolvePlayableTrack(pl.tracks[0], `${requestedBy} • ${pl.name}`);
+    state.playToken = (state.playToken || 0) + 1;
+    const token = state.playToken;
+    state.switching = true;
+    try { state.player.stop(true); } catch { }
+
+    state.activePlaylistId = pl.id;
+    state.loop = false;
+    state.queueLoop = true;
     state.queue = pl.tracks.slice(1).map((q, idx) => ({
         id: `cplq_${pl.id}_${idx}_${Date.now()}`,
         title: q,
@@ -567,10 +640,37 @@ async function playCustomPlaylist(guild, voiceChannel, playlistId, requestedBy =
         requestedBy: `${pl.emoji || '🎵'} ${pl.name}`.slice(0, 32),
         addedAt: Date.now()
     }));
-    state.loop = true;
-    await playTrackInternal(state, firstTrack);
+    const firstTrack = {
+        id: `cplq_${pl.id}_0_${Date.now()}`,
+        title: pl.tracks[0],
+        source: detectSource(pl.tracks[0]) === 'Auto-Search' ? 'Playlist Custom' : detectSource(pl.tracks[0]),
+        lazyQuery: pl.tracks[0],
+        requestedBy: `${requestedBy} • ${pl.name}`.slice(0, 48),
+        addedAt: Date.now()
+    };
+    await playTrackInternal(state, firstTrack, token);
     syncVoicePanel(guild).catch(() => {});
     return { playlist: pl, state: getState(guild.id) };
+}
+
+function shuffleQueue(guildId) {
+    const state = sessions.get(guildId);
+    if (!state || !Array.isArray(state.queue) || state.queue.length < 2) return getState(guildId);
+    for (let i = state.queue.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [state.queue[i], state.queue[j]] = [state.queue[j], state.queue[i]];
+    }
+    if (state.guild) syncVoicePanel(state.guild).catch(() => {});
+    return getState(guildId);
+}
+
+function removeFromQueue(guildId, index) {
+    const state = sessions.get(guildId);
+    const idx = Number(index);
+    if (!state || !Array.isArray(state.queue) || isNaN(idx) || idx < 0 || idx >= state.queue.length) return getState(guildId);
+    state.queue.splice(idx, 1);
+    if (state.guild) syncVoicePanel(state.guild).catch(() => {});
+    return getState(guildId);
 }
 
 function pause(guildId) {
@@ -578,6 +678,7 @@ function pause(guildId) {
     if (!state) return getState(guildId);
     state.player.pause();
     state.paused = true;
+    if (state.guild) syncVoicePanel(state.guild).catch(() => {});
     return getState(guildId);
 }
 
@@ -586,6 +687,7 @@ function resume(guildId) {
     if (!state) return getState(guildId);
     state.player.unpause();
     state.paused = false;
+    if (state.guild) syncVoicePanel(state.guild).catch(() => {});
     return getState(guildId);
 }
 
@@ -593,6 +695,7 @@ function skip(guildId) {
     const state = sessions.get(guildId);
     if (!state) return getState(guildId);
     state.loop = false;
+    state.switching = false;
     state.player.stop(true);
     return getState(guildId);
 }
@@ -600,12 +703,18 @@ function skip(guildId) {
 function stop(guildId) {
     const state = sessions.get(guildId);
     if (!state) return getState(guildId);
+    state.playToken = (state.playToken || 0) + 1;
+    state.switching = true;
     if (state.ffmpegProc) { try { state.ffmpegProc.kill('SIGKILL'); } catch { } state.ffmpegProc = null; }
     state.queue = [];
     state.current = null;
+    state.activePlaylistId = null;
     state.paused = false;
     state.loop = false;
+    state.queueLoop = false;
     state.player.stop(true);
+    state.switching = false;
+    if (state.guild) syncVoicePanel(state.guild).catch(() => {});
     return getState(guildId);
 }
 
@@ -616,12 +725,14 @@ function setVolume(guildId, percent) {
     if (state.resource?.volume) {
         try { state.resource.volume.setVolume(v / 100); } catch { }
     }
+    if (state.guild) syncVoicePanel(state.guild).catch(() => {});
     return getState(guildId);
 }
 
 function toggle247(guildId) {
     const state = getOrCreateSession(guildId);
     state.mode247 = !state.mode247;
+    if (state.guild) syncVoicePanel(state.guild).catch(() => {});
     return getState(guildId);
 }
 
@@ -670,7 +781,7 @@ function buildMusicPanelPayload(guild) {
     const row2 = new ActionRowBuilder().addComponents(
         new ButtonBuilder().setCustomId('music_btn:247').setLabel(`24/7: ${st.mode247 ? 'ON' : 'OFF'}`).setEmoji('♾️').setStyle(st.mode247 ? ButtonStyle.Success : ButtonStyle.Secondary),
         new ButtonBuilder().setCustomId('music_btn:leave').setLabel('Quitter').setEmoji('🚪').setStyle(ButtonStyle.Danger),
-        new ButtonBuilder().setLabel('Panel Web (105+ Radios)').setEmoji('🌐').setStyle(ButtonStyle.Link).setURL(`https://shieldguard-wbsite.onrender.com/#dashboard/${guild.id}`)
+        new ButtonBuilder().setLabel('Panel Web Musique').setEmoji('🌐').setStyle(ButtonStyle.Link).setURL(`https://shieldguard-wbsite.onrender.com/#dashboard/${guild.id}`)
     );
     return { embeds: [embed], components: [row1, row2] };
 }
@@ -737,10 +848,12 @@ function getState(guildId) {
         channelName: state?.channelName || null,
         mode247: state ? Boolean(state.mode247) : true,
         loop: Boolean(state?.loop),
+        queueLoop: Boolean(state?.queueLoop),
         paused: Boolean(state?.paused),
         volume: state?.volume ?? 80,
+        activePlaylistId: state?.activePlaylistId || null,
         current: state?.current || null,
-        queue: (state?.queue || []).slice(0, 15),
+        queue: (state?.queue || []).slice(0, 20),
         customPlaylists: getCustomPlaylists(guildId),
         playlists: Object.values(AUTO_PLAYLISTS).map(({ id, name, genre, cat, lang, kind, tracks }) => ({
             id,
@@ -765,6 +878,8 @@ module.exports = {
     removeTrackFromCustomPlaylist,
     deleteCustomPlaylist,
     playCustomPlaylist,
+    shuffleQueue,
+    removeFromQueue,
     pause,
     resume,
     skip,

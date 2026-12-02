@@ -1098,6 +1098,10 @@ async function applyGuildPatch(guild, section, body, client, actor = null) {
             musicManager.toggle247(guildId);
         } else if (body.action === 'music_volume') {
             musicManager.setVolume(guildId, body.volume);
+        } else if (body.action === 'music_shuffle') {
+            musicManager.shuffleQueue(guildId);
+        } else if (body.action === 'music_remove_queue') {
+            musicManager.removeFromQueue(guildId, body.index);
         } else if (body.action === 'set_language' && (body.language === 'fr' || body.language === 'en')) {
             setLanguage(guildId, body.language);
             updateConfig(guildId, 'language', body.language);
