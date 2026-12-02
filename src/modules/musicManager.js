@@ -234,6 +234,7 @@ async function playTrackInternal(state, track) {
     }
 
     const streamUrl = track.streamUrl || AUTO_PLAYLISTS.lofi.streamUrl;
+    const vol = Math.max(0, Math.min(1.5, (state.volume ?? 80) / 100));
     try {
         const proc = spawn(ffmpegBin, [
             '-reconnect', '1',
@@ -241,6 +242,7 @@ async function playTrackInternal(state, track) {
             '-reconnect_delay_max', '5',
             '-i', streamUrl,
             '-vn',
+            '-filter:a', `volume=${vol.toFixed(2)}`,
             '-c:a', 'libopus',
             '-b:a', '128k',
             '-ar', '48000',
@@ -261,12 +263,11 @@ async function playTrackInternal(state, track) {
         state.ffmpegProc = proc;
         const resource = createAudioResource(proc.stdout, {
             inputType: StreamType.OggOpus,
-            inlineVolume: true
+            inlineVolume: false
         });
-        resource.volume?.setVolume((state.volume ?? 80) / 100);
         state.resource = resource;
         state.player.play(resource);
-        console.log(`[MUSIC] ▶️ Lecture lancée (${state.guildId}): ${track.title} | conn=${state.connection.state.status} | player=${state.player.state.status}`);
+        console.log(`[MUSIC] ▶️ Lecture directe OggOpus (${state.guildId}): ${track.title} | conn=${state.connection.state.status} | player=${state.player.state.status}`);
     } catch (e) {
         console.error(`[MUSIC] FFmpeg pipeline error (${state.guildId}):`, e.message);
         const res = await fetch(streamUrl, { headers: { 'User-Agent': 'ShieldGuard-Music/6.0' } });
