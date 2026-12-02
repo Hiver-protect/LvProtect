@@ -424,6 +424,7 @@ function buildGuildDashboardPayload(guild, client) {
             antiLink: Boolean(gConf.antiLink),
             antiSpam: Boolean(gConf.antiSpam),
             antiMention: Boolean(gConf.antiMention),
+            antiGhostPing: Boolean(gConf.antiGhostPing),
             protectServer: Boolean(gConf.protectServer),
             warnTiers: gConf.warnTiers || 'normal',
             honeypotChannel: gConf.honeypotChannel || null,
@@ -580,7 +581,7 @@ async function applyGuildPatch(guild, section, body, client, actor = null) {
     }
 
     if (section === 'security') {
-        const boolKeys = ['antiRaid', 'antiNuke', 'antiBot', 'antiLink', 'antiSpam', 'antiMention', 'protectServer'];
+        const boolKeys = ['antiRaid', 'antiNuke', 'antiBot', 'antiLink', 'antiSpam', 'antiMention', 'antiGhostPing', 'protectServer'];
         for (const k of boolKeys) {
             if (typeof body[k] === 'boolean') updateConfig(guildId, k, body[k]);
         }
