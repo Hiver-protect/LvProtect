@@ -110,10 +110,10 @@ const AUTO_PLAYLISTS = {
     },
     funradio: {
         id: 'funradio',
-        name: '📻 Fun Radio Electro',
-        genre: 'Radio FR • Dance',
-        streamUrl: 'https://streamer-02.rtl.fr/fun-1-44-128',
-        source: 'Radio FM'
+        name: '📻 Fun Electro & Club',
+        genre: 'FR/EU • Dance & Club',
+        streamUrl: 'https://streams.ilovemusic.de/iloveradio3.mp3',
+        source: 'Radio 24/7'
     },
     newmusic: {
         id: 'newmusic',
@@ -138,10 +138,10 @@ const AUTO_PLAYLISTS = {
     },
     cheriefm: {
         id: 'cheriefm',
-        name: '🇫🇷 Chérie FM Pop FR',
-        genre: 'FR • Variété & Pop',
-        streamUrl: 'https://scdn.nrjaudio.fm/adwz2/fr/30201/mp3_128.mp3',
-        source: 'Radio FR'
+        name: '🇫🇷 Pop & Love Hits FR',
+        genre: 'FR/EU • Pop & Classics',
+        streamUrl: 'https://streams.ilovemusic.de/iloveradio14.mp3',
+        source: 'Radio 24/7'
     },
     ustrap: {
         id: 'ustrap',
