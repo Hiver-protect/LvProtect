@@ -447,18 +447,33 @@ async function resolveSoundCloudFullTrack(searchTerm, requestedBy = 'Playlist') 
         });
 
         if (!fullCandidates.length) return null;
-        // Rejette strictement tout remix / sped up / slowed / 8D / nightcore / karaoke / cover
-        const noiseRe = /\b(remix|sped\s*up|slowed|reverb|nightcore|8d|8-d|karaoke|instrumental|cover|mashup|edit|bootleg|flip)\b/i;
-        const cleanCandidates = fullCandidates.filter(tr => !noiseRe.test(tr.title || ''));
+        // Rejette strictement TOUT remix, funk, phonk, sped up, slowed, 8D, nightcore, karaoke, cover, DJ mix, bootleg
+        const noiseRe = /\b(remix|funk|phonk|drill|techno|house|hardstyle|club|dj|mix|mashup|sped\s*up|slowed|reverb|nightcore|8d|8-d|karaoke|instrumental|cover|edit|bootleg|flip|tribute|parody|type\s*beat|lofi|lo-fi|acoustic|piano|reprise)\b/i;
+        const userAskedRemix = noiseRe.test(clean);
+        const cleanCandidates = userAskedRemix
+            ? fullCandidates
+            : fullCandidates.filter(tr => !noiseRe.test(tr.title || '') && !/\b(remix|dj|beats|prod)\b/i.test(tr.user?.username || ''));
         if (!cleanCandidates.length) return null;
 
-        // Validation stricte : le titre/artiste SoundCloud DOIT correspondre aux mots-clés demandés
+        // Validation STRICTE : l'ARTISTE ET le TITRE doivent TOUS LES DEUX correspondre !
+        const STOP = new Set(['the', 'les', 'des', 'une', 'and', 'feat', 'official', 'audio', 'video', 'clip', 'music']);
         const norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9\s]/g, ' ');
-        const qTokens = norm(q).split(/\s+/).filter(w => w.length >= 3);
+        const toTokens = (s) => norm(s).split(/\s+/).filter(w => w.length >= 3 && !STOP.has(w));
+
+        const parts = clean.split(' - ');
+        const artistTokens = parts.length >= 2 ? toTokens(parts[0]) : [];
+        const titleTokens = parts.length >= 2 ? toTokens(parts.slice(1).join(' ')) : toTokens(clean);
+
         const picked = cleanCandidates.find(tr => {
-            const hay = norm(`${tr.title || ''} ${tr.user?.username || ''}`);
-            const hits = qTokens.filter(t => hay.includes(t)).length;
-            return hits >= Math.max(1, Math.ceil(qTokens.length * 0.6));
+            const hayAll = norm(`${tr.title || ''} ${tr.user?.username || ''}`);
+            const hayTitle = norm(tr.title || '');
+            // Exige la présence de l'artiste si un artiste a été spécifié (évite "LES ÉTOILES FILANTES FUNK — Vilaxxs")
+            if (artistTokens.length > 0 && !artistTokens.some(t => hayAll.includes(t))) return false;
+            if (titleTokens.length > 0) {
+                const hits = titleTokens.filter(t => hayTitle.includes(t)).length;
+                if (hits < Math.max(1, Math.ceil(titleTokens.length * 0.65))) return false;
+            }
+            return true;
         });
         if (!picked) return null;
         const trans = picked.media?.transcodings || [];
@@ -521,10 +536,14 @@ async function spawnYtDlpPcmResource(state, targetUrlOrSearch, expectedToken = n
         '--no-warnings',
         '--no-part',
         '-f', 'bestaudio[ext=m4a]/bestaudio/best',
-        '--extractor-args', 'youtube:player_client=tv,web_safari,mweb,android_vr',
+        '--extractor-args', 'youtube:player_client=ios,android_vr,mweb',
         '-o', '-',
         targetUrlOrSearch
     ];
+    const cookiesFile = path.join(process.cwd(), 'data', 'youtube_cookies.txt');
+    if (fs.existsSync(cookiesFile)) {
+        ytArgs.unshift('--cookies', cookiesFile);
+    }
     const ytdlpProc = spawn(bin, ytArgs, { stdio: ['ignore', 'pipe', 'pipe'] });
     const ffProc = spawn(ffmpegBin, [
         '-loglevel', 'error',
