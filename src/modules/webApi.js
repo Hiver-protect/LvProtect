@@ -870,6 +870,12 @@ async function applyGuildPatch(guild, section, body, client, actor = null) {
         } else if (body.action === 'set_language' && (body.language === 'fr' || body.language === 'en')) {
             setLanguage(guildId, body.language);
             updateConfig(guildId, 'language', body.language);
+        } else if (body.action === 'member_nick' && body.userId) {
+            const member = guild.members.cache.get(body.userId) || await guild.members.fetch(body.userId).catch(() => null);
+            if (member && member.manageable) {
+                const nick = body.nickname ? String(body.nickname).trim().slice(0, 32) : null;
+                await member.setNickname(nick, `Web Dashboard (${actor || 'Admin'})`).catch(() => {});
+            }
         }
     }
 
