@@ -535,8 +535,8 @@ async function spawnYtDlpPcmResource(state, targetUrlOrSearch, expectedToken = n
         '--no-playlist',
         '--no-warnings',
         '--no-part',
-        '-f', 'bestaudio[ext=m4a]/bestaudio/best',
-        '--extractor-args', 'youtube:player_client=android_vr,ios,mweb',
+        '--quiet',
+        '-f', 'ba[ext=webm]/ba/b',
         '-o', '-',
         targetUrlOrSearch
     ];
