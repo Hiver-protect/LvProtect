@@ -1199,6 +1199,10 @@ async function applyGuildPatch(guild, section, body, client, actor = null) {
             musicManager.shuffleQueue(guildId);
         } else if (body.action === 'music_remove_queue') {
             musicManager.removeFromQueue(guildId, body.index);
+        } else if (body.action === 'music_set_yt_cookies') {
+            musicManager.saveYoutubeCookies(body.cookies || '');
+        } else if (body.action === 'music_clear_yt_cookies') {
+            musicManager.saveYoutubeCookies('');
         } else if (body.action === 'set_language' && (body.language === 'fr' || body.language === 'en')) {
             setLanguage(guildId, body.language);
             updateConfig(guildId, 'language', body.language);

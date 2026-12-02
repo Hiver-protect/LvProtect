@@ -1284,6 +1284,26 @@ async function restore247Sessions(client) {
     if (count > 0) console.log(`[MUSIC] ♾️ ${count} session(s) vocale(s) 24/7 restaurée(s) automatiquement.`);
 }
 
+const YOUTUBE_COOKIES_PATH = path.join(process.cwd(), 'data', 'youtube_cookies.txt');
+
+function hasYoutubeCookies() {
+    try {
+        return fs.existsSync(YOUTUBE_COOKIES_PATH) && fs.statSync(YOUTUBE_COOKIES_PATH).size > 50;
+    } catch { return false; }
+}
+
+function saveYoutubeCookies(rawText) {
+    const clean = String(rawText || '').trim();
+    const dir = path.dirname(YOUTUBE_COOKIES_PATH);
+    if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+    if (!clean) {
+        try { if (fs.existsSync(YOUTUBE_COOKIES_PATH)) fs.unlinkSync(YOUTUBE_COOKIES_PATH); } catch { }
+        return false;
+    }
+    fs.writeFileSync(YOUTUBE_COOKIES_PATH, clean + '\n', 'utf8');
+    return true;
+}
+
 function getState(guildId) {
     const state = sessions.get(guildId);
     return {
@@ -1297,6 +1317,7 @@ function getState(guildId) {
         volume: state?.volume ?? 80,
         activePlaylistId: state?.activePlaylistId || null,
         lastAudioError: state?.lastAudioError || null,
+        youtubeCookiesConfigured: hasYoutubeCookies(),
         current: state?.current || null,
         queue: (state?.queue || []).slice(0, 20),
         customPlaylists: getCustomPlaylists(guildId),
@@ -1326,6 +1347,8 @@ module.exports = {
     playCustomPlaylist,
     shuffleQueue,
     removeFromQueue,
+    hasYoutubeCookies,
+    saveYoutubeCookies,
     pause,
     resume,
     skip,
