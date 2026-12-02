@@ -30,7 +30,7 @@ try {
         ffmpegBin = ff;
         if (!process.env.FFMPEG_PATH) process.env.FFMPEG_PATH = ff;
     }
-} catch {}
+} catch { }
 
 const {
     joinVoiceChannel,
@@ -46,8 +46,8 @@ const {
 
 try {
     const sodium = require('libsodium-wrappers');
-    if (sodium?.ready) sodium.ready.catch(() => {});
-} catch {}
+    if (sodium?.ready) sodium.ready.catch(() => { });
+} catch { }
 
 let depReportLogged = false;
 
@@ -142,6 +142,46 @@ const AUTO_PLAYLISTS = {
         streamUrl: 'https://streamer-02.rtl.fr/rtl2-1-44-128',
         source: 'Radio FR'
     },
+    nostalgie: {
+        id: 'nostalgie',
+        name: '🇫🇷 Nostalgie 80s-90s FR',
+        genre: 'FR • Classiques 80/90',
+        lang: 'fr',
+        streamUrl: 'https://scdn.nrjaudio.fm/adwz2/fr/30601/mp3_128.mp3',
+        source: 'Radio FR'
+    },
+    mouv: {
+        id: 'mouv',
+        name: '🇫🇷 Mouv\' Rap & R&B FR',
+        genre: 'FR • Rap & Urbain',
+        lang: 'fr',
+        streamUrl: 'https://icecast.radiofrance.fr/mouv-midfi.mp3',
+        source: 'Radio FR'
+    },
+    europe2: {
+        id: 'europe2',
+        name: '🇫🇷 Europe 2 Pop FR',
+        genre: 'FR • Pop & Nouveautés',
+        lang: 'fr',
+        streamUrl: 'https://stream.europe2.fr/europe2.mp3',
+        source: 'Radio FR'
+    },
+    jazz: {
+        id: 'jazz',
+        name: '🎷 Jazz & Soul Lounge 24/7',
+        genre: 'EN • Jazz / Soul',
+        lang: 'en',
+        streamUrl: 'https://streams.ilovemusic.de/iloveradio10.mp3',
+        source: 'Radio EN'
+    },
+    latino: {
+        id: 'latino',
+        name: '💃 Latino & Reggaeton 24/7',
+        genre: 'EN • Latino / Party',
+        lang: 'en',
+        streamUrl: 'https://streams.ilovemusic.de/iloveradio19.mp3',
+        source: 'Radio EN'
+    },
     newmusic: {
         id: 'newmusic',
         name: '🆕 Nouveautés & New Music',
@@ -214,18 +254,18 @@ function getOrCreateSession(guildId) {
             if (state.loop && state.current) {
                 // Cooldown 3s anti-spam si un flux coupe brutalement
                 if (Date.now() - (state.lastPlayAt || 0) < 3000) return;
-                playTrackInternal(state, state.current).catch(() => {});
+                playTrackInternal(state, state.current).catch(() => { });
                 return;
             }
             if (state.queue.length > 0) {
                 const next = state.queue.shift();
-                playTrackInternal(state, next).catch(() => {});
+                playTrackInternal(state, next).catch(() => { });
             } else {
                 state.current = null;
                 state.paused = false;
                 // En mode 24/7, le bot reste connecté dans le salon vocal !
                 if (!state.mode247 && state.connection) {
-                    try { state.connection.destroy(); } catch {}
+                    try { state.connection.destroy(); } catch { }
                     state.connection = null;
                     state.channelId = null;
                     state.channelName = null;
@@ -236,7 +276,7 @@ function getOrCreateSession(guildId) {
             console.error(`[MUSIC] Player error (${guildId}):`, err.message);
             if (state.queue.length > 0) {
                 const next = state.queue.shift();
-                playTrackInternal(state, next).catch(() => {});
+                playTrackInternal(state, next).catch(() => { });
             } else {
                 state.current = null;
             }
@@ -260,7 +300,7 @@ async function joinChannel(guild, voiceChannel, mode247 = true) {
     }
 
     if (state.connection) {
-        try { state.connection.destroy(); } catch {}
+        try { state.connection.destroy(); } catch { }
     }
 
     const connection = joinVoiceChannel({
@@ -282,9 +322,9 @@ async function joinChannel(guild, voiceChannel, mode247 = true) {
             ]);
         } catch {
             if (state.mode247) {
-                try { connection.rejoin(); } catch {}
+                try { connection.rejoin(); } catch { }
             } else {
-                try { connection.destroy(); } catch {}
+                try { connection.destroy(); } catch { }
                 state.connection = null;
                 state.channelId = null;
                 state.channelName = null;
@@ -295,13 +335,13 @@ async function joinChannel(guild, voiceChannel, mode247 = true) {
     connection.subscribe(state.player);
     try {
         await entersState(connection, VoiceConnectionStatus.Ready, 10_000);
-    } catch {}
+    } catch { }
     // Dé-mute automatiquement le bot (si mute serveur ou salon Stage)
     try {
         const meVoice = guild.members?.me?.voice;
-        if (meVoice?.serverMute) await meVoice.setMute(false).catch(() => {});
-        if (meVoice?.suppress) await meVoice.setSuppressed(false).catch(() => {});
-    } catch {}
+        if (meVoice?.serverMute) await meVoice.setMute(false).catch(() => { });
+        if (meVoice?.suppress) await meVoice.setSuppressed(false).catch(() => { });
+    } catch { }
     state.connection = connection;
     state.channelId = voiceChannel.id;
     state.channelName = voiceChannel.name;
@@ -342,7 +382,7 @@ async function fetchIcyNowPlaying(streamUrl) {
 async function playTrackInternal(state, track) {
     if (!track || !state.connection) return;
     if (state.ffmpegProc) {
-        try { state.ffmpegProc.kill('SIGKILL'); } catch {}
+        try { state.ffmpegProc.kill('SIGKILL'); } catch { }
         state.ffmpegProc = null;
     }
     state.current = track;
@@ -380,7 +420,7 @@ async function playTrackInternal(state, track) {
             if (np && state.current && state.current.id === track.id) {
                 state.current.nowPlaying = np;
             }
-        }).catch(() => {});
+        }).catch(() => { });
     } catch (e) {
         console.error(`[MUSIC] Stream error (${state.guildId}):`, e.message);
     }
@@ -395,7 +435,7 @@ function detectSource(query) {
 }
 
 let playDl = null;
-try { playDl = require('play-dl'); } catch {}
+try { playDl = require('play-dl'); } catch { }
 
 async function resolveSpotifyTitle(url) {
     try {
@@ -554,7 +594,7 @@ function skip(guildId) {
 function stop(guildId) {
     const state = sessions.get(guildId);
     if (!state) return getState(guildId);
-    if (state.ffmpegProc) { try { state.ffmpegProc.kill('SIGKILL'); } catch {} state.ffmpegProc = null; }
+    if (state.ffmpegProc) { try { state.ffmpegProc.kill('SIGKILL'); } catch { } state.ffmpegProc = null; }
     state.queue = [];
     state.current = null;
     state.paused = false;
@@ -568,7 +608,7 @@ function setVolume(guildId, percent) {
     const v = Math.min(150, Math.max(0, Number(percent) || 80));
     state.volume = v;
     if (state.resource?.volume) {
-        try { state.resource.volume.setVolume(v / 100); } catch {}
+        try { state.resource.volume.setVolume(v / 100); } catch { }
     }
     return getState(guildId);
 }
@@ -582,14 +622,14 @@ function toggle247(guildId) {
 function leave(guildId) {
     const state = sessions.get(guildId);
     if (!state) return getState(guildId);
-    if (state.ffmpegProc) { try { state.ffmpegProc.kill('SIGKILL'); } catch {} state.ffmpegProc = null; }
+    if (state.ffmpegProc) { try { state.ffmpegProc.kill('SIGKILL'); } catch { } state.ffmpegProc = null; }
     state.mode247 = false;
     state.queue = [];
     state.current = null;
     state.paused = false;
-    try { state.player.stop(true); } catch {}
+    try { state.player.stop(true); } catch { }
     if (state.connection) {
-        try { state.connection.destroy(); } catch {}
+        try { state.connection.destroy(); } catch { }
     }
     state.connection = null;
     state.channelId = null;
