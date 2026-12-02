@@ -24,6 +24,22 @@ module.exports = {
             } else if (interaction.isChatInputCommand()) {
                 await handleSlash(interaction, client);
             } else if (interaction.isButton()) {
+                if (interaction.customId.startsWith('music_btn:')) {
+                    const musicManager = require('../modules/musicManager');
+                    const act = interaction.customId.split(':')[1];
+                    const gid = interaction.guildId;
+                    const cur = musicManager.getState(gid);
+                    if (act === 'toggle') cur.paused ? musicManager.resume(gid) : musicManager.pause(gid);
+                    else if (act === 'skip') musicManager.skip(gid);
+                    else if (act === 'stop') musicManager.stop(gid);
+                    else if (act === 'voldown') musicManager.setVolume(gid, Math.max(0, (cur.volume ?? 80) - 15));
+                    else if (act === 'volup') musicManager.setVolume(gid, Math.min(150, (cur.volume ?? 80) + 15));
+                    else if (act === '247') musicManager.toggle247(gid);
+                    else if (act === 'leave') musicManager.leave(gid);
+                    const payload = musicManager.buildMusicPanelPayload(interaction.guild);
+                    await interaction.update(payload).catch(() => {});
+                    return;
+                }
                 await handleButton(interaction, client);
             } else if (interaction.isStringSelectMenu()) {
                 await handleSelect(interaction, client);

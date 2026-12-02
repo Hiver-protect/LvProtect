@@ -51,6 +51,7 @@ try {
 
 let depReportLogged = false;
 
+const { EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle } = require('discord.js');
 const { AUTO_PLAYLISTS, loadLiveRadioCatalog } = require('./musicPlaylists');
 loadLiveRadioCatalog().catch(() => {});
 
@@ -176,6 +177,7 @@ async function joinChannel(guild, voiceChannel, mode247 = true) {
     if (state.mode247) {
         save247Entry(guild.id, { channelId: voiceChannel.id, mode247: true, volume: state.volume ?? 80 });
     }
+    syncVoicePanel(guild).catch(() => {});
     return getState(guild.id);
 }
 
@@ -392,6 +394,7 @@ async function startAutoPlaylist(guild, voiceChannel, playlistId, requestedBy = 
     state.loop = true;
     save247Entry(guild.id, { channelId: state.channelId, mode247: true, playlistId: pl.id, volume: state.volume ?? 80 });
     await playTrackInternal(state, track);
+    syncVoicePanel(guild).catch(() => {});
     return { playlist: pl, state: getState(guild.id) };
 }
 
@@ -466,6 +469,55 @@ function leave(guildId) {
     return getState(guildId);
 }
 
+function buildMusicPanelPayload(guild) {
+    const st = getState(guild.id);
+    const embed = new EmbedBuilder()
+        .setColor(st.current && !st.paused ? 0x2ECC71 : 0xED4245)
+        .setTitle(`🎵 ShieldGuard Music • ${st.channelName ? `🔊 ${st.channelName}` : guild.name}`)
+        .setDescription(st.current
+            ? `**${st.paused ? '⏸️ En Pause' : '▶️ En Lecture'}** : **${st.current.title}**${st.current.nowPlaying ? `\n🎶 \`${st.current.nowPlaying}\`` : ''}\n📡 Source : \`${st.current.source || 'Live'}\` • Demandé par \`${st.current.requestedBy || 'Dashboard'}\``
+            : 'Aucune musique en cours. Utilisez `/music playlist`, `/music play` ou le **Panel Web** !')
+        .addFields(
+            { name: '🔊 Volume', value: `\`${st.volume ?? 80}%\``, inline: true },
+            { name: '♾️ Mode 24/7', value: st.mode247 ? '🟢 ON' : '🔴 OFF', inline: true },
+            { name: '📜 File', value: `\`${st.queue.length}\` titre(s)`, inline: true }
+        )
+        .setFooter({ text: 'ShieldGuard v6.0 • Panel Musique Temps Réel' })
+        .setTimestamp();
+
+    const row1 = new ActionRowBuilder().addComponents(
+        new ButtonBuilder().setCustomId('music_btn:toggle').setLabel(st.paused ? 'Reprendre' : 'Pause').setEmoji(st.paused ? '▶️' : '⏸️').setStyle(ButtonStyle.Primary),
+        new ButtonBuilder().setCustomId('music_btn:skip').setLabel('Skip').setEmoji('⏭️').setStyle(ButtonStyle.Secondary),
+        new ButtonBuilder().setCustomId('music_btn:stop').setLabel('Stop').setEmoji('⏹️').setStyle(ButtonStyle.Secondary),
+        new ButtonBuilder().setCustomId('music_btn:voldown').setLabel('-15%').setEmoji('🔉').setStyle(ButtonStyle.Secondary),
+        new ButtonBuilder().setCustomId('music_btn:volup').setLabel('+15%').setEmoji('🔊').setStyle(ButtonStyle.Secondary)
+    );
+    const row2 = new ActionRowBuilder().addComponents(
+        new ButtonBuilder().setCustomId('music_btn:247').setLabel(`24/7: ${st.mode247 ? 'ON' : 'OFF'}`).setEmoji('♾️').setStyle(st.mode247 ? ButtonStyle.Success : ButtonStyle.Secondary),
+        new ButtonBuilder().setCustomId('music_btn:leave').setLabel('Quitter').setEmoji('🚪').setStyle(ButtonStyle.Danger),
+        new ButtonBuilder().setLabel('Panel Web (105+ Radios)').setEmoji('🌐').setStyle(ButtonStyle.Link).setURL(`https://shieldguard-wbsite.onrender.com/#dashboard/${guild.id}`)
+    );
+    return { embeds: [embed], components: [row1, row2] };
+}
+
+async function syncVoicePanel(guild) {
+    if (!guild) return;
+    const state = sessions.get(guild.id);
+    if (!state?.channelId) return;
+    const vCh = guild.channels.cache.get(state.channelId);
+    if (!vCh || typeof vCh.send !== 'function') return;
+    const payload = buildMusicPanelPayload(guild);
+    try {
+        if (state.panelMsg) {
+            await state.panelMsg.edit(payload);
+        } else {
+            state.panelMsg = await vCh.send(payload);
+        }
+    } catch {
+        try { state.panelMsg = await vCh.send(payload); } catch {}
+    }
+}
+
 async function restore247Sessions(client) {
     const store = load247Store();
     let count = 0;
@@ -518,5 +570,7 @@ module.exports = {
     toggle247,
     leave,
     getState,
+    buildMusicPanelPayload,
+    syncVoicePanel,
     restore247Sessions
 };
