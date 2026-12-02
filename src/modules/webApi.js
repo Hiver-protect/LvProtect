@@ -829,6 +829,27 @@ async function applyGuildPatch(guild, section, body, client, actor = null) {
             if (targetCh && typeof targetCh.setRateLimitPerUser === 'function') {
                 await targetCh.setRateLimitPerUser(secs, `Web Dashboard (${actor || 'Admin'})`).catch(() => {});
             }
+        } else if (body.action === 'channel_renew' && body.channelId) {
+            const targetCh = guild.channels.cache.get(body.channelId);
+            if (targetCh && targetCh.type === ChannelType.GuildText && typeof targetCh.clone === 'function') {
+                const pos = targetCh.position;
+                const cloned = await targetCh.clone({ reason: `Web Dashboard Renew (${actor || 'Admin'})` }).catch(() => null);
+                if (cloned) {
+                    await cloned.setPosition(pos).catch(() => {});
+                    await targetCh.delete(`Web Dashboard Renew (${actor || 'Admin'})`).catch(() => {});
+                    await cloned.send('♻️ **Salon réinitialisé proprement depuis le Dashboard ShieldGuard.**').catch(() => {});
+                }
+            }
+        } else if (body.action === 'member_unban' && body.userId) {
+            const cleanUid = String(body.userId).replace(/[^0-9]/g, '');
+            if (cleanUid) {
+                await guild.members.unban(cleanUid, `Web Dashboard (${actor || 'Admin'})`).catch(() => {});
+            }
+        } else if (body.action === 'publish_changelog') {
+            try {
+                const cl = require('./changelog');
+                await cl.postChangelogToChannel(client, true);
+            } catch { }
         } else if (body.action === 'toggle_lockdown') {
             if (typeof lockdownStore.isLocked === 'function' && lockdownStore.isLocked(guildId)) {
                 await lockdownStore.unlockGuild(guild).catch(() => {});
