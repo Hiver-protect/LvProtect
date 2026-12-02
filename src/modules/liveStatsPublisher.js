@@ -12,7 +12,7 @@ const TARGET_BRANCH = 'live-data';
 const TARGET_FILE = 'live-stats.json';
 const DEFAULT_RENDER_URL = 'https://shieldguard-wbsite.onrender.com';
 const GITHUB_INTERVAL_MS = 60 * 1000;
-const RENDER_INTERVAL_MS = 3 * 1000;
+const RENDER_INTERVAL_MS = 1500;
 
 let githubTimer = null;
 let renderTimer = null;
