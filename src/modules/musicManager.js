@@ -335,6 +335,123 @@ async function loadYtdlModule() {
     return null;
 }
 
+let _scClientId = null;
+let _scClientIdAt = 0;
+async function getSoundCloudClientId() {
+    if (_scClientId && (Date.now() - _scClientIdAt) < 30 * 60 * 1000) return _scClientId;
+    try {
+        if (playDl && typeof playDl.getFreeClientID === 'function') {
+            const cid = await playDl.getFreeClientID();
+            if (cid) {
+                _scClientId = cid;
+                _scClientIdAt = Date.now();
+                return cid;
+            }
+        }
+    } catch { }
+    return _scClientId;
+}
+
+/**
+ * Résout une VRAIE chanson COMPLÈTE (3 à 5 min, 160kbps HLS/MP3) via SoundCloud API v2.
+ * 100% compatible Node 18 & IP VPS Pterodactyl — ignore les extraits SNIP 30s !
+ */
+async function resolveSoundCloudFullTrack(searchTerm, requestedBy = 'Playlist') {
+    const clean = String(searchTerm || '').trim();
+    if (!clean) return null;
+    try {
+        const cid = await getSoundCloudClientId();
+        if (!cid) return null;
+        const q = clean.replace(' - ', ' ');
+        const res = await fetch(`https://api-v2.soundcloud.com/search/tracks?q=${encodeURIComponent(q)}&client_id=${encodeURIComponent(cid)}&limit=10`);
+        if (!res.ok) return null;
+        const data = await res.json();
+        const items = Array.isArray(data?.collection) ? data.collection : [];
+
+        // Filtre uniquement les chansons COMPLÈTES (>= 60s, pas de preview SNIP 30s) ayant un flux playable
+        const fullCandidates = items.filter(tr => {
+            if (!tr || tr.policy === 'SNIP') return false;
+            const dur = Number(tr.duration || 0);
+            const fullDur = Number(tr.full_duration || dur);
+            if (dur < 60000 && fullDur > 60000) return false;
+            if (dur < 50000) return false;
+            const trans = tr.media?.transcodings || [];
+            return trans.some(t => t?.url && (t.format?.protocol === 'progressive' || t.format?.protocol === 'hls'));
+        });
+
+        if (!fullCandidates.length) return null;
+        // Priorise les versions originales (évite remix / sped up / slowed / 8D / nightcore / karaoke)
+        const noiseRe = /\b(remix|sped\s*up|slowed|reverb|nightcore|8d|8-d|karaoke|instrumental|cover|mashup|edit)\b/i;
+        const picked = fullCandidates.find(tr => !noiseRe.test(tr.title || '')) || fullCandidates[0];
+        const trans = picked.media?.transcodings || [];
+        const tc = trans.find(t => t?.url && t.format?.protocol === 'progressive')
+            || trans.find(t => t?.url && t.format?.protocol === 'hls');
+        if (!tc?.url) return null;
+
+        const mRes = await fetch(`${tc.url}?client_id=${encodeURIComponent(cid)}`);
+        if (!mRes.ok) return null;
+        const mData = await mRes.json();
+        if (!mData?.url) return null;
+
+        const artist = picked.user?.username || '';
+        const rawTitle = picked.title || clean;
+        const displayTitle = artist && !rawTitle.toLowerCase().includes(artist.toLowerCase())
+            ? `${rawTitle} — ${artist}`
+            : rawTitle;
+        return {
+            id: `sc_${picked.id}_${Date.now()}`,
+            title: displayTitle.slice(0, 110),
+            source: 'SoundCloud HD',
+            streamUrl: mData.url,
+            artwork: picked.artwork_url ? picked.artwork_url.replace('-large.', '-t500x500.') : null,
+            durationSec: Math.round((picked.duration || 0) / 1000),
+            requestedBy: String(requestedBy || 'Admin').slice(0, 32),
+            addedAt: Date.now()
+        };
+    } catch (e) {
+        console.warn('[MUSIC] SoundCloud search error:', e.message);
+        return null;
+    }
+}
+
+/**
+ * Décode n'importe quel flux (YouTube, SoundCloud HLS m3u8, MP3, Radio Icecast) en PCM 48kHz Stéréo EXACT (StreamType.Raw).
+ * Empêche 100% toute accélération audio ou coupure prématurée !
+ */
+function spawnPcmResource(state, audioUrl, isLiveRadio = false) {
+    if (state.ffmpegProc) {
+        try { state.ffmpegProc.kill('SIGKILL'); } catch { }
+        state.ffmpegProc = null;
+    }
+    const args = [
+        '-loglevel', 'error',
+        '-reconnect', '1',
+        '-reconnect_streamed', '1',
+        '-reconnect_delay_max', '5',
+        '-user_agent', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
+        '-i', audioUrl,
+        '-vn',
+        '-f', 's16le',
+        '-ar', '48000',
+        '-ac', '2',
+        'pipe:1'
+    ];
+    const proc = spawn(ffmpegBin, args, { stdio: ['ignore', 'pipe', 'pipe'] });
+    proc.stderr.on('data', d => {
+        const msg = d.toString().trim();
+        if (msg && !isLiveRadio) console.warn(`[MUSIC-FFMPEG] (${state.guildId}):`, msg.slice(0, 180));
+    });
+    proc.on('error', err => console.error(`[MUSIC-FFMPEG] spawn err (${state.guildId}):`, err.message));
+    state.ffmpegProc = proc;
+
+    const resource = createAudioResource(proc.stdout, {
+        inputType: StreamType.Raw,
+        inlineVolume: true
+    });
+    resource.volume?.setVolume((state.volume ?? 80) / 100);
+    return resource;
+}
+
 async function resolveDeezerTrack(searchTerm, requestedBy = 'Playlist') {
     const clean = String(searchTerm || '').trim();
     if (!clean) return null;
@@ -412,45 +529,43 @@ async function playTrackInternal(state, track, expectedToken = null) {
             if (!fmt?.url) throw new Error('Aucun flux audio trouvé');
             if (info.videoDetails?.title) track.title = info.videoDetails.title;
 
-            const res = await fetch(fmt.url, {
-                headers: {
-                    'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36'
-                }
-            });
-            if (token !== state.playToken) return;
-            if (!res.ok || !res.body) throw new Error(`YouTube Audio HTTP ${res.status}`);
-            const nodeStream = Readable.fromWeb(res.body);
-            const resource = createAudioResource(nodeStream, {
-                inputType: StreamType.Arbitrary,
-                inlineVolume: true
-            });
-            resource.volume?.setVolume((state.volume ?? 80) / 100);
+            const resource = spawnPcmResource(state, fmt.url, false);
             state.resource = resource;
             state.switching = false;
             state.player.play(resource);
-            console.log(`[MUSIC] ▶️ VRAIE Musique YouTube (${state.guildId}): ${track.title} | bitrate=${fmt.audioBitrate}kbps`);
+            console.log(`[MUSIC] ▶️ VRAIE Musique YouTube 48kHz (${state.guildId}): ${track.title} | bitrate=${fmt.audioBitrate}kbps`);
             return;
         } catch (e) {
-            console.warn(`[MUSIC] YouTube indisponible (${state.guildId}) [${track.title}]: ${e.message} → Bascule Deezer HD (même musique)`);
+            console.warn(`[MUSIC] YouTube indisponible (${state.guildId}) [${track.title}]: ${e.message} → Bascule SoundCloud HD (chanson complète)`);
             if (token !== state.playToken) return;
-            // Bascule automatique sur la VRAIE même musique via Deezer HD (100% compatible Node 18 & IP VPS)
-            const dz = await resolveDeezerTrack(track.lazyQuery || track.title, track.requestedBy);
+            // Moteur 2 : SoundCloud HD COMPLÈTE (3-5 min, 160kbps HLS/MP3, 100% Node 18 & VPS)
+            const sc = await resolveSoundCloudFullTrack(track.lazyQuery || track.title, track.requestedBy);
             if (token !== state.playToken) return;
-            if (dz?.streamUrl) {
-                track.title = dz.title;
-                track.source = dz.source;
-                track.streamUrl = dz.streamUrl;
-                track.artwork = dz.artwork || track.artwork;
+            if (sc?.streamUrl) {
+                track.title = sc.title;
+                track.source = sc.source;
+                track.streamUrl = sc.streamUrl;
+                track.artwork = sc.artwork || track.artwork;
                 track.ytUrl = null;
-                // Continue ci-dessous vers la lecture directe du flux MP3 Deezer HD !
             } else {
-                if (state.queue.length > 0) {
-                    const next = state.queue.shift();
-                    return await playTrackInternal(state, next, token);
+                // Moteur 3 (ultime secours) : Deezer HD
+                const dz = await resolveDeezerTrack(track.lazyQuery || track.title, track.requestedBy);
+                if (token !== state.playToken) return;
+                if (dz?.streamUrl) {
+                    track.title = dz.title;
+                    track.source = dz.source;
+                    track.streamUrl = dz.streamUrl;
+                    track.artwork = dz.artwork || track.artwork;
+                    track.ytUrl = null;
+                } else {
+                    if (state.queue.length > 0) {
+                        const next = state.queue.shift();
+                        return await playTrackInternal(state, next, token);
+                    }
+                    state.current = null;
+                    state.switching = false;
+                    return;
                 }
-                state.current = null;
-                state.switching = false;
-                return;
             }
         }
     }
@@ -467,21 +582,14 @@ async function playTrackInternal(state, track, expectedToken = null) {
         return;
     }
     try {
-        const res = await fetch(streamUrl, { headers: { 'User-Agent': 'ShieldGuard-Music/6.0' } });
-        if (token !== state.playToken) return;
-        if (!res.ok || !res.body) throw new Error(`HTTP ${res.status}`);
-        const nodeStream = Readable.fromWeb(res.body);
-        const resource = createAudioResource(nodeStream, {
-            inputType: StreamType.Arbitrary,
-            inlineVolume: true
-        });
-        resource.volume?.setVolume((state.volume ?? 80) / 100);
+        const isRadio = /Radio/i.test(track.source || '');
+        const resource = spawnPcmResource(state, streamUrl, isRadio);
         state.resource = resource;
         state.switching = false;
         state.player.play(resource);
-        console.log(`[MUSIC] ▶️ Lecture ${track.source || 'Audio'} (${state.guildId}): ${track.title} | conn=${state.connection.state.status} | player=${state.player.state.status}`);
+        console.log(`[MUSIC] ▶️ Lecture 48kHz ${track.source || 'Audio'} (${state.guildId}): ${track.title} | conn=${state.connection.state.status} | player=${state.player.state.status}`);
         // Récupère le vrai titre en cours de diffusion (ICY StreamTitle) pour les radios live
-        if (!/Deezer/i.test(track.source || '')) {
+        if (isRadio) {
             fetchIcyNowPlaying(streamUrl).then(np => {
                 if (np && state.current && state.current.id === track.id) {
                     state.current.nowPlaying = np;
@@ -578,7 +686,11 @@ async function resolvePlayableTrack(query, requestedBy) {
         console.warn('[MUSIC] ytdl-core search error:', e.message);
     }
 
-    // Moteur 2 (100% compatible Node 18 & IP VPS) : Deezer HD — joue la VRAIE musique exacte !
+    // Moteur 2 (100% compatible Node 18 & IP VPS) : SoundCloud HD COMPLÈTE (3-5 min) !
+    const scTrack = await resolveSoundCloudFullTrack(searchTerm, requestedBy);
+    if (scTrack) return scTrack;
+
+    // Moteur 3 (secours ultime) : Deezer HD
     const dzTrack = await resolveDeezerTrack(searchTerm, requestedBy);
     if (dzTrack) return dzTrack;
 
@@ -772,6 +884,7 @@ function resume(guildId) {
 function skip(guildId) {
     const state = sessions.get(guildId);
     if (!state) return getState(guildId);
+    if (state.ffmpegProc) { try { state.ffmpegProc.kill('SIGKILL'); } catch { } state.ffmpegProc = null; }
     state.loop = false;
     state.switching = false;
     state.player.stop(true);
