@@ -118,15 +118,81 @@ async function getLatestCommitDetails(sinceFullHash = null) {
     }
 }
 
+const FEATURED_RELEASE = {
+    version: '6.1.0',
+    headline: 'Refonte ShieldGuard 6.1 & Dashboard Carbon V5',
+    intro: 'Cette mise à jour majeure refond entièrement le site web, intègre tous les systèmes du bot dans le Dashboard et améliore la stabilité en temps réel.',
+    sections: [
+        {
+            icon: '🎨',
+            title: 'Nouveau Design « Carbon Pro V5 » & Page Premium',
+            bullets: [
+                '**4 thèmes visuels en 1 clic** : `Carbon`, `Emerald`, `Sapphire` et `Cyber`, avec barre de navigation épurée.',
+                '**Accueil & Télémétrie Live** : compteurs en direct, grille 6 moteurs et aperçu virtuel Discord.',
+                '**👑 Page Premium & VIP (Bientôt)** : 3 offres, 10 fonctions exclusives IA/DSP/Branding et liste d\'attente Early VIP.'
+            ]
+        },
+        {
+            icon: '🛡️',
+            title: 'Sécurité, Modération & Contrôle 100 % Panel Web',
+            bullets: [
+                '**Setup 1-Clic (`/setup`)** : arme le bouclier 100 %, crée les 6 salons Logs, active l\'Économie/XP et une Backup.',
+                '**Scan (`/scan`) & Honeypot 1-Clic** : audit `@everyone`, déploiement du piège anti-bot et libération de Quarantaine.',
+                '**Modération complète** : Purge 10/50, Slowmode, Lock/Unlock, Renew Salon, Débannir par ID et Warns persistants.'
+            ]
+        },
+        {
+            icon: '🎵',
+            title: 'Studio Musique HD, Playlists & Synchro Live',
+            bullets: [
+                '**12 Playlists Master (144 vrais titres)** + **Top 10 Radios 24/7** + **Playlists Custom** par serveur.',
+                '**Audio 48kHz Stéréo** : zéro accélération, anti-coupure HLS, Shuffle, file interactive et Cookies YouTube HD intégrés.'
+            ]
+        },
+        {
+            icon: '⚙️',
+            title: 'Et aussi',
+            bullets: [
+                '**Économie, Shop & Carte Rang PNG (`/level rank`)** : 6 styles HD, XP Vocal/min, exclusion salon AFK et multiplicateur XP.',
+                '**Communauté** : Panneaux de Rôles (`/rolepanel`), compteurs `/stats`, seuil Starboard et gestion Giveaways (`Terminer` / `Reroll`).',
+                '**Catalogue épuré** : 51 commandes actives sans doublons ni commandes internes.'
+            ]
+        }
+    ]
+};
+
 /**
  * Construit un changelog éditorial propre en Markdown pur (style DraftBot, sans embed)
  */
 function buildChangelogText(commitInfo, client) {
     const botMention = client?.user?.id ? `<@${client.user.id}>` : '**ShieldGuard**';
     const pkgVer = (() => {
-        try { return require(path.join(process.cwd(), 'package.json')).version || '6.0.0'; }
-        catch { return '6.0.0'; }
+        try { return require(path.join(process.cwd(), 'package.json')).version || '6.1.0'; }
+        catch { return '6.1.0'; }
     })();
+
+    const lastData = loadLastChangelogData();
+    const useFeatured = FEATURED_RELEASE && FEATURED_RELEASE.version === pkgVer && lastData.lastReleaseVersion !== pkgVer;
+
+    if (useFeatured) {
+        const lines = [
+            `Bonjour à tous ! 👋`,
+            '',
+            `Une mise à jour majeure de ${botMention} a été déployée afin de publier la version **${pkgVer}** !`,
+            '',
+            `## ${FEATURED_RELEASE.headline}`,
+            FEATURED_RELEASE.intro
+        ];
+        for (const sec of FEATURED_RELEASE.sections) {
+            lines.push('');
+            lines.push(`### ${sec.icon} ${sec.title}`);
+            if (sec.body) lines.push(sec.body);
+            for (const b of (sec.bullets || [])) lines.push(`- ${b}`);
+        }
+        lines.push('');
+        lines.push(`-# 🌐 Dashboard temps réel : <https://shieldguard-wbsite.onrender.com> • 📅 ${commitInfo.date}`);
+        return lines.join('\n').slice(0, 1990);
+    }
 
     const commits = commitInfo.newCommits || [];
     const feats = commits.filter(c => c.type === 'feat' || c.type === 'perf');
@@ -172,7 +238,7 @@ function buildChangelogText(commitInfo, client) {
     sections.push('');
     sections.push(`-# 🌐 Dashboard temps réel : <https://shieldguard-wbsite.onrender.com> • 📅 ${commitInfo.date}`);
 
-    return sections.join('\n').slice(0, 1950);
+    return sections.join('\n').slice(0, 1990);
 }
 
 // Gardés pour rétrocompatibilité
@@ -216,8 +282,13 @@ async function postChangelogToChannel(client, force = false) {
         const content = buildChangelogText(commitInfo, client);
         await channel.send({ content, embeds: [], components: [] });
 
+        const pkgVer = (() => {
+            try { return require(path.join(process.cwd(), 'package.json')).version || '6.1.0'; }
+            catch { return '6.1.0'; }
+        })();
         saveLastChangelogData({
             lastCommit: commitInfo.fullHash,
+            lastReleaseVersion: pkgVer,
             hash: commitInfo.hash,
             subject: commitInfo.subject,
             sentAt: new Date().toISOString()
