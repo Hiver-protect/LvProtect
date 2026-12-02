@@ -3,11 +3,12 @@
  * @description Tableau de bord de statut ultra-clean en temps réel (Salon : 1577049234497216539)
  */
 
-const { EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle } = require('discord.js');
+const { EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle, AttachmentBuilder } = require('discord.js');
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
 const { atomicWriteJson } = require('./guildConfig');
+const { renderStatusCard } = require('./statusCard');
 
 const STATUS_CHANNEL_ID = process.env.STATUS_CHANNEL_ID || "1577049234497216539";
 const STORAGE_FILE = path.join(process.cwd(), 'data', 'status_storage.json');
@@ -17,6 +18,7 @@ let statusMessage = null;
 let updateInterval = null;
 let isProcessing = false;
 let lastUpdateHash = "";
+const pingHistory = [];
 
 const log = (m) => console.log(`\x1b[35m[STATUS DASHBOARD]\x1b[0m ${m}`);
 
@@ -224,30 +226,67 @@ async function refreshDashboard(client, force = false) {
         const channel = await client.channels.fetch(STATUS_CHANNEL_ID).catch(() => null);
         if (!channel || !channel.isTextBased()) return;
 
-        const ping = Math.round(client.ws.ping);
+        const ping = Math.max(0, Math.round(client.ws.ping));
+        pingHistory.push(ping);
+        if (pingHistory.length > 24) pingHistory.shift();
+
         const hw = getHardwareInfo();
         const totalMembers = client.guilds.cache.reduce((acc, g) => acc + (g.memberCount || 0), 0);
         const totalServers = client.guilds.cache.size;
+        const totalChannels = client.channels.cache.size;
+        const totalCommands = client.commands.size || 56;
+        const totalEvents = client._loadedEvents ? client._loadedEvents.size : 25;
 
         const currentHash = `${ping}-${hw.botHeapMB}-${hw.memPercent}-${totalMembers}-${totalServers}`;
         if (!force && currentHash === lastUpdateHash && statusMessage) return;
         lastUpdateHash = currentHash;
 
-        const embed = buildStatusEmbed(client);
         const components = [buildStatusComponents(client)];
+        let payload = null;
+
+        let pngBuf = null;
+        try {
+            pngBuf = await renderStatusCard({
+                servers: totalServers,
+                members: totalMembers,
+                channels: totalChannels,
+                ping,
+                uptimeMs: client.uptime || 0,
+                commands: totalCommands,
+                events: totalEvents,
+                ramBotMB: hw.botHeapMB,
+                memPercent: hw.memPercent,
+                cpuLoad: hw.load,
+                pingHistory,
+                avatarUrl: client.user?.displayAvatarURL({ extension: 'png', size: 256 })
+            });
+        } catch {}
+
+        if (pngBuf) {
+            const uptimeStamp = Math.floor((Date.now() - (client.uptime || 0)) / 1000);
+            const nowStamp = Math.floor(Date.now() / 1000);
+            const att = new AttachmentBuilder(pngBuf, { name: 'shieldguard-status.png' });
+            const imgEmbed = new EmbedBuilder()
+                .setColor(ping < 150 ? 0x2ecc71 : (ping < 280 ? 0xf59e0b : 0xED4245))
+                .setDescription(`🟢 **ShieldGuard v6.0 • Statut Temps Réel**  •  ⏱️ En ligne <t:${uptimeStamp}:R>  •  🔄 Actualisé <t:${nowStamp}:R>`)
+                .setImage('attachment://shieldguard-status.png');
+            payload = { embeds: [imgEmbed], files: [att], attachments: [], components };
+        } else {
+            payload = { embeds: [buildStatusEmbed(client)], components };
+        }
 
         const existing = await findOrRecoverMessage(channel, client);
 
         if (!existing) {
-            statusMessage = await channel.send({ embeds: [embed], components });
+            statusMessage = await channel.send(payload);
             saveMessageId(statusMessage.id);
-            log(`✨ Dashboard créé dans ${STATUS_CHANNEL_ID} (ID: ${statusMessage.id})`);
+            log(`✨ Dashboard PNG Live créé dans ${STATUS_CHANNEL_ID} (ID: ${statusMessage.id})`);
         } else {
-            await existing.edit({ embeds: [embed], components }).catch(async (err) => {
+            await existing.edit(payload).catch(async (err) => {
                 if (err.code === 10008) {
-                    statusMessage = await channel.send({ embeds: [embed], components });
+                    statusMessage = await channel.send(payload);
                     saveMessageId(statusMessage.id);
-                    log(`✨ Dashboard recréé après suppression.`);
+                    log(`✨ Dashboard PNG Live recréé après suppression.`);
                 }
             });
         }
@@ -259,21 +298,21 @@ async function refreshDashboard(client, force = false) {
 }
 
 /**
- * Démarre le cycle de mise à jour automatique en temps réel (15s)
+ * Démarre le cycle de mise à jour automatique en temps réel (30s)
  */
 function startDashboard(client) {
-    log(`Initialisation du dashboard temps réel sur le salon ${STATUS_CHANNEL_ID}...`);
+    log(`Initialisation du dashboard PNG temps réel sur le salon ${STATUS_CHANNEL_ID}...`);
 
     refreshDashboard(client, true).catch(() => {});
 
     if (updateInterval) clearInterval(updateInterval);
     updateInterval = setInterval(() => {
         refreshDashboard(client, false).catch(() => {});
-    }, 15000);
+    }, 30000);
     if (client?._intervals) client._intervals.add(updateInterval);
     if (typeof updateInterval.unref === 'function') updateInterval.unref();
 
-    log(`✅ Dashboard opérationnel (Temps Réel 15s) sur ${STATUS_CHANNEL_ID}`);
+    log(`✅ Dashboard PNG opérationnel (Temps Réel 30s) sur ${STATUS_CHANNEL_ID}`);
 }
 
 /**
