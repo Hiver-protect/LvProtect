@@ -263,6 +263,34 @@ async function joinChannel(guild, voiceChannel, mode247 = true) {
     return getState(guild.id);
 }
 
+async function fetchIcyNowPlaying(streamUrl) {
+    try {
+        const ctrl = new AbortController();
+        const timer = setTimeout(() => ctrl.abort(), 3500);
+        const res = await fetch(streamUrl, {
+            headers: { 'Icy-MetaData': '1', 'User-Agent': 'ShieldGuard-Music/6.0' },
+            signal: ctrl.signal
+        });
+        const metaint = Number(res.headers.get('icy-metaint') || 0);
+        if (!metaint || !res.body) { clearTimeout(timer); ctrl.abort(); return null; }
+        const reader = res.body.getReader();
+        let buf = Buffer.alloc(0);
+        while (buf.length < metaint + 512) {
+            const { value, done } = await reader.read();
+            if (done || !value) break;
+            buf = Buffer.concat([buf, Buffer.from(value)]);
+        }
+        clearTimeout(timer);
+        ctrl.abort();
+        if (buf.length <= metaint) return null;
+        const metaLen = buf[metaint] * 16;
+        if (!metaLen || buf.length < metaint + 1 + metaLen) return null;
+        const metaStr = buf.subarray(metaint + 1, metaint + 1 + metaLen).toString('utf8');
+        const m = metaStr.match(/StreamTitle='([^']+)'/i);
+        return m ? m[1].trim().slice(0, 120) : null;
+    } catch { return null; }
+}
+
 async function playTrackInternal(state, track) {
     if (!track || !state.connection) return;
     if (state.ffmpegProc) {
@@ -299,6 +327,12 @@ async function playTrackInternal(state, track) {
         state.resource = resource;
         state.player.play(resource);
         console.log(`[MUSIC] ▶️ Lecture Radio (${state.guildId}): ${track.title} | conn=${state.connection.state.status} | player=${state.player.state.status}`);
+        // Récupère le vrai titre en cours de diffusion (ICY StreamTitle)
+        fetchIcyNowPlaying(streamUrl).then(np => {
+            if (np && state.current && state.current.id === track.id) {
+                state.current.nowPlaying = np;
+            }
+        }).catch(() => {});
     } catch (e) {
         console.error(`[MUSIC] Stream error (${state.guildId}):`, e.message);
     }
