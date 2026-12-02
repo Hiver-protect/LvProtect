@@ -140,7 +140,7 @@ async function joinChannel(guild, voiceChannel, mode247 = true) {
         channelId: voiceChannel.id,
         guildId: guild.id,
         adapterCreator: guild.voiceAdapterCreator,
-        selfDeaf: true,
+        selfDeaf: false,
         selfMute: false
     });
 
@@ -165,6 +165,12 @@ async function joinChannel(guild, voiceChannel, mode247 = true) {
     connection.subscribe(state.player);
     try {
         await entersState(connection, VoiceConnectionStatus.Ready, 10_000);
+    } catch {}
+    // Dé-mute automatiquement le bot (si mute serveur ou salon Stage)
+    try {
+        const meVoice = guild.members?.me?.voice;
+        if (meVoice?.serverMute) await meVoice.setMute(false).catch(() => {});
+        if (meVoice?.suppress) await meVoice.setSuppressed(false).catch(() => {});
     } catch {}
     state.connection = connection;
     state.channelId = voiceChannel.id;
