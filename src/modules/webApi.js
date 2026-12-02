@@ -34,6 +34,7 @@ const ticketConfig = require('./ticketConfig');
 const autoResponder = require('./autoResponder');
 const quarantineManager = require('./quarantineManager');
 const backupManager = require('./backupManager');
+const serverStats = require('./serverStats');
 const inviteTracker = require('./inviteTracker');
 const levelManager = require('./levelManager');
 const economyManager = require('./economyManager');
@@ -712,8 +713,98 @@ async function applyGuildPatch(guild, section, body, client, actor = null) {
             await ticketConfig.syncLivePanel(guild, client).catch(() => {});
         } else if (body.action === 'create_backup' && typeof backupManager.createBackup === 'function') {
             await backupManager.createBackup(guild, `Snapshot ${new Date().toLocaleDateString('fr-FR')}`).catch(() => {});
+        } else if (body.action === 'restore_backup' && body.backupId && typeof backupManager.restoreBackup === 'function') {
+            await backupManager.restoreBackup(guild, String(body.backupId)).catch(e => console.error('[WEB-BACKUP] restore:', e.message));
         } else if (body.action === 'delete_backup' && body.backupId && typeof backupManager.deleteBackup === 'function') {
             backupManager.deleteBackup(guildId, String(body.backupId));
+        } else if (body.action === 'wizard_setup_all') {
+            for (const [k, v] of Object.entries({
+                antiRaid: true, antiNuke: true, antiBot: true, antiLink: true,
+                antiSpam: true, antiMention: true, protectServer: true,
+                levelsEnabled: true, voiceXpEnabled: true
+            })) {
+                updateConfig(guildId, k, v);
+            }
+            economyManager.updateEcoConfig(guildId, { enabled: true });
+            const cNow = getConfig(guildId) || {};
+            const hasLogs = Boolean(cNow.logChannel || (cNow.advancedLogs && Object.values(cNow.advancedLogs).some(Boolean)));
+            if (!hasLogs) {
+                const cat = guild.channels.cache.find(c => c.type === ChannelType.GuildCategory && /shieldguard|logs/i.test(c.name))
+                    || await guild.channels.create({
+                        name: '📊 SHIELDGUARD LOGS',
+                        type: ChannelType.GuildCategory,
+                        permissionOverwrites: [{ id: guild.roles.everyone.id, deny: [PermissionFlagsBits.ViewChannel] }]
+                    }).catch(() => null);
+                const defs = [
+                    ['moderation', '🛡️-logs-moderation'], ['messages', '💬-logs-messages'],
+                    ['members', '👥-logs-membres'], ['voice', '🎙️-logs-vocaux'],
+                    ['server', '⚙️-logs-serveur'], ['security', '🚨-logs-securite']
+                ];
+                const advLogs = { ...(cNow.advancedLogs || {}) };
+                for (const [key, chName] of defs) {
+                    const ch = await guild.channels.create({ name: chName, type: ChannelType.GuildText, parent: cat?.id || null }).catch(() => null);
+                    if (ch) advLogs[key] = ch.id;
+                }
+                updateConfig(guildId, 'advancedLogs', advLogs);
+                updateConfig(guildId, 'logsChannels', advLogs);
+                if (advLogs.moderation) updateConfig(guildId, 'logChannel', advLogs.moderation);
+            }
+            await backupManager.createBackup(guild, `Setup Auto ${new Date().toLocaleDateString('fr-FR')}`).catch(() => {});
+        } else if (body.action === 'stats_setup') {
+            await serverStats.setupStats(guild, client).catch(e => console.error('[WEB-STATS] setup:', e.message));
+        } else if (body.action === 'stats_refresh') {
+            await serverStats.updateGuildStats(guild).catch(() => {});
+        } else if (body.action === 'stats_disable') {
+            await serverStats.disableStats(guild).catch(() => {});
+        } else if (body.action === 'deploy_role_panel' && body.channelId && Array.isArray(body.roleIds)) {
+            const targetCh = guild.channels.cache.get(body.channelId);
+            if (targetCh && targetCh.isTextBased?.()) {
+                const me = guild.members.me;
+                const safeRoles = [];
+                const seen = new Set();
+                for (const rid of body.roleIds.slice(0, 5)) {
+                    if (!rid || seen.has(rid)) continue;
+                    seen.add(rid);
+                    const role = guild.roles.cache.get(rid);
+                    if (!role || role.id === guild.id || role.managed || isDangerousRole(role)) continue;
+                    if (me && role.position >= me.roles.highest.position) continue;
+                    safeRoles.push(role);
+                }
+                if (safeRoles.length > 0) {
+                    const title = String(body.title || 'Choisissez vos Rôles').trim().slice(0, 120);
+                    const desc = String(body.description || 'Cliquez sur un bouton ci-dessous pour **obtenir** ou **retirer** le rôle correspondant instantanément !').trim().slice(0, 1500);
+                    const color = ticketConfig.parseHexColor(body.color, 0xED4245);
+                    const embed = new EmbedBuilder()
+                        .setColor(color)
+                        .setTitle(`🎭 ${title}`)
+                        .setDescription(`${desc}\n\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\n**Rôles Disponibles :**\n${safeRoles.map(ro => `• ${ro}`).join('\n')}`)
+                        .setThumbnail(guild.iconURL({ dynamic: true }))
+                        .setFooter({ text: 'ShieldGuard Self-Roles Engine', iconURL: client.user.displayAvatarURL() })
+                        .setTimestamp();
+                    const row = new ActionRowBuilder().addComponents(
+                        safeRoles.map(ro =>
+                            new ButtonBuilder()
+                                .setCustomId(`selfrole_${ro.id}`)
+                                .setLabel(ro.name.slice(0, 70))
+                                .setEmoji('🏷️')
+                                .setStyle(ButtonStyle.Primary)
+                        )
+                    );
+                    await targetCh.send({ embeds: [embed], components: [row] }).catch(() => {});
+                }
+            }
+        } else if (body.action === 'channel_purge' && body.channelId) {
+            const targetCh = guild.channels.cache.get(body.channelId);
+            const count = Math.max(1, Math.min(100, Math.round(Number(body.amount) || 10)));
+            if (targetCh && targetCh.isTextBased?.() && typeof targetCh.bulkDelete === 'function') {
+                await targetCh.bulkDelete(count, true).catch(() => {});
+            }
+        } else if (body.action === 'channel_slowmode' && body.channelId) {
+            const targetCh = guild.channels.cache.get(body.channelId);
+            const secs = Math.max(0, Math.min(21600, Math.round(Number(body.seconds) || 0)));
+            if (targetCh && typeof targetCh.setRateLimitPerUser === 'function') {
+                await targetCh.setRateLimitPerUser(secs, `Web Dashboard (${actor || 'Admin'})`).catch(() => {});
+            }
         } else if (body.action === 'toggle_lockdown') {
             if (typeof lockdownStore.isLocked === 'function' && lockdownStore.isLocked(guildId)) {
                 await lockdownStore.unlockGuild(guild).catch(() => {});
