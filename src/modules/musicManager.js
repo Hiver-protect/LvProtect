@@ -96,24 +96,51 @@ const AUTO_PLAYLISTS = {
     },
     nrj: {
         id: 'nrj',
-        name: '📻 NRJ Hits Live',
-        genre: 'Radio FR • Hits',
+        name: '🇫🇷 NRJ Hits Live',
+        genre: 'FR • Hits & Pop',
+        lang: 'fr',
         streamUrl: 'https://scdn.nrjaudio.fm/adwz2/fr/30001/mp3_128.mp3',
-        source: 'Radio FM'
+        source: 'Radio FR'
     },
     skyrock: {
         id: 'skyrock',
-        name: '📻 Skyrock Rap FR',
-        genre: 'Radio FR • Rap',
+        name: '🇫🇷 Skyrock Rap FR',
+        genre: 'FR • Rap Français',
+        lang: 'fr',
         streamUrl: 'https://icecast.skyrock.net/s/natio_mp3_128k',
-        source: 'Radio FM'
+        source: 'Radio FR'
     },
     funradio: {
         id: 'funradio',
-        name: '📻 Fun Electro & Club',
-        genre: 'FR/EU • Dance & Club',
-        streamUrl: 'https://streams.ilovemusic.de/iloveradio3.mp3',
-        source: 'Radio 24/7'
+        name: '🇫🇷 Fun Radio Electro',
+        genre: 'FR • Dance & Club',
+        lang: 'fr',
+        streamUrl: 'https://streamer-02.rtl.fr/fun-1-44-128',
+        source: 'Radio FR'
+    },
+    cheriefm: {
+        id: 'cheriefm',
+        name: '🇫🇷 Chérie FM Pop FR',
+        genre: 'FR • Variété & Pop',
+        lang: 'fr',
+        streamUrl: 'https://scdn.nrjaudio.fm/adwz2/fr/30201/mp3_128.mp3',
+        source: 'Radio FR'
+    },
+    rfm: {
+        id: 'rfm',
+        name: '🇫🇷 RFM Classics FR',
+        genre: 'FR • Classiques & Pop',
+        lang: 'fr',
+        streamUrl: 'https://stream.rfm.fr/rfm.mp3',
+        source: 'Radio FR'
+    },
+    rtl2: {
+        id: 'rtl2',
+        name: '🇫🇷 RTL2 Pop-Rock FR',
+        genre: 'FR • Pop-Rock',
+        lang: 'fr',
+        streamUrl: 'https://streamer-02.rtl.fr/rtl2-1-44-128',
+        source: 'Radio FR'
     },
     newmusic: {
         id: 'newmusic',
@@ -138,10 +165,10 @@ const AUTO_PLAYLISTS = {
     },
     cheriefm: {
         id: 'cheriefm',
-        name: '🇫🇷 Pop & Love Hits FR',
-        genre: 'FR/EU • Pop & Classics',
-        streamUrl: 'https://streams.ilovemusic.de/iloveradio14.mp3',
-        source: 'Radio 24/7'
+        name: '🇫🇷 Chérie FM Pop FR',
+        genre: 'FR • Variété & Pop',
+        streamUrl: 'https://scdn.nrjaudio.fm/adwz2/fr/30201/mp3_128.mp3',
+        source: 'Radio FR'
     },
     ustrap: {
         id: 'ustrap',
@@ -606,7 +633,7 @@ function getState(guildId) {
         volume: state?.volume ?? 80,
         current: state?.current || null,
         queue: (state?.queue || []).slice(0, 15),
-        playlists: Object.values(AUTO_PLAYLISTS).map(({ id, name, genre }) => ({ id, name, genre }))
+        playlists: Object.values(AUTO_PLAYLISTS).map(({ id, name, genre, lang }) => ({ id, name, genre, lang: lang || 'en' }))
     };
 }
 
