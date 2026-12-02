@@ -290,6 +290,25 @@ function buildGuildDashboardPayload(guild, client) {
     });
     const audit = computeSecurityScore(guild.id, gConf, tConf);
 
+    // Scan Sécurité Profond en direct (/scan)
+    const everyonePerms = guild.roles.everyone?.permissions;
+    const everyoneDangerous = [];
+    if (everyonePerms?.has(PermissionFlagsBits.Administrator)) everyoneDangerous.push('Administrator');
+    if (everyonePerms?.has(PermissionFlagsBits.MentionEveryone)) everyoneDangerous.push('MentionEveryone');
+    if (everyonePerms?.has(PermissionFlagsBits.ManageChannels)) everyoneDangerous.push('ManageChannels');
+    if (everyonePerms?.has(PermissionFlagsBits.ManageRoles)) everyoneDangerous.push('ManageRoles');
+    if (everyonePerms?.has(PermissionFlagsBits.ManageWebhooks)) everyoneDangerous.push('ManageWebhooks');
+    const adminRolesCount = [...guild.roles.cache.values()].filter(ro => !ro.managed && ro.id !== guild.id && ro.permissions.has(PermissionFlagsBits.Administrator)).length;
+    const botsCount = [...guild.members.cache.values()].filter(m => m.user?.bot).length;
+    const deepScan = {
+        everyoneDangerous,
+        adminRolesCount,
+        botsCount,
+        verificationLevel: guild.verificationLevel ?? 0,
+        hasHoneypot: Boolean(gConf.honeypotChannel),
+        hasLogs: Boolean(gConf.logChannel || (gConf.advancedLogs && Object.values(gConf.advancedLogs).some(Boolean)))
+    };
+
     const textChannels = [];
     const voiceChannels = [];
     const categories = [];
@@ -389,6 +408,7 @@ function buildGuildDashboardPayload(guild, client) {
             createdTimestamp: guild.createdTimestamp
         },
         audit,
+        deepScan,
         lockdownActive: typeof lockdownStore.isLocked === 'function' ? lockdownStore.isLocked(guild.id) : false,
         config: {
             lang: getLanguage(guild.id),
@@ -822,6 +842,35 @@ async function applyGuildPatch(guild, section, body, client, actor = null) {
                 || await guild.members.fetch(body.userId).catch(() => null);
             if (member && member.manageable && typeof quarantineManager.quarantineMember === 'function') {
                 await quarantineManager.quarantineMember(guild, member, body.reason || `Web Dashboard (${actor || 'Admin'})`).catch(() => {});
+            }
+        } else if (body.action === 'member_warn' && body.userId) {
+            const member = guild.members.cache.get(body.userId)
+                || await guild.members.fetch(body.userId).catch(() => null);
+            if (member && !member.user?.bot) {
+                const reason = String(body.reason || 'Avertissement via Dashboard Web').trim().slice(0, 200);
+                const warnEmbed = new EmbedBuilder()
+                    .setColor(0xF59E0B)
+                    .setTitle(`⚠️ Avertissement — ${guild.name}`)
+                    .setDescription(`Vous avez reçu un avertissement officiel du staff.\n\n**Raison :** ${reason}\n**Modérateur :** ${actor || 'Admin'}`)
+                    .setTimestamp();
+                await member.send({ embeds: [warnEmbed] }).catch(() => {});
+            }
+        } else if (body.action === 'honeypot_auto_setup') {
+            const existing = guild.channels.cache.find(ch => ch.type === ChannelType.GuildText && /honeypot|bot-trap|ne-pas-ecrire/i.test(ch.name));
+            const hpCh = existing || await guild.channels.create({
+                name: '⚠️-ne-pas-ecrire-bot-trap',
+                type: ChannelType.GuildText,
+                topic: '🍯 Salon piège anti-bot ShieldGuard. NE PAS ÉCRIRE ICI sous peine de quarantaine automatique.'
+            }).catch(() => null);
+            if (hpCh) {
+                updateConfig(guildId, 'honeypotChannel', hpCh.id);
+                const hpEmbed = new EmbedBuilder()
+                    .setColor(0xED4245)
+                    .setTitle('🍯 Piège Anti-Bot ShieldGuard (Honeypot)')
+                    .setDescription('**NE PAS ÉCRIRE DANS CE SALON !**\nCe salon piège sert à détecter et neutraliser automatiquement les comptes piratés et bots spammeurs en temps réel.')
+                    .setFooter({ text: 'ShieldGuard Anti-Bot Honeypot' })
+                    .setTimestamp();
+                await hpCh.send({ embeds: [hpEmbed] }).catch(() => {});
             }
         } else if (body.action === 'member_timeout' && body.userId) {
             const member = guild.members.cache.get(body.userId)
