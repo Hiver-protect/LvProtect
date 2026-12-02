@@ -319,20 +319,49 @@ async function playTrackInternal(state, track) {
         } catch {}
     }
 
-    if (track.ytUrl && playDl) {
+    if (track.ytUrl) {
         try {
-            const st = await playDl.stream(track.ytUrl);
-            const resource = createAudioResource(st.stream, { inputType: st.type, inlineVolume: false });
+            const { Ytdl, chooseFormat } = require('@distube/ytdl-core');
+            if (!global.__sgYtdl) global.__sgYtdl = new Ytdl();
+            const info = await global.__sgYtdl.getInfo(track.ytUrl);
+            const fmt = chooseFormat(info.formats, { filter: { hasAudio: true, hasVideo: false } });
+            if (!fmt?.url) throw new Error('Aucun flux audio trouvé');
+            if (info.videoDetails?.title) track.title = info.videoDetails.title;
+
+            const res = await fetch(fmt.url, {
+                headers: {
+                    'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36'
+                }
+            });
+            if (!res.ok || !res.body) throw new Error(`YouTube Audio HTTP ${res.status}`);
+            const nodeStream = Readable.fromWeb(res.body);
+            const resource = createAudioResource(nodeStream, {
+                inputType: StreamType.Arbitrary,
+                inlineVolume: true
+            });
+            resource.volume?.setVolume((state.volume ?? 80) / 100);
             state.resource = resource;
             state.player.play(resource);
-            console.log(`[MUSIC] ▶️ Lecture YouTube (${state.guildId}): ${track.title} | conn=${state.connection.state.status}`);
+            console.log(`[MUSIC] ▶️ VRAIE Musique YouTube (${state.guildId}): ${track.title} | bitrate=${fmt.audioBitrate}kbps`);
             return;
         } catch (e) {
-            console.warn(`[MUSIC] play-dl stream fallback (${state.guildId}):`, e.message);
+            console.error(`[MUSIC] Erreur stream YouTube (${state.guildId}) [${track.title}]:`, e.message);
+            // Ne joue JAMAIS une fausse radio jazz à la place : passe au titre suivant si disponible
+            if (state.queue.length > 0) {
+                const next = state.queue.shift();
+                return await playTrackInternal(state, next);
+            }
+            state.current = null;
+            return;
         }
     }
 
-    const streamUrl = track.streamUrl || AUTO_PLAYLISTS.lofi.streamUrl;
+    const streamUrl = track.streamUrl;
+    if (!streamUrl) {
+        console.warn(`[MUSIC] Aucune URL audio valide pour: ${track.title}`);
+        state.current = null;
+        return;
+    }
     try {
         const res = await fetch(streamUrl, { headers: { 'User-Agent': 'ShieldGuard-Music/6.0' } });
         if (!res.ok || !res.body) throw new Error(`HTTP ${res.status}`);
@@ -392,40 +421,43 @@ async function resolvePlayableTrack(query, requestedBy) {
         };
     }
 
-    if (playDl) {
-        try {
-            let searchTerm = cleanQ;
-            let sourceLabel = src;
-            if (/spotify\.com/i.test(cleanQ)) {
-                const spTitle = await resolveSpotifyTitle(cleanQ);
-                if (spTitle) searchTerm = spTitle;
-                sourceLabel = 'Spotify → YT';
-            }
-            if (/youtube\.com|youtu\.be/i.test(searchTerm) && playDl.yt_validate(searchTerm) === 'video') {
-                const info = await playDl.video_basic_info(searchTerm).catch(() => null);
-                return {
-                    id: `yt_${Date.now()}`,
-                    title: info?.video_details?.title || searchTerm.slice(0, 100),
-                    source: 'YouTube',
-                    ytUrl: searchTerm,
-                    requestedBy: String(requestedBy || 'Admin').slice(0, 32),
-                    addedAt: Date.now()
-                };
-            }
-            const results = await playDl.search(searchTerm, { limit: 1, source: { youtube: 'video' } });
-            if (results && results[0]?.url) {
-                return {
-                    id: `yt_${Date.now()}`,
-                    title: results[0].title || searchTerm.slice(0, 100),
-                    source: sourceLabel === 'Auto-Search' ? 'YouTube' : sourceLabel,
-                    ytUrl: results[0].url,
-                    requestedBy: String(requestedBy || 'Admin').slice(0, 32),
-                    addedAt: Date.now()
-                };
-            }
-        } catch (e) {
-            console.warn('[MUSIC] play-dl fallback:', e.message);
+    try {
+        const { Ytdl } = require('@distube/ytdl-core');
+        if (!global.__sgYtdl) global.__sgYtdl = new Ytdl();
+        const ytdl = global.__sgYtdl;
+
+        let searchTerm = cleanQ;
+        let sourceLabel = src;
+        if (/spotify\.com/i.test(cleanQ)) {
+            const spTitle = await resolveSpotifyTitle(cleanQ);
+            if (spTitle) searchTerm = spTitle;
+            sourceLabel = 'Spotify → YT';
         }
+        if (/^(https?:\/\/)?(www\.|m\.)?(youtube\.com\/watch\?v=|youtu\.be\/)/i.test(searchTerm)) {
+            const info = await ytdl.getBasicInfo(searchTerm).catch(() => null);
+            return {
+                id: `yt_${Date.now()}`,
+                title: info?.videoDetails?.title || searchTerm.slice(0, 100),
+                source: 'YouTube',
+                ytUrl: searchTerm,
+                requestedBy: String(requestedBy || 'Admin').slice(0, 32),
+                addedAt: Date.now()
+            };
+        }
+        const resS = await ytdl.search(searchTerm, { limit: 1 });
+        const vid = resS?.items?.[0] || (Array.isArray(resS) ? resS[0] : null);
+        if (vid?.url) {
+            return {
+                id: `yt_${Date.now()}`,
+                title: vid.title || vid.name || searchTerm.slice(0, 100),
+                source: sourceLabel === 'Auto-Search' ? 'YouTube' : sourceLabel,
+                ytUrl: vid.url,
+                requestedBy: String(requestedBy || 'Admin').slice(0, 32),
+                addedAt: Date.now()
+            };
+        }
+    } catch (e) {
+        console.warn('[MUSIC] ytdl-core search error:', e.message);
     }
 
     // Fallback radio thématique fiable si play-dl indisponible
