@@ -132,9 +132,30 @@ const AUTO_PLAYLISTS = {
     rock: {
         id: 'rock',
         name: '🎸 Rock & Classics 24/7',
-        genre: 'Rock / Alternative',
+        genre: 'EN • Rock / Alternative',
         streamUrl: 'https://streams.ilovemusic.de/iloveradio21.mp3',
         source: 'Radio 24/7'
+    },
+    cheriefm: {
+        id: 'cheriefm',
+        name: '🇫🇷 Chérie FM Pop FR',
+        genre: 'FR • Variété & Pop',
+        streamUrl: 'https://scdn.nrjaudio.fm/adwz2/fr/30201/mp3_128.mp3',
+        source: 'Radio FR'
+    },
+    ustrap: {
+        id: 'ustrap',
+        name: '🇺🇸 US Rap & Trap 24/7',
+        genre: 'EN • Hip-Hop / Trap',
+        streamUrl: 'https://streams.ilovemusic.de/iloveradio13.mp3',
+        source: 'Radio EN'
+    },
+    ukhits: {
+        id: 'ukhits',
+        name: '🇬🇧 UK Hits & Dance 24/7',
+        genre: 'EN • UK Chart Hits',
+        streamUrl: 'https://streams.ilovemusic.de/iloveradio16.mp3',
+        source: 'Radio EN'
     }
 };
 
