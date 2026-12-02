@@ -120,6 +120,9 @@ function getOrCreateSession(guildId) {
             current: null,
             queue: []
         };
+        player.on('stateChange', (oldS, newS) => {
+            console.log(`[MUSIC] Player (${guildId}): ${oldS.status} -> ${newS.status}`);
+        });
         player.on(AudioPlayerStatus.Idle, () => {
             if (state.loop && state.current) {
                 playTrackInternal(state, state.current).catch(() => {});
@@ -179,6 +182,9 @@ async function joinChannel(guild, voiceChannel, mode247 = true) {
         selfMute: false
     });
 
+    connection.on('stateChange', (oldS, newS) => {
+        console.log(`[MUSIC] Conn (${guild.id}): ${oldS.status} -> ${newS.status}`);
+    });
     connection.on(VoiceConnectionStatus.Disconnected, async () => {
         try {
             await Promise.race([
