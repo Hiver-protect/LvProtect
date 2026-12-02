@@ -42,6 +42,8 @@ const advancedLogger = require('./advancedLogger');
 const tempVoice = require('./tempVoice');
 const lockdownStore = require('./lockdownStore');
 const musicManager = require('./musicManager');
+const warnStore = require('./warnStore');
+const giveawayManager = require('./giveawayManager');
 const { getLanguage, setLanguage } = require('./i18n');
 
 const PROFILES_PATH = path.join(process.cwd(), 'data', 'web_profiles.json');
@@ -356,6 +358,7 @@ function buildGuildDashboardPayload(guild, client) {
             roles: m.roles?.cache ? m.roles.cache.filter(r => r.id !== guild.id).map(r => r.id).slice(0, 8) : [],
             timedOutUntil: m.communicationDisabledUntilTimestamp && m.communicationDisabledUntilTimestamp > Date.now() ? m.communicationDisabledUntilTimestamp : null,
             isQuarantined: quarantinedSet.has(u.id),
+            warnsCount: warnStore.getWarns(guild.id, u.id).length,
             level: lvl.level || 0,
             voiceMinutes: lvl.voiceMinutes || 0,
             balance: ecoW.balance || 0,
@@ -467,6 +470,7 @@ function buildGuildDashboardPayload(guild, client) {
         members,
         quarantine: quarantined,
         backups: backups.slice(0, 10),
+        giveaways: typeof giveawayManager.listGuildGiveaways === 'function' ? giveawayManager.listGuildGiveaways(guild.id).slice(0, 12) : [],
         topInvites,
         topLevels,
         resources: {
@@ -848,6 +852,7 @@ async function applyGuildPatch(guild, section, body, client, actor = null) {
                 || await guild.members.fetch(body.userId).catch(() => null);
             if (member && !member.user?.bot) {
                 const reason = String(body.reason || 'Avertissement via Dashboard Web').trim().slice(0, 200);
+                warnStore.addWarn(guildId, body.userId, reason, actor || 'Web Dashboard');
                 const warnEmbed = new EmbedBuilder()
                     .setColor(0xF59E0B)
                     .setTitle(`⚠️ Avertissement — ${guild.name}`)
@@ -855,6 +860,12 @@ async function applyGuildPatch(guild, section, body, client, actor = null) {
                     .setTimestamp();
                 await member.send({ embeds: [warnEmbed] }).catch(() => {});
             }
+        } else if (body.action === 'member_clear_warns' && body.userId) {
+            warnStore.clearWarns(guildId, body.userId);
+        } else if (body.action === 'giveaway_end' && body.giveawayId) {
+            await giveawayManager.endGiveaway(client, String(body.giveawayId)).catch(() => {});
+        } else if (body.action === 'giveaway_reroll' && body.giveawayId) {
+            await giveawayManager.rerollGiveaway(client, String(body.giveawayId)).catch(() => {});
         } else if (body.action === 'honeypot_auto_setup') {
             const existing = guild.channels.cache.find(ch => ch.type === ChannelType.GuildText && /honeypot|bot-trap|ne-pas-ecrire/i.test(ch.name));
             const hpCh = existing || await guild.channels.create({
