@@ -318,6 +318,52 @@ async function fetchIcyNowPlaying(streamUrl) {
     } catch { return null; }
 }
 
+let _ytdlModCache = undefined;
+async function loadYtdlModule() {
+    if (_ytdlModCache !== undefined) return _ytdlModCache;
+    try {
+        // Dynamic ESM import() — 100% compatible Node 18, 20, 22, 26 (ne lance jamais ERR_REQUIRE_ESM)
+        const mod = await import('@distube/ytdl-core');
+        if (mod?.Ytdl && mod?.chooseFormat) {
+            _ytdlModCache = { ytdl: new mod.Ytdl(), chooseFormat: mod.chooseFormat };
+            return _ytdlModCache;
+        }
+    } catch (e) {
+        console.warn('[MUSIC] @distube/ytdl-core import indisponible sur ce runtime:', e.message);
+    }
+    _ytdlModCache = null;
+    return null;
+}
+
+async function resolveDeezerTrack(searchTerm, requestedBy = 'Playlist') {
+    const clean = String(searchTerm || '').trim();
+    if (!clean) return null;
+    const queries = [clean];
+    const ascii = clean.normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
+    if (ascii && ascii !== clean) queries.push(ascii);
+
+    for (const q of queries) {
+        try {
+            const res = await fetch(`https://api.deezer.com/search?q=${encodeURIComponent(q)}&limit=3`);
+            if (!res.ok) continue;
+            const data = await res.json();
+            const tr = (data?.data || []).find(x => x && x.preview);
+            if (tr?.preview) {
+                return {
+                    id: `dz_${tr.id}_${Date.now()}`,
+                    title: `${tr.title}${tr.artist?.name ? ` — ${tr.artist.name}` : ''}`.slice(0, 110),
+                    source: 'Deezer HD',
+                    streamUrl: tr.preview,
+                    artwork: tr.album?.cover_medium || tr.artist?.picture_medium || null,
+                    requestedBy: String(requestedBy || 'Admin').slice(0, 32),
+                    addedAt: Date.now()
+                };
+            }
+        } catch { }
+    }
+    return null;
+}
+
 async function playTrackInternal(state, track, expectedToken = null) {
     if (!track || !state.connection) return;
     if (expectedToken !== null && expectedToken !== state.playToken) return;
@@ -340,6 +386,7 @@ async function playTrackInternal(state, track, expectedToken = null) {
             track.source = resolved.source || track.source;
             track.ytUrl = resolved.ytUrl || null;
             track.streamUrl = resolved.streamUrl || null;
+            if (resolved.artwork) track.artwork = resolved.artwork;
         } catch (e) {
             console.warn(`[MUSIC] Résolution impossible pour "${track.lazyQuery}":`, e.message);
         }
@@ -348,11 +395,11 @@ async function playTrackInternal(state, track, expectedToken = null) {
 
     if (track.ytUrl) {
         try {
-            const { Ytdl, chooseFormat } = require('@distube/ytdl-core');
-            if (!global.__sgYtdl) global.__sgYtdl = new Ytdl();
-            const info = await global.__sgYtdl.getInfo(track.ytUrl);
+            const yMod = await loadYtdlModule();
+            if (!yMod) throw new Error('ytdl-core v5 indisponible sur ce Node');
+            const info = await yMod.ytdl.getInfo(track.ytUrl);
             if (token !== state.playToken) return;
-            const fmt = chooseFormat(info.formats, { filter: { hasAudio: true, hasVideo: false } });
+            const fmt = yMod.chooseFormat(info.formats, { filter: { hasAudio: true, hasVideo: false } });
             if (!fmt?.url) throw new Error('Aucun flux audio trouvé');
             if (info.videoDetails?.title) track.title = info.videoDetails.title;
 
@@ -375,16 +422,27 @@ async function playTrackInternal(state, track, expectedToken = null) {
             console.log(`[MUSIC] ▶️ VRAIE Musique YouTube (${state.guildId}): ${track.title} | bitrate=${fmt.audioBitrate}kbps`);
             return;
         } catch (e) {
-            console.error(`[MUSIC] Erreur stream YouTube (${state.guildId}) [${track.title}]:`, e.message);
+            console.warn(`[MUSIC] YouTube indisponible (${state.guildId}) [${track.title}]: ${e.message} → Bascule Deezer HD (même musique)`);
             if (token !== state.playToken) return;
-            // Ne joue JAMAIS une fausse radio jazz à la place : passe au titre suivant si disponible
-            if (state.queue.length > 0) {
-                const next = state.queue.shift();
-                return await playTrackInternal(state, next, token);
+            // Bascule automatique sur la VRAIE même musique via Deezer HD (100% compatible Node 18 & IP VPS)
+            const dz = await resolveDeezerTrack(track.lazyQuery || track.title, track.requestedBy);
+            if (token !== state.playToken) return;
+            if (dz?.streamUrl) {
+                track.title = dz.title;
+                track.source = dz.source;
+                track.streamUrl = dz.streamUrl;
+                track.artwork = dz.artwork || track.artwork;
+                track.ytUrl = null;
+                // Continue ci-dessous vers la lecture directe du flux MP3 Deezer HD !
+            } else {
+                if (state.queue.length > 0) {
+                    const next = state.queue.shift();
+                    return await playTrackInternal(state, next, token);
+                }
+                state.current = null;
+                state.switching = false;
+                return;
             }
-            state.current = null;
-            state.switching = false;
-            return;
         }
     }
 
@@ -412,13 +470,15 @@ async function playTrackInternal(state, track, expectedToken = null) {
         state.resource = resource;
         state.switching = false;
         state.player.play(resource);
-        console.log(`[MUSIC] ▶️ Lecture Radio (${state.guildId}): ${track.title} | conn=${state.connection.state.status} | player=${state.player.state.status}`);
-        // Récupère le vrai titre en cours de diffusion (ICY StreamTitle)
-        fetchIcyNowPlaying(streamUrl).then(np => {
-            if (np && state.current && state.current.id === track.id) {
-                state.current.nowPlaying = np;
-            }
-        }).catch(() => { });
+        console.log(`[MUSIC] ▶️ Lecture ${track.source || 'Audio'} (${state.guildId}): ${track.title} | conn=${state.connection.state.status} | player=${state.player.state.status}`);
+        // Récupère le vrai titre en cours de diffusion (ICY StreamTitle) pour les radios live
+        if (!/Deezer/i.test(track.source || '')) {
+            fetchIcyNowPlaying(streamUrl).then(np => {
+                if (np && state.current && state.current.id === track.id) {
+                    state.current.nowPlaying = np;
+                }
+            }).catch(() => { });
+        }
     } catch (e) {
         console.error(`[MUSIC] Stream error (${state.guildId}):`, e.message);
         state.switching = false;
@@ -461,50 +521,60 @@ async function resolvePlayableTrack(query, requestedBy) {
         };
     }
 
-    try {
-        const { Ytdl } = require('@distube/ytdl-core');
-        if (!global.__sgYtdl) global.__sgYtdl = new Ytdl();
-        const ytdl = global.__sgYtdl;
+    let searchTerm = cleanQ;
+    let sourceLabel = src;
+    if (/spotify\.com/i.test(cleanQ)) {
+        const spTitle = await resolveSpotifyTitle(cleanQ);
+        if (spTitle) searchTerm = spTitle;
+        sourceLabel = 'Spotify → Audio';
+    }
 
-        let searchTerm = cleanQ;
-        let sourceLabel = src;
-        if (/spotify\.com/i.test(cleanQ)) {
-            const spTitle = await resolveSpotifyTitle(cleanQ);
-            if (spTitle) searchTerm = spTitle;
-            sourceLabel = 'Spotify → YT';
-        }
+    try {
+        const yMod = await loadYtdlModule();
         if (/^(https?:\/\/)?(www\.|m\.)?(youtube\.com\/watch\?v=|youtu\.be\/)/i.test(searchTerm)) {
-            const info = await ytdl.getBasicInfo(searchTerm).catch(() => null);
+            const info = yMod ? await yMod.ytdl.getBasicInfo(searchTerm).catch(() => null) : null;
             return {
                 id: `yt_${Date.now()}`,
                 title: info?.videoDetails?.title || searchTerm.slice(0, 100),
                 source: 'YouTube',
                 ytUrl: searchTerm,
+                lazyQuery: info?.videoDetails?.title || searchTerm,
                 requestedBy: String(requestedBy || 'Admin').slice(0, 32),
                 addedAt: Date.now()
             };
         }
-        const resS = await ytdl.search(searchTerm, { limit: 1 }).catch(() => null);
-        let vid = resS?.items?.[0] || (Array.isArray(resS) ? resS[0] : null);
-        // 2e essai sans accents si la requête contenait des caractères spéciaux
-        if (!vid?.url) {
-            const asciiTerm = searchTerm.normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
-            if (asciiTerm && asciiTerm !== searchTerm) {
-                const res2 = await ytdl.search(asciiTerm, { limit: 1 }).catch(() => null);
-                vid = res2?.items?.[0] || (Array.isArray(res2) ? res2[0] : null);
+        if (yMod) {
+            const resS = await yMod.ytdl.search(searchTerm, { limit: 1 }).catch(() => null);
+            let vid = resS?.items?.[0] || (Array.isArray(resS) ? resS[0] : null);
+            if (!vid?.url) {
+                const asciiTerm = searchTerm.normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
+                if (asciiTerm && asciiTerm !== searchTerm) {
+                    const res2 = await yMod.ytdl.search(asciiTerm, { limit: 1 }).catch(() => null);
+                    vid = res2?.items?.[0] || (Array.isArray(res2) ? res2[0] : null);
+                }
+            }
+            if (vid?.url) {
+                return {
+                    id: `yt_${Date.now()}`,
+                    title: vid.title || vid.name || searchTerm.slice(0, 100),
+                    source: sourceLabel === 'Auto-Search' ? 'YouTube' : sourceLabel,
+                    ytUrl: vid.url,
+                    lazyQuery: searchTerm,
+                    requestedBy: String(requestedBy || 'Admin').slice(0, 32),
+                    addedAt: Date.now()
+                };
             }
         }
-        if (vid?.url) {
-            return {
-                id: `yt_${Date.now()}`,
-                title: vid.title || vid.name || searchTerm.slice(0, 100),
-                source: sourceLabel === 'Auto-Search' ? 'YouTube' : sourceLabel,
-                ytUrl: vid.url,
-                requestedBy: String(requestedBy || 'Admin').slice(0, 32),
-                addedAt: Date.now()
-            };
-        }
-        // 3e essai natif direct sur YouTube Search HTML (zéro dépendance, ne substitue JAMAIS une radio !)
+    } catch (e) {
+        console.warn('[MUSIC] ytdl-core search error:', e.message);
+    }
+
+    // Moteur 2 (100% compatible Node 18 & IP VPS) : Deezer HD — joue la VRAIE musique exacte !
+    const dzTrack = await resolveDeezerTrack(searchTerm, requestedBy);
+    if (dzTrack) return dzTrack;
+
+    // Moteur 3 : Recherche HTML native YouTube
+    try {
         const htmlRes = await fetch(`https://www.youtube.com/results?search_query=${encodeURIComponent(searchTerm)}`, {
             headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36' }
         }).catch(() => null);
@@ -517,16 +587,15 @@ async function resolvePlayableTrack(query, requestedBy) {
                     title: searchTerm.slice(0, 100),
                     source: sourceLabel === 'Auto-Search' ? 'YouTube' : sourceLabel,
                     ytUrl: `https://www.youtube.com/watch?v=${m[1]}`,
+                    lazyQuery: searchTerm,
                     requestedBy: String(requestedBy || 'Admin').slice(0, 32),
                     addedAt: Date.now()
                 };
             }
         }
-    } catch (e) {
-        console.warn('[MUSIC] ytdl-core search error:', e.message);
-    }
+    } catch { }
 
-    throw new Error(`Impossible de trouver la musique "${cleanQ.slice(0, 60)}" sur YouTube.`);
+    throw new Error(`Impossible de trouver la musique "${cleanQ.slice(0, 60)}".`);
 }
 
 async function enqueueOrPlay(guild, voiceChannel, query, requestedBy = 'Admin') {

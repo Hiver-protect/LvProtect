@@ -1060,15 +1060,19 @@ async function applyGuildPatch(guild, section, body, client, actor = null) {
             }
         } else if (body.action === 'music_join' && body.channelId) {
             const vCh = guild.channels.cache.get(body.channelId);
-            if (vCh && vCh.isVoiceBased?.()) await musicManager.joinChannel(guild, vCh, true).catch(() => {});
+            if (vCh && vCh.isVoiceBased?.()) await musicManager.joinChannel(guild, vCh, true).catch(e => console.error('[WEB-MUSIC] join:', e.message));
         } else if (body.action === 'music_leave') {
             musicManager.leave(guildId);
         } else if (body.action === 'music_play' && body.query) {
-            const vCh = body.channelId ? guild.channels.cache.get(body.channelId) : null;
-            await musicManager.enqueueOrPlay(guild, vCh, body.query, actor || 'Dashboard').catch(() => {});
+            const pickVoice = () => (body.channelId ? guild.channels.cache.get(body.channelId) : null)
+                || guild.channels.cache.find(c => c.isVoiceBased?.() && c.members?.size > 0)
+                || guild.channels.cache.find(c => c.isVoiceBased?.()) || null;
+            await musicManager.enqueueOrPlay(guild, pickVoice(), body.query, actor || 'Dashboard').catch(e => console.error('[WEB-MUSIC] play:', e.message));
         } else if (body.action === 'music_playlist' && body.playlistId) {
-            const vCh = body.channelId ? guild.channels.cache.get(body.channelId) : null;
-            await musicManager.startAutoPlaylist(guild, vCh, body.playlistId, actor || 'Dashboard').catch(() => {});
+            const pickVoice = () => (body.channelId ? guild.channels.cache.get(body.channelId) : null)
+                || guild.channels.cache.find(c => c.isVoiceBased?.() && c.members?.size > 0)
+                || guild.channels.cache.find(c => c.isVoiceBased?.()) || null;
+            await musicManager.startAutoPlaylist(guild, pickVoice(), body.playlistId, actor || 'Dashboard').catch(e => console.error('[WEB-MUSIC] playlist:', e.message));
         } else if (body.action === 'music_custom_create') {
             musicManager.createCustomPlaylist(guildId, {
                 name: body.name,
@@ -1084,8 +1088,10 @@ async function applyGuildPatch(guild, section, body, client, actor = null) {
         } else if (body.action === 'music_custom_delete' && body.playlistId) {
             musicManager.deleteCustomPlaylist(guildId, body.playlistId);
         } else if (body.action === 'music_custom_play' && body.playlistId) {
-            const vCh = body.channelId ? guild.channels.cache.get(body.channelId) : null;
-            await musicManager.playCustomPlaylist(guild, vCh, body.playlistId, actor || 'Dashboard').catch(() => {});
+            const pickVoice = () => (body.channelId ? guild.channels.cache.get(body.channelId) : null)
+                || guild.channels.cache.find(c => c.isVoiceBased?.() && c.members?.size > 0)
+                || guild.channels.cache.find(c => c.isVoiceBased?.()) || null;
+            await musicManager.playCustomPlaylist(guild, pickVoice(), body.playlistId, actor || 'Dashboard').catch(e => console.error('[WEB-MUSIC] custom_play:', e.message));
         } else if (body.action === 'music_pause') {
             musicManager.pause(guildId);
         } else if (body.action === 'music_resume') {
