@@ -13,7 +13,6 @@
     "@discordjs/builders": "^1.7.0",
     "@discordjs/rest": "^2.3.0",
     "@discordjs/voice": "^0.19.2",
-    "@distube/ytdl-core": "^5.2.1",
     "@napi-rs/canvas": "^1.2.1",
     "captcha-canvas": "^3.0.7",
     "discord.js": "^14.26.3",

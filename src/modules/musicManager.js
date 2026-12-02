@@ -342,6 +342,18 @@ async function fetchIcyNowPlaying(streamUrl) {
     } catch { return null; }
 }
 
+const YTDLP_TMP_DIR = path.join(process.cwd(), 'data', 'tmp');
+function purgeYtDlpTmp() {
+    try {
+        if (fs.existsSync(YTDLP_TMP_DIR)) {
+            fs.rmSync(YTDLP_TMP_DIR, { recursive: true, force: true });
+        }
+    } catch { }
+}
+// Nettoie les anciens dossiers PyInstaller _MEI* au démarrage pour garder le disque Pterodactyl 100% propre
+purgeYtDlpTmp();
+
+let _ytBlockedUntil = 0;
 let _ytdlpPath = null;
 let _ytdlpDownloading = null;
 async function ensureYtDlpBinary() {
@@ -806,8 +818,9 @@ async function playTrackInternal(state, track, expectedToken = null) {
     }
     if (token !== state.playToken) return;
 
-    // Moteur 1 (PRIORITAIRE — 100% compatible Node 18 & VPS) : Vraie musique officielle complète via yt-dlp -> FFmpeg 48kHz PCM
-    if (track.ytUrl || track.ytSearch) {
+    // Moteur 1 (YouTube HD via yt-dlp) — sauté instantanément si l'IP VPS est limitée sans cookies (zéro lag & zéro spam disque)
+    const ytAllowed = hasYoutubeCookies() || Date.now() >= _ytBlockedUntil;
+    if ((track.ytUrl || track.ytSearch) && ytAllowed) {
         const target = track.ytUrl || `ytsearch1:${track.ytSearch}`;
         try {
             const resource = await spawnYtDlpPcmResource(state, target, token);
@@ -821,40 +834,49 @@ async function playTrackInternal(state, track, expectedToken = null) {
             console.log(`[MUSIC] ▶️ VRAIE Musique Officielle YouTube (yt-dlp 48kHz) (${state.guildId}): ${track.title}`);
             return;
         } catch (e) {
-            state.lastAudioError = String(e.message || 'yt-dlp error').slice(0, 140);
-            console.warn(`[MUSIC] yt-dlp indisponible (${state.guildId}) [${track.title}]: ${e.message} → Bascule SoundCloud/Deezer exact`);
+            const errMsg = String(e.message || 'yt-dlp error');
+            state.lastAudioError = errMsg.slice(0, 140);
+            purgeYtDlpTmp();
+            if (/Sign in to confirm|not a bot|cookies/i.test(errMsg) && !hasYoutubeCookies()) {
+                _ytBlockedUntil = Date.now() + 10 * 60 * 1000;
+                console.warn('[MUSIC] ⚠️ YouTube demande des cookies sur cette IP VPS → Mode rapide SoundCloud/Deezer activé (10 min) jusqu\'à ajout des cookies.');
+            } else {
+                console.warn(`[MUSIC] yt-dlp indisponible (${state.guildId}) [${track.title}]: ${errMsg.slice(0, 120)} → Bascule SoundCloud/Deezer exact`);
+            }
             if (token !== state.playToken) return;
-            const searchQ = track.lazyQuery || track.ytSearch || track.title;
-            // Moteur 2 : SoundCloud HD COMPLÈTE avec validation stricte artiste+titre (zéro remix/bootleg)
-            const sc = await resolveSoundCloudFullTrack(searchQ, track.requestedBy);
+        }
+    }
+
+    // Moteurs 2 & 3 : SoundCloud HD complet (strict Artiste+Titre) puis Deezer HD officiel exact
+    if ((track.ytUrl || track.ytSearch) && !track.streamUrl) {
+        const searchQ = track.lazyQuery || track.ytSearch || track.title;
+        const sc = await resolveSoundCloudFullTrack(searchQ, track.requestedBy);
+        if (token !== state.playToken) return;
+        if (sc?.streamUrl) {
+            track.title = sc.title;
+            track.source = sc.source;
+            track.streamUrl = sc.streamUrl;
+            track.artwork = sc.artwork || track.artwork;
+            track.ytUrl = null;
+            track.ytSearch = null;
+        } else {
+            const dz = await resolveDeezerTrack(searchQ, track.requestedBy);
             if (token !== state.playToken) return;
-            if (sc?.streamUrl) {
-                track.title = sc.title;
-                track.source = sc.source;
-                track.streamUrl = sc.streamUrl;
-                track.artwork = sc.artwork || track.artwork;
+            if (dz?.streamUrl) {
+                track.title = dz.title;
+                track.source = dz.source;
+                track.streamUrl = dz.streamUrl;
+                track.artwork = dz.artwork || track.artwork;
                 track.ytUrl = null;
                 track.ytSearch = null;
             } else {
-                // Moteur 3 : Deezer HD officiel exact
-                const dz = await resolveDeezerTrack(searchQ, track.requestedBy);
-                if (token !== state.playToken) return;
-                if (dz?.streamUrl) {
-                    track.title = dz.title;
-                    track.source = dz.source;
-                    track.streamUrl = dz.streamUrl;
-                    track.artwork = dz.artwork || track.artwork;
-                    track.ytUrl = null;
-                    track.ytSearch = null;
-                } else {
-                    if (state.queue.length > 0) {
-                        const next = state.queue.shift();
-                        return await playTrackInternal(state, next, token);
-                    }
-                    state.current = null;
-                    state.switching = false;
-                    return;
+                if (state.queue.length > 0) {
+                    const next = state.queue.shift();
+                    return await playTrackInternal(state, next, token);
                 }
+                state.current = null;
+                state.switching = false;
+                return;
             }
         }
     }
@@ -1363,6 +1385,7 @@ function saveYoutubeCookies(rawText) {
         return false;
     }
     fs.writeFileSync(YOUTUBE_COOKIES_PATH, clean + '\n', 'utf8');
+    _ytBlockedUntil = 0; // Réactive immédiatement YouTube HD dès que les cookies sont enregistrés !
     return true;
 }
 

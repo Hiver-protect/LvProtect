@@ -25,10 +25,13 @@ const log = {
     err: (m) => console.error(`\x1b[31m[AUTO-UPDATE]\x1b[0m ✖ ${m}`)
 };
 
+const SKIP_BACKUP_DIRS = new Set(['tmp', 'bin', 'cache']);
+
 function copyDirRecursive(src, dest) {
     if (!fs.existsSync(src)) return;
     if (!fs.existsSync(dest)) fs.mkdirSync(dest, { recursive: true });
     for (const entry of fs.readdirSync(src, { withFileTypes: true })) {
+        if (entry.isDirectory() && SKIP_BACKUP_DIRS.has(entry.name)) continue;
         const srcPath = path.join(src, entry.name);
         const destPath = path.join(dest, entry.name);
         if (entry.isDirectory()) {
@@ -67,7 +70,13 @@ async function performUpdate(client) {
     try {
         log.warn('🔄 Nouveau commit détecté sur GitHub ! Téléchargement sécurisé...');
 
-        // 0. Sauvegarde de sécurité du dossier data/ avant tout git reset
+        // 0. Purge préventive de data/tmp (fichiers temporaires PyInstaller) pour éviter tout ENOSPC
+        try {
+            const tmpInsideData = path.join(dataDir, 'tmp');
+            if (fs.existsSync(tmpInsideData)) fs.rmSync(tmpInsideData, { recursive: true, force: true });
+        } catch { }
+
+        // 0.5 Sauvegarde de sécurité du dossier data/ (JSON & cookies uniquement, hors bin/tmp) avant tout git reset
         if (fs.existsSync(dataDir)) {
             copyDirRecursive(dataDir, backupDir);
             log.info('💾 Données serveur (data/) sauvegardées avant synchronisation Git.');
