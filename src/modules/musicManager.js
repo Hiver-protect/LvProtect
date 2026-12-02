@@ -114,6 +114,27 @@ const AUTO_PLAYLISTS = {
         genre: 'Radio FR • Dance',
         streamUrl: 'https://streamer-02.rtl.fr/fun-1-44-128',
         source: 'Radio FM'
+    },
+    newmusic: {
+        id: 'newmusic',
+        name: '🆕 Nouveautés & New Music',
+        genre: 'New Releases 24/7',
+        streamUrl: 'https://streams.ilovemusic.de/iloveradio104.mp3',
+        source: 'Radio 24/7'
+    },
+    country: {
+        id: 'country',
+        name: '🤠 Country Hits 24/7',
+        genre: 'Country / Folk',
+        streamUrl: 'https://streams.ilovemusic.de/iloveradio15.mp3',
+        source: 'Radio 24/7'
+    },
+    rock: {
+        id: 'rock',
+        name: '🎸 Rock & Classics 24/7',
+        genre: 'Rock / Alternative',
+        streamUrl: 'https://streams.ilovemusic.de/iloveradio21.mp3',
+        source: 'Radio 24/7'
     }
 };
 

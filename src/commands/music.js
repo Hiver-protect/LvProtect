@@ -41,7 +41,13 @@ module.exports = {
                             { name: '🎮 Gaming & Bass 24/7', value: 'gaming' },
                             { name: '⚡ Electro & Dance 24/7', value: 'synthwave' },
                             { name: '🌟 Top Hits & Pop 24/7', value: 'pop' },
-                            { name: '🌙 Night & Relax 24/7', value: 'night' }
+                            { name: '🌙 Night & Relax 24/7', value: 'night' },
+                            { name: '🆕 Nouveautés & New Music', value: 'newmusic' },
+                            { name: '🤠 Country Hits 24/7', value: 'country' },
+                            { name: '🎸 Rock & Classics 24/7', value: 'rock' },
+                            { name: '📻 NRJ Hits Live', value: 'nrj' },
+                            { name: '📻 Skyrock Rap FR', value: 'skyrock' },
+                            { name: '📻 Fun Radio Electro', value: 'funradio' }
                         )
                 )
         )
