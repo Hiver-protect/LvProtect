@@ -67,6 +67,27 @@ const AUTO_PLAYLISTS = {
         genre: 'Ambient / Night',
         streamUrl: 'https://streams.ilovemusic.de/iloveradio7.mp3',
         source: 'Radio 24/7'
+    },
+    nrj: {
+        id: 'nrj',
+        name: '📻 NRJ Hits Live',
+        genre: 'Radio FR • Hits',
+        streamUrl: 'https://scdn.nrjaudio.fm/adwz2/fr/30001/mp3_128.mp3',
+        source: 'Radio FM'
+    },
+    skyrock: {
+        id: 'skyrock',
+        name: '📻 Skyrock Rap FR',
+        genre: 'Radio FR • Rap',
+        streamUrl: 'https://icecast.skyrock.net/s/natio_mp3_128k',
+        source: 'Radio FM'
+    },
+    funradio: {
+        id: 'funradio',
+        name: '📻 Fun Radio Electro',
+        genre: 'Radio FR • Dance',
+        streamUrl: 'https://streamer-02.rtl.fr/fun-1-44-128',
+        source: 'Radio FM'
     }
 };
 
@@ -276,6 +297,18 @@ async function startAutoPlaylist(guild, voiceChannel, playlistId, requestedBy = 
         requestedBy: String(requestedBy || 'Admin').slice(0, 32),
         addedAt: Date.now()
     };
+    // Remplit la file avec la rotation des autres flux pour pouvoir utiliser Skip librement
+    state.queue = Object.values(AUTO_PLAYLISTS)
+        .filter(x => x.id !== pl.id)
+        .slice(0, 5)
+        .map(x => ({
+            id: `rot_${x.id}_${Date.now()}`,
+            title: x.name,
+            source: x.source,
+            streamUrl: x.streamUrl,
+            requestedBy: 'Auto-Rotation',
+            addedAt: Date.now()
+        }));
     state.loop = true;
     await playTrackInternal(state, track);
     return { playlist: pl, state: getState(guild.id) };
