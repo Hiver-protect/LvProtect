@@ -107,6 +107,8 @@ function getOrCreateSession(guildId) {
             mode247: true,
             loop: false,
             paused: false,
+            volume: 80,
+            resource: null,
             current: null,
             queue: []
         };
@@ -237,8 +239,10 @@ async function playTrackInternal(state, track) {
         state.ffmpegProc = proc;
         const resource = createAudioResource(proc.stdout, {
             inputType: StreamType.Raw,
-            inlineVolume: false
+            inlineVolume: true
         });
+        resource.volume?.setVolume((state.volume ?? 80) / 100);
+        state.resource = resource;
         state.player.play(resource);
     } catch (e) {
         console.error(`[MUSIC] FFmpeg pipeline error (${state.guildId}):`, e.message);
@@ -424,6 +428,16 @@ function stop(guildId) {
     return getState(guildId);
 }
 
+function setVolume(guildId, percent) {
+    const state = getOrCreateSession(guildId);
+    const v = Math.min(150, Math.max(0, Number(percent) || 80));
+    state.volume = v;
+    if (state.resource?.volume) {
+        try { state.resource.volume.setVolume(v / 100); } catch {}
+    }
+    return getState(guildId);
+}
+
 function toggle247(guildId) {
     const state = getOrCreateSession(guildId);
     state.mode247 = !state.mode247;
@@ -457,6 +471,7 @@ function getState(guildId) {
         mode247: state ? Boolean(state.mode247) : true,
         loop: Boolean(state?.loop),
         paused: Boolean(state?.paused),
+        volume: state?.volume ?? 80,
         current: state?.current || null,
         queue: (state?.queue || []).slice(0, 15),
         playlists: Object.values(AUTO_PLAYLISTS).map(({ id, name, genre }) => ({ id, name, genre }))
@@ -472,6 +487,7 @@ module.exports = {
     resume,
     skip,
     stop,
+    setVolume,
     toggle247,
     leave,
     getState

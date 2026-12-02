@@ -865,6 +865,8 @@ async function applyGuildPatch(guild, section, body, client, actor = null) {
             musicManager.stop(guildId);
         } else if (body.action === 'music_toggle_247') {
             musicManager.toggle247(guildId);
+        } else if (body.action === 'music_volume') {
+            musicManager.setVolume(guildId, body.volume);
         }
     }
 
