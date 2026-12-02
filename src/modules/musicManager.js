@@ -168,6 +168,8 @@ function getOrCreateSession(guildId) {
             activePlaylistId: null,
             playToken: 0,
             switching: false,
+            fastFails: 0,
+            streamAbort: null,
             queue: []
         };
         player.on('stateChange', (oldS, newS) => {
@@ -176,15 +178,33 @@ function getOrCreateSession(guildId) {
         player.on(AudioPlayerStatus.Idle, () => {
             // Ignore les événements Idle provoqués par un changement de playlist ou un stop volontaire
             if (state.switching) return;
+            const playedMs = Date.now() - (state.lastPlayAt || 0);
+            if (playedMs < 4000) {
+                state.fastFails = (state.fastFails || 0) + 1;
+                if (state.fastFails >= 3) {
+                    console.warn(`[MUSIC] Arrêt anti-boucle (${guildId}) après 3 échecs rapides consécutifs.`);
+                    state.current = null;
+                    state.paused = false;
+                    if (state.guild) syncVoicePanel(state.guild).catch(() => { });
+                    return;
+                }
+            } else {
+                state.fastFails = 0;
+            }
             if (state.queue.length > 0) {
                 const prev = state.current;
-                if (state.queueLoop && prev) {
+                if (state.queueLoop && prev && playedMs >= 4000) {
                     state.queue.push({ ...prev });
                 }
                 const next = state.queue.shift();
-                playTrackInternal(state, next, state.playToken).then(() => {
-                    if (state.guild) syncVoicePanel(state.guild).catch(() => { });
-                }).catch(() => { });
+                const tok = state.playToken;
+                const delay = playedMs < 4000 ? 600 : 0;
+                setTimeout(() => {
+                    if (state.switching || tok !== state.playToken) return;
+                    playTrackInternal(state, next, tok).then(() => {
+                        if (state.guild) syncVoicePanel(state.guild).catch(() => { });
+                    }).catch(() => { });
+                }, delay);
                 return;
             }
             if (state.loop && state.current) {
@@ -414,35 +434,93 @@ async function resolveSoundCloudFullTrack(searchTerm, requestedBy = 'Playlist') 
     }
 }
 
-/**
- * Décode n'importe quel flux (YouTube, SoundCloud HLS m3u8, MP3, Radio Icecast) en PCM 48kHz Stéréo EXACT (StreamType.Raw).
- * Empêche 100% toute accélération audio ou coupure prématurée !
- */
-function spawnPcmResource(state, audioUrl, isLiveRadio = false) {
+function cleanupAudioPipeline(state) {
+    if (state.streamAbort) {
+        try { state.streamAbort.abort(); } catch { }
+        state.streamAbort = null;
+    }
     if (state.ffmpegProc) {
         try { state.ffmpegProc.kill('SIGKILL'); } catch { }
         state.ffmpegProc = null;
     }
-    const args = [
+}
+
+/**
+ * Décode n'importe quel flux (YouTube, SoundCloud HLS m3u8, MP3, Radio Icecast) en PCM 48kHz Stéréo EXACT (StreamType.Raw).
+ * 100% du réseau HTTPS est géré par Node.js fetch() puis pipé dans ffmpeg pipe:0 -> ZERO erreur TLS/HLS sur Pterodactyl, ZERO accélération !
+ */
+async function spawnPcmResource(state, audioUrl, isLiveRadio = false, expectedToken = null) {
+    cleanupAudioPipeline(state);
+    const ctrl = new AbortController();
+    state.streamAbort = ctrl;
+    const ua = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36';
+    const isHls = /\.m3u8(\?|$)/i.test(audioUrl) || /\/playlist(\?|$)/i.test(audioUrl);
+
+    const proc = spawn(ffmpegBin, [
         '-loglevel', 'error',
-        '-reconnect', '1',
-        '-reconnect_streamed', '1',
-        '-reconnect_delay_max', '5',
-        '-user_agent', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
-        '-i', audioUrl,
+        '-i', 'pipe:0',
         '-vn',
         '-f', 's16le',
         '-ar', '48000',
         '-ac', '2',
         'pipe:1'
-    ];
-    const proc = spawn(ffmpegBin, args, { stdio: ['ignore', 'pipe', 'pipe'] });
+    ], { stdio: ['pipe', 'pipe', 'pipe'] });
+
+    proc.stdin.on('error', () => { });
+    proc.stdout.on('error', () => { });
     proc.stderr.on('data', d => {
         const msg = d.toString().trim();
         if (msg && !isLiveRadio) console.warn(`[MUSIC-FFMPEG] (${state.guildId}):`, msg.slice(0, 180));
     });
     proc.on('error', err => console.error(`[MUSIC-FFMPEG] spawn err (${state.guildId}):`, err.message));
     state.ffmpegProc = proc;
+
+    if (isHls) {
+        const m3u8Res = await fetch(audioUrl, { headers: { 'User-Agent': ua }, signal: ctrl.signal });
+        if (!m3u8Res.ok) {
+            cleanupAudioPipeline(state);
+            throw new Error(`HLS playlist HTTP ${m3u8Res.status}`);
+        }
+        const m3u8Text = await m3u8Res.text();
+        const segUrls = m3u8Text.split(/\r?\n/).map(l => l.trim()).filter(l => l && !l.startsWith('#'));
+        const initMatch = m3u8Text.match(/#EXT-X-MAP:URI="([^"]+)"/);
+        if (initMatch?.[1]) segUrls.unshift(initMatch[1]);
+        if (!segUrls.length) {
+            cleanupAudioPipeline(state);
+            throw new Error('HLS playlist vide');
+        }
+
+        // Pompe séquentielle des segments HLS avec backpressure (faible RAM, 100% Node fetch)
+        (async () => {
+            try {
+                for (const segUrl of segUrls) {
+                    if (ctrl.signal.aborted || proc.killed || (expectedToken !== null && expectedToken !== state.playToken)) break;
+                    const sRes = await fetch(segUrl, { headers: { 'User-Agent': ua }, signal: ctrl.signal });
+                    if (!sRes.ok) continue;
+                    const buf = Buffer.from(await sRes.arrayBuffer());
+                    if (ctrl.signal.aborted || proc.killed || !proc.stdin.writable) break;
+                    const ok = proc.stdin.write(buf);
+                    if (!ok) {
+                        await new Promise(resolve => {
+                            const done = () => { proc.stdin.off('drain', done); proc.stdin.off('close', done); resolve(); };
+                            proc.stdin.once('drain', done);
+                            proc.stdin.once('close', done);
+                        });
+                    }
+                }
+            } catch { }
+            try { if (proc.stdin.writable) proc.stdin.end(); } catch { }
+        })();
+    } else {
+        const res = await fetch(audioUrl, { headers: { 'User-Agent': ua }, signal: ctrl.signal });
+        if (!res.ok || !res.body) {
+            cleanupAudioPipeline(state);
+            throw new Error(`Audio HTTP ${res.status}`);
+        }
+        const nodeStream = Readable.fromWeb(res.body);
+        nodeStream.on('error', () => { });
+        nodeStream.pipe(proc.stdin);
+    }
 
     const resource = createAudioResource(proc.stdout, {
         inputType: StreamType.Raw,
@@ -529,7 +607,8 @@ async function playTrackInternal(state, track, expectedToken = null) {
             if (!fmt?.url) throw new Error('Aucun flux audio trouvé');
             if (info.videoDetails?.title) track.title = info.videoDetails.title;
 
-            const resource = spawnPcmResource(state, fmt.url, false);
+            const resource = await spawnPcmResource(state, fmt.url, false, token);
+            if (token !== state.playToken) { cleanupAudioPipeline(state); return; }
             state.resource = resource;
             state.switching = false;
             state.player.play(resource);
@@ -583,7 +662,8 @@ async function playTrackInternal(state, track, expectedToken = null) {
     }
     try {
         const isRadio = /Radio/i.test(track.source || '');
-        const resource = spawnPcmResource(state, streamUrl, isRadio);
+        const resource = await spawnPcmResource(state, streamUrl, isRadio, token);
+        if (token !== state.playToken) { cleanupAudioPipeline(state); return; }
         state.resource = resource;
         state.switching = false;
         state.player.play(resource);
@@ -755,6 +835,8 @@ async function startAutoPlaylist(guild, voiceChannel, playlistId, requestedBy = 
     state.playToken = (state.playToken || 0) + 1;
     const token = state.playToken;
     state.switching = true;
+    state.fastFails = 0;
+    cleanupAudioPipeline(state);
     try { state.player.stop(true); } catch { }
 
     if (pl.kind === 'music' && Array.isArray(pl.tracks) && pl.tracks.length > 0) {
@@ -817,6 +899,8 @@ async function playCustomPlaylist(guild, voiceChannel, playlistId, requestedBy =
     state.playToken = (state.playToken || 0) + 1;
     const token = state.playToken;
     state.switching = true;
+    state.fastFails = 0;
+    cleanupAudioPipeline(state);
     try { state.player.stop(true); } catch { }
 
     state.activePlaylistId = pl.id;
@@ -884,7 +968,8 @@ function resume(guildId) {
 function skip(guildId) {
     const state = sessions.get(guildId);
     if (!state) return getState(guildId);
-    if (state.ffmpegProc) { try { state.ffmpegProc.kill('SIGKILL'); } catch { } state.ffmpegProc = null; }
+    cleanupAudioPipeline(state);
+    state.fastFails = 0;
     state.loop = false;
     state.switching = false;
     state.player.stop(true);
@@ -896,7 +981,8 @@ function stop(guildId) {
     if (!state) return getState(guildId);
     state.playToken = (state.playToken || 0) + 1;
     state.switching = true;
-    if (state.ffmpegProc) { try { state.ffmpegProc.kill('SIGKILL'); } catch { } state.ffmpegProc = null; }
+    state.fastFails = 0;
+    cleanupAudioPipeline(state);
     state.queue = [];
     state.current = null;
     state.activePlaylistId = null;
@@ -930,7 +1016,9 @@ function toggle247(guildId) {
 function leave(guildId) {
     const state = sessions.get(guildId);
     if (!state) return getState(guildId);
-    if (state.ffmpegProc) { try { state.ffmpegProc.kill('SIGKILL'); } catch { } state.ffmpegProc = null; }
+    state.playToken = (state.playToken || 0) + 1;
+    state.switching = true;
+    cleanupAudioPipeline(state);
     state.mode247 = false;
     state.queue = [];
     state.current = null;
