@@ -55,79 +55,47 @@ function getInviteUrl(client) {
 function buildBotInfoEmbed(client) {
     const totalMembers = client.guilds.cache.reduce((acc, g) => acc + (g.memberCount || 0), 0);
     const totalServers = client.guilds.cache.size;
-    const totalCommands = client.commands.size || 35;
+    const totalCommands = client.commands.size || 56;
     const ping = Math.max(0, Math.round(client.ws.ping));
     const uptimeStamp = Math.floor((Date.now() - (client.uptime || 0)) / 1000);
-    const nowStamp = Math.floor(Date.now() / 1000);
-    const avatar = client.user?.displayAvatarURL({ dynamic: true, size: 512 });
+    const avatar = client.user?.displayAvatarURL({ dynamic: true, size: 256 });
 
     return new EmbedBuilder()
         .setColor(RED_ACCENT)
         .setAuthor({
-            name: 'SHIELDGUARD v6.0 • SÉCURITÉ & COMMUNAUTÉ DISCORD',
+            name: 'SHIELDGUARD v6.0 • PROTECTION & DASHBOARD TEMPS RÉEL',
             iconURL: avatar
         })
-        .setTitle('🛡️ Protégez, automatisez et animez votre serveur 24/7')
         .setDescription(
-            `**ShieldGuard** réunit une défense anti-raid, anti-nuke & quarantaine nouvelle génération, des sauvegardes complètes, des vocaux privés automatiques, des logs multi-catégories, le suivi d'invitations et tous vos outils communautaires dans un seul bot **100 % bilingue FR/EN**.\n\n` +
-            `> 🟢 **En ligne** <t:${uptimeStamp}:R>  •  📡 **\`${ping} ms\`**  •  🔄 <t:${nowStamp}:R>\n\n` +
-            `━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━`
+            `Sécurité **Anti-Raid / Anti-Nuke**, **Tickets Pro**, **Économie & Boutique**, **195+ Radios 24/7**, **Cartes PNG HD** & **Dashboard Web Temps Réel** — 100 % gratuit et bilingue **FR / EN**.\n\n` +
+            `🟢 <t:${uptimeStamp}:R>  •  📡 \`${ping} ms\`  •  🏰 \`${totalServers.toLocaleString()}\` serv.  •  👥 \`${totalMembers.toLocaleString()}\` membres  •  📦 \`${totalCommands}\` cmd`
         )
         .addFields(
             {
-                name: '🛡️ Sécurité & Protection',
+                name: '🛡️ Protection & Gestion',
                 value:
-                    `• **Anti-Raid, Anti-Nuke & Quarantaine** (\`/quarantine\`)\n` +
-                    `• **ServerGuard** (\`/protect\`) : rollback salons, catégories & rôles\n` +
-                    `• **Auto-Mod** (\`/automod\`) : mots interdits, anti-scam & âge min\n` +
-                    `• **Honeypot** (\`/honeypot\`), **Captcha PNG** & **Audit /100** (\`/security\`)`,
+                    `• Anti-Raid, Anti-Nuke, Honeypot & Quarantaine\n` +
+                    `• ServerGuard Rollback, Backups & Logs 6 Flux\n` +
+                    `• Vocaux Privés Auto (10 boutons) & Modération`,
                 inline: true
             },
             {
-                name: '💾 Backups, Logs & Modération',
+                name: '✨ Studios & Communauté',
                 value:
-                    `• **Backups complets** (\`/backup\`) avec autocomplétion\n` +
-                    `• **6 salons de Logs** (\`/logs\`) + **Invite Tracker** (\`/invites\`)\n` +
-                    `• **16 outils Modération** (\`/moderation\`) & Lockdown safe\n` +
-                    `• **Panneau interactif** (\`/setting\`) & **FR/EN** (\`/language\`)`,
+                    `• Tickets Pro Studio V3 (6 thèmes + simulateur)\n` +
+                    `• Économie, Boutique Rôles, XP Vocal & AFK\n` +
+                    `• 195+ Radios 24/7, Cartes HD Bienvenue & Rang`,
                 inline: true
             },
             {
-                name: '🔊 Vocaux Privés, Tickets & Auto',
-                value:
-                    `• **Vocaux Privés Auto** (\`/voice\`) : *Join-to-Create* + 10 boutons\n` +
-                    `• **Tickets Pro** (\`/ticket auto-setup\`, \`/ticket custom\`) : Studio live, catégories & logs\n` +
-                    `• **Auto-Responder** (\`/autoresponder\`), **Auto-Rôles** & **RolePanel**`,
-                inline: true
-            },
-            {
-                name: '🎉 Communauté, Fun & Utilitaires',
-                value:
-                    `• **Niveaux XP & Rôles** (\`/level\`) & **Starboard ⭐** (\`/starboard\`)\n` +
-                    `• **Giveaways**, **Sondages**, **Suggestions** & **Anniversaires** (\`/birthday\`)\n` +
-                    `• **Mini-Jeux** (\`/fun\`), **Stats**, **Annonces**, **Rappels**, **AFK** & **Snipe**`,
-                inline: true
-            },
-            {
-                name: '📊 Statistiques en Direct',
-                value:
-                    `🏰 **\`${totalServers.toLocaleString()}\`** serveur(s)  •  ` +
-                    `👥 **\`${totalMembers.toLocaleString()}\`** membres protégés  •  ` +
-                    `📦 **\`${totalCommands}\`** commandes slash`,
-                inline: false
-            },
-            {
-                name: '🚀 Démarrage en 3 étapes',
-                value:
-                    `**1.** Cliquez sur **➕ Inviter ShieldGuard** ci-dessous et sélectionnez votre serveur.\n` +
-                    `**2.** Placez le rôle **ShieldGuard** tout en haut de la hiérarchie des rôles.\n` +
-                    `**3.** Lancez \`/setting\`, \`/logs auto-setup\` ou \`/help\` pour tout configurer en 1 clic !`,
+                name: '⚡ Démarrage Rapide',
+                value: `Invitez le bot, placez son rôle en haut, puis lancez \`/setup\`, \`/help\` ou gérez tout en direct sur le **Panel Web**.`,
                 inline: false
             }
         )
         .setThumbnail(avatar)
         .setFooter({
-            text: 'ShieldGuard v6.0 • Statistiques synchronisées en temps réel',
+            text: 'ShieldGuard v6.0 • Synchro Temps Réel',
             iconURL: avatar
         })
         .setTimestamp();
