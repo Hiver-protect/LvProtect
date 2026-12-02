@@ -338,9 +338,18 @@ async function loadYtdlModule() {
 async function resolveDeezerTrack(searchTerm, requestedBy = 'Playlist') {
     const clean = String(searchTerm || '').trim();
     if (!clean) return null;
-    const queries = [clean];
-    const ascii = clean.normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
-    if (ascii && ascii !== clean) queries.push(ascii);
+    const queries = [];
+    const parts = clean.split(' - ');
+    if (parts.length >= 2) {
+        const artist = parts[0].trim();
+        const title = parts.slice(1).join(' - ').trim();
+        queries.push(`artist:"${artist}" track:"${title}"`);
+        queries.push(`${artist} ${title}`);
+    } else {
+        queries.push(clean);
+    }
+    const ascii = clean.replace(' - ', ' ').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
+    if (ascii && !queries.includes(ascii)) queries.push(ascii);
 
     for (const q of queries) {
         try {
@@ -931,7 +940,8 @@ function getState(guildId) {
             cat: cat || 'pop',
             lang: lang || 'en',
             kind: kind || 'radio',
-            trackCount: Array.isArray(tracks) ? tracks.length : 0
+            trackCount: Array.isArray(tracks) ? tracks.length : 0,
+            tracks: Array.isArray(tracks) ? tracks : []
         }))
     };
 }
