@@ -8,6 +8,28 @@ const { getConfig } = require('./guildConfig');
 const { getLanguage } = require('./i18n');
 
 const LOG_CATEGORIES = ['messages', 'members', 'voice', 'moderation', 'server', 'security'];
+const recentLogsStore = new Map(); // guildId -> [{ category, title, detail, color, at }]
+
+function recordRecentLog(guildId, category, embed) {
+    if (!guildId) return;
+    const list = recentLogsStore.get(guildId) || [];
+    const data = embed?.data || {};
+    const firstField = Array.isArray(data.fields) && data.fields[0] ? `${data.fields[0].name}: ${data.fields[0].value}` : '';
+    const detail = String(data.description || firstField || '').replace(/\n+/g, ' ').slice(0, 180);
+    list.unshift({
+        category,
+        title: String(data.title || category).slice(0, 90),
+        detail,
+        color: data.color ? `#${data.color.toString(16).padStart(6, '0')}` : '#ED4245',
+        at: Date.now()
+    });
+    if (list.length > 40) list.length = 40;
+    recentLogsStore.set(guildId, list);
+}
+
+function getRecentLogs(guildId, limit = 30) {
+    return (recentLogsStore.get(guildId) || []).slice(0, limit);
+}
 
 const CHANNEL_TYPE_LABELS = {
     [ChannelType.GuildText]: 'Texte / Text',
@@ -27,7 +49,7 @@ async function resolveLogChannel(guild, category, client) {
     const disabled = config.logsDisabled || {};
     if (disabled[category] === true) return null;
 
-    const perCat = config.logsChannels || {};
+    const perCat = { ...(config.advancedLogs || {}), ...(config.logsChannels || {}) };
     const channelId = perCat[category] || config.logChannel || process.env.LOG_CHANNEL_ID;
     if (!channelId) return null;
 
@@ -41,6 +63,7 @@ async function resolveLogChannel(guild, category, client) {
  */
 async function sendCategoryLog(guild, category, embed, client, files = null) {
     try {
+        recordRecentLog(guild?.id, category, embed);
         const channel = await resolveLogChannel(guild, category, client);
         if (!channel) return false;
         const payload = { embeds: [embed] };
@@ -542,6 +565,7 @@ async function logInviteDelete(invite, client) {
 
 module.exports = {
     LOG_CATEGORIES,
+    getRecentLogs,
     resolveLogChannel,
     sendCategoryLog,
     fetchExecutor,

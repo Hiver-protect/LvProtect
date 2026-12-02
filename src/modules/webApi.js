@@ -37,6 +37,8 @@ const backupManager = require('./backupManager');
 const inviteTracker = require('./inviteTracker');
 const levelManager = require('./levelManager');
 const economyManager = require('./economyManager');
+const advancedLogger = require('./advancedLogger');
+const tempVoice = require('./tempVoice');
 const lockdownStore = require('./lockdownStore');
 const musicManager = require('./musicManager');
 const { getLanguage, setLanguage } = require('./i18n');
@@ -402,7 +404,8 @@ function buildGuildDashboardPayload(guild, client) {
             warnTiers: gConf.warnTiers || 'normal',
             honeypotChannel: gConf.honeypotChannel || null,
             logChannel: gConf.logChannel || null,
-            advancedLogs: gConf.advancedLogs || {},
+            advancedLogs: { ...(gConf.logsChannels || {}), ...(gConf.advancedLogs || {}) },
+            logsDisabled: gConf.logsDisabled || {},
             tempVoiceHub: gConf.tempVoiceHub || null,
             tempVoiceCategory: gConf.tempVoiceCategory || null,
             tempVoicePanelChannel: gConf.tempVoicePanelChannel || null,
@@ -438,6 +441,7 @@ function buildGuildDashboardPayload(guild, client) {
         channelMessages,
         tickets: tConf,
         autoResponder: triggers,
+        recentLogs: advancedLogger.getRecentLogs(guild.id, 30),
         activity: getActivity(guild.id),
         members,
         quarantine: quarantined,
@@ -650,8 +654,13 @@ async function applyGuildPatch(guild, section, body, client, actor = null) {
         if (Object.prototype.hasOwnProperty.call(body, 'tempVoicePanelChannel')) updateConfig(guildId, 'tempVoicePanelChannel', body.tempVoicePanelChannel || null);
         if (Object.prototype.hasOwnProperty.call(body, 'logChannel')) updateConfig(guildId, 'logChannel', body.logChannel || null);
         if (body.advancedLogs && typeof body.advancedLogs === 'object') {
-            const prev = getConfig(guildId).advancedLogs || {};
-            updateConfig(guildId, 'advancedLogs', { ...prev, ...body.advancedLogs });
+            const prev = { ...(getConfig(guildId).logsChannels || {}), ...(getConfig(guildId).advancedLogs || {}) };
+            const merged = { ...prev, ...body.advancedLogs };
+            updateConfig(guildId, 'advancedLogs', merged);
+            updateConfig(guildId, 'logsChannels', merged);
+        }
+        if (body.logsDisabled && typeof body.logsDisabled === 'object') {
+            updateConfig(guildId, 'logsDisabled', body.logsDisabled);
         }
     } else if (section === 'welcome') {
         const curW = welcomeConfig.get(guildId) || {};
@@ -861,6 +870,48 @@ async function applyGuildPatch(guild, section, body, client, actor = null) {
                     .setFooter({ text: `ShieldGuard v6.0 • ${guild.name}` })
                     .setTimestamp();
                 await targetCh.send({ embeds: [embed] }).catch(() => {});
+            }
+        } else if (body.action === 'logs_auto_setup') {
+            const everyone = guild.roles.everyone;
+            const cat = await guild.channels.create({
+                name: '📜 LOGS SHIELDGUARD',
+                type: ChannelType.GuildCategory,
+                permissionOverwrites: [{ id: everyone.id, deny: [PermissionFlagsBits.ViewChannel] }],
+                reason: `ShieldGuard Web Auto-Setup Logs (${actor || 'Admin'})`
+            }).catch(() => null);
+            if (cat) {
+                const specs = [
+                    ['messages', '💬-logs-messages'],
+                    ['members', '👥-logs-membres'],
+                    ['voice', '🔊-logs-vocaux'],
+                    ['moderation', '⚖️-logs-moderation'],
+                    ['server', '🏰-logs-serveur'],
+                    ['security', '🛡️-logs-securite']
+                ];
+                const createdMap = {};
+                for (const [key, chName] of specs) {
+                    const ch = await guild.channels.create({
+                        name: chName,
+                        type: ChannelType.GuildText,
+                        parent: cat.id,
+                        reason: `ShieldGuard Web Auto-Setup Logs (${actor || 'Admin'})`
+                    }).catch(() => null);
+                    if (ch) createdMap[key] = ch.id;
+                }
+                if (Object.keys(createdMap).length > 0) {
+                    updateConfig(guildId, 'advancedLogs', createdMap);
+                    updateConfig(guildId, 'logsChannels', createdMap);
+                    if (createdMap.security) updateConfig(guildId, 'logChannel', createdMap.security);
+                }
+            }
+        } else if (body.action === 'deploy_voice_panel') {
+            const c = getConfig(guildId) || {};
+            const chId = body.channelId || c.tempVoicePanelChannel;
+            const targetCh = chId ? guild.channels.cache.get(chId) : null;
+            if (targetCh && targetCh.isTextBased()) {
+                const isEn = getLanguage(guildId) === 'en';
+                const panelPayload = tempVoice.buildVoiceControlPanel(null, isEn);
+                await targetCh.send(panelPayload).catch(() => {});
             }
         } else if (body.action === 'panic_mode') {
             for (const [k, v] of Object.entries({
