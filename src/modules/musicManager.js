@@ -447,8 +447,8 @@ async function resolveSoundCloudFullTrack(searchTerm, requestedBy = 'Playlist') 
         });
 
         if (!fullCandidates.length) return null;
-        // Rejette strictement TOUT remix, funk, phonk, sped up, slowed, 8D, nightcore, karaoke, cover, DJ mix, bootleg
-        const noiseRe = /\b(remix|funk|phonk|drill|techno|house|hardstyle|club|dj|mix|mashup|sped\s*up|slowed|reverb|nightcore|8d|8-d|karaoke|instrumental|cover|edit|bootleg|flip|tribute|parody|type\s*beat|lofi|lo-fi|acoustic|piano|reprise)\b/i;
+        // Rejette strictement TOUT remix, remake, funk, phonk, sped up, slowed, 8D, nightcore, karaoke, cover, DJ mix, bootleg
+        const noiseRe = /\b(remix|remake|rework|funk|phonk|drill|techno|house|hardstyle|club|dj|mix|mashup|sped\s*up|slowed|slow|speed|reverb|nightcore|8d|8-d|karaoke|instrumental|cover|edit|bootleg|flip|tribute|parody|type\s*beat|lofi|lo-fi|acoustic|piano|reprise|snippet|demo)\b/i;
         const userAskedRemix = noiseRe.test(clean);
         const cleanCandidates = userAskedRemix
             ? fullCandidates
@@ -536,7 +536,7 @@ async function spawnYtDlpPcmResource(state, targetUrlOrSearch, expectedToken = n
         '--no-warnings',
         '--no-part',
         '-f', 'bestaudio[ext=m4a]/bestaudio/best',
-        '--extractor-args', 'youtube:player_client=ios,android_vr,mweb',
+        '--extractor-args', 'youtube:player_client=android_vr,ios,mweb',
         '-o', '-',
         targetUrlOrSearch
     ];
@@ -544,7 +544,13 @@ async function spawnYtDlpPcmResource(state, targetUrlOrSearch, expectedToken = n
     if (fs.existsSync(cookiesFile)) {
         ytArgs.unshift('--cookies', cookiesFile);
     }
-    const ytdlpProc = spawn(bin, ytArgs, { stdio: ['ignore', 'pipe', 'pipe'] });
+    // Dossier TMPDIR exécutable dans data/tmp (corrige les conteneurs Pterodactyl où /tmp est monté noexec)
+    const tmpDir = path.join(process.cwd(), 'data', 'tmp');
+    if (!fs.existsSync(tmpDir)) fs.mkdirSync(tmpDir, { recursive: true });
+    const ytdlpProc = spawn(bin, ytArgs, {
+        stdio: ['ignore', 'pipe', 'pipe'],
+        env: { ...process.env, TMPDIR: tmpDir, TEMP: tmpDir, TMP: tmpDir }
+    });
     const ffProc = spawn(ffmpegBin, [
         '-loglevel', 'error',
         '-i', 'pipe:0',
@@ -599,7 +605,7 @@ async function spawnYtDlpPcmResource(state, targetUrlOrSearch, expectedToken = n
         const onExit = (code) => {
             if (received < 3840) finish(new Error(ytErr.trim().split('\n')[0] || `yt-dlp exit ${code}`));
         };
-        const timer = setTimeout(() => finish(new Error('yt-dlp timeout (12s)')), 12000);
+        const timer = setTimeout(() => finish(new Error(ytErr.trim().split('\n')[0] || 'yt-dlp timeout (20s)')), 20000);
         ffProc.stdout.on('data', onData);
         ytdlpProc.once('exit', onExit);
         ffProc.once('exit', onExit);
@@ -776,10 +782,12 @@ async function playTrackInternal(state, track, expectedToken = null) {
             state.resource = resource;
             state.switching = false;
             state.lastPlayAt = Date.now();
+            state.lastAudioError = null;
             state.player.play(resource);
             console.log(`[MUSIC] ▶️ VRAIE Musique Officielle YouTube (yt-dlp 48kHz) (${state.guildId}): ${track.title}`);
             return;
         } catch (e) {
+            state.lastAudioError = String(e.message || 'yt-dlp error').slice(0, 140);
             console.warn(`[MUSIC] yt-dlp indisponible (${state.guildId}) [${track.title}]: ${e.message} → Bascule SoundCloud/Deezer exact`);
             if (token !== state.playToken) return;
             const searchQ = track.lazyQuery || track.ytSearch || track.title;
@@ -1258,6 +1266,7 @@ function getState(guildId) {
         paused: Boolean(state?.paused),
         volume: state?.volume ?? 80,
         activePlaylistId: state?.activePlaylistId || null,
+        lastAudioError: state?.lastAudioError || null,
         current: state?.current || null,
         queue: (state?.queue || []).slice(0, 20),
         customPlaylists: getCustomPlaylists(guildId),
