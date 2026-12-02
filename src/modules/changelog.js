@@ -1,6 +1,6 @@
 /**
  * @file changelog.js
- * @description Diffuseur de Changelog ultra-clean en texte Markdown pur (sans embed, sans doublon) dans le salon 1577049234497216538.
+ * @description Diffuseur de Changelog éditorial ultra-clean (style DraftBot, texte Markdown pur sans embed) dans le salon 1577049234497216538.
  */
 
 const { EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle } = require('discord.js');
@@ -36,20 +36,30 @@ function saveLastChangelogData(data) {
     }
 }
 
-/**
- * Formate un message de commit en ligne propre et lisible
- */
-function formatCommitLine(hash, rawSubject) {
-    const subj = String(rawSubject || '').trim();
-    let icon = '⚡';
-    if (/^feat(\([^)]+\))?:/i.test(subj)) icon = '✨';
-    else if (/^fix(\([^)]+\))?:/i.test(subj)) icon = '🔧';
-    else if (/^perf(\([^)]+\))?:/i.test(subj)) icon = '🚀';
-    else if (/^style|ui|design/i.test(subj)) icon = '🎨';
+const SCOPE_LABELS = {
+    music: ['🎵', 'Système Musique'],
+    'music-cookies': ['🎵', 'Moteur Audio YouTube HD'],
+    'web-api': ['🌐', 'Dashboard Web & Synchro'],
+    dashboard: ['🌐', 'Dashboard Web'],
+    security: ['🛡️', 'Sécurité & Protection'],
+    tickets: ['🎫', 'Tickets Pro Studio'],
+    economy: ['💰', 'Économie & Boutique'],
+    cards: ['🎨', 'Cartes PNG HD'],
+    logs: ['📜', 'Système de Logs'],
+    commands: ['📦', 'Commandes Slash'],
+    changelog: ['📢', 'Journal des Mises à Jour'],
+    bot: ['🤖', 'Cœur du Bot']
+};
 
-    const clean = subj.replace(/^(feat|fix|perf|chore|refactor|style|docs)(\([^)]+\))?:\s*/i, '').trim();
-    const pretty = clean ? clean.charAt(0).toUpperCase() + clean.slice(1) : subj;
-    return `${icon} **${pretty}** \`(${hash})\``;
+function parseCommit(hash, rawSubject) {
+    const subj = String(rawSubject || '').trim();
+    const m = subj.match(/^(feat|fix|perf|chore|refactor|style|docs)(?:\(([^)]+)\))?:\s*(.+)$/i);
+    const type = (m?.[1] || 'feat').toLowerCase();
+    const scope = (m?.[2] || '').toLowerCase();
+    const rawText = (m?.[3] || subj).trim();
+    const text = rawText ? rawText.charAt(0).toUpperCase() + rawText.slice(1) : subj;
+    const scopeInfo = SCOPE_LABELS[scope] || null;
+    return { hash, type, scope, scopeInfo, text };
 }
 
 /**
@@ -61,7 +71,7 @@ async function getLatestCommitDetails(sinceFullHash = null) {
         const { stdout: fullHash } = await execAsync('git rev-parse HEAD');
         const { stdout: subject } = await execAsync('git log -1 --pretty=format:"%s"');
         const { stdout: author } = await execAsync('git log -1 --pretty=format:"%an"');
-        const { stdout: date } = await execAsync('git log -1 --pretty=format:"%cd" --date=format:"%d/%m/%Y • %H:%M"');
+        const { stdout: date } = await execAsync('git log -1 --pretty=format:"%cd" --date=format:"%d/%m/%Y"');
 
         let newCommits = [];
         const range = sinceFullHash && /^[a-f0-9]{7,40}$/i.test(sinceFullHash)
@@ -78,12 +88,12 @@ async function getLatestCommitDetails(sinceFullHash = null) {
                 .filter(Boolean)
                 .map(line => {
                     const [h, ...rest] = line.split('|||');
-                    return { hash: (h || '').trim(), subject: rest.join('|||').trim() };
+                    return parseCommit((h || '').trim(), rest.join('|||').trim());
                 });
         } catch { }
 
         if (!newCommits.length) {
-            newCommits = [{ hash: hash.trim(), subject: subject.trim() }];
+            newCommits = [parseCommit(hash.trim(), subject.trim())];
         }
 
         return {
@@ -93,7 +103,7 @@ async function getLatestCommitDetails(sinceFullHash = null) {
             author: author.trim(),
             date: date.trim(),
             newCommits,
-            history: newCommits.map(c => formatCommitLine(c.hash, c.subject))
+            history: newCommits.map(c => `• **${c.text}**`)
         };
     } catch {
         return {
@@ -102,30 +112,70 @@ async function getLatestCommitDetails(sinceFullHash = null) {
             subject: 'Mise à jour ShieldGuard v6.0',
             author: 'ShieldGuard',
             date: new Date().toLocaleDateString('fr-FR'),
-            newCommits: [{ hash: 'v6.0', subject: 'Mise à jour ShieldGuard v6.0' }],
-            history: ['⚡ **Mise à jour ShieldGuard v6.0** `(v6.0)`']
+            newCommits: [parseCommit('v6.0', 'Mise à jour ShieldGuard v6.0')],
+            history: ['• **Mise à jour ShieldGuard v6.0**']
         };
     }
 }
 
 /**
- * Construit un texte Markdown ultra-clean (SANS EMBED, SANS BLABLA RÉPÉTITIF)
+ * Construit un changelog éditorial propre en Markdown pur (style DraftBot, sans embed)
  */
-function buildChangelogText(commitInfo) {
-    const lines = (commitInfo.newCommits || []).map(c => formatCommitLine(c.hash, c.subject));
-    const body = lines.length ? lines.join('\n') : formatCommitLine(commitInfo.hash, commitInfo.subject);
+function buildChangelogText(commitInfo, client) {
+    const botMention = client?.user?.id ? `<@${client.user.id}>` : '**ShieldGuard**';
+    const pkgVer = (() => {
+        try { return require(path.join(process.cwd(), 'package.json')).version || '6.0.0'; }
+        catch { return '6.0.0'; }
+    })();
 
-    return [
-        `## 🚀 Mise à jour ShieldGuard — \`${commitInfo.hash}\``,
-        `-# 📅 ${commitInfo.date} • Déploiement temps réel`,
+    const commits = commitInfo.newCommits || [];
+    const feats = commits.filter(c => c.type === 'feat' || c.type === 'perf');
+    const fixes = commits.filter(c => c.type === 'fix');
+    const others = commits.filter(c => c.type !== 'feat' && c.type !== 'perf' && c.type !== 'fix');
+
+    const sections = [
+        `Bonjour à tous ! 👋`,
         '',
-        body,
+        `Une mise à jour de ${botMention} a été déployée afin de publier la version **${pkgVer}** (\`${commitInfo.hash}\`) !`,
         '',
-        `-# 🌐 Dashboard : <https://shieldguard-wbsite.onrender.com>`
-    ].join('\n').slice(0, 1950);
+        `## Nouveautés de cette mise à jour`,
+        `Voici ce qui vient d'être ajouté et amélioré en temps réel sur votre serveur et le Dashboard Web :`
+    ];
+
+    if (feats.length) {
+        for (const f of feats) {
+            const [ico, title] = f.scopeInfo || ['✨', 'Nouveauté'];
+            sections.push('');
+            sections.push(`### ${ico} ${title}`);
+            sections.push(`${f.text}.`);
+        }
+    }
+
+    if (fixes.length) {
+        sections.push('');
+        sections.push(`### 🔧 Corrections & Stabilité`);
+        for (const fx of fixes) {
+            const label = fx.scopeInfo ? `**${fx.scopeInfo[1]}** : ` : '';
+            sections.push(`- ${label}${fx.text}.`);
+        }
+    }
+
+    if (others.length) {
+        sections.push('');
+        sections.push(`### ⚙️ Et aussi`);
+        for (const o of others) {
+            const label = o.scopeInfo ? `**${o.scopeInfo[1]}** : ` : '';
+            sections.push(`- ${label}${o.text}.`);
+        }
+    }
+
+    sections.push('');
+    sections.push(`-# 🌐 Dashboard temps réel : <https://shieldguard-wbsite.onrender.com> • 📅 ${commitInfo.date}`);
+
+    return sections.join('\n').slice(0, 1950);
 }
 
-// Gardés pour rétrocompatibilité si une commande les importe
+// Gardés pour rétrocompatibilité
 function getChangelogButtons() {
     return new ActionRowBuilder().addComponents(
         new ButtonBuilder()
@@ -139,15 +189,14 @@ function getChangelogButtons() {
 function buildChangelogEmbed(commitInfo, client) {
     return new EmbedBuilder()
         .setColor(0xED4245)
-        .setTitle(`🚀 Mise à jour ShieldGuard • ${commitInfo.hash}`)
+        .setTitle(`Mise à jour ShieldGuard • ${commitInfo.hash}`)
         .setDescription((commitInfo.history || []).join('\n') || commitInfo.subject)
         .setFooter({ text: 'ShieldGuard v6.0', iconURL: client?.user?.displayAvatarURL() || undefined })
         .setTimestamp();
 }
 
 /**
- * Envoie un message texte Markdown propre (sans embed) dans le salon 1577049234497216538
- * uniquement lorsqu'il y a un vrai nouveau commit.
+ * Envoie le changelog éditorial en texte Markdown pur (sans embed) dans le salon 1577049234497216538
  */
 async function postChangelogToChannel(client, force = false) {
     try {
@@ -164,7 +213,7 @@ async function postChangelogToChannel(client, force = false) {
             return { sent: false, reason: 'channel_not_found' };
         }
 
-        const content = buildChangelogText(commitInfo);
+        const content = buildChangelogText(commitInfo, client);
         await channel.send({ content, embeds: [], components: [] });
 
         saveLastChangelogData({
@@ -174,7 +223,7 @@ async function postChangelogToChannel(client, force = false) {
             sentAt: new Date().toISOString()
         });
 
-        console.log(`\x1b[32m[Changelog]\x1b[0m Changelog texte propre envoyé dans ${CHANGELOG_CHANNEL_ID} (Commit: ${commitInfo.hash})`);
+        console.log(`\x1b[32m[Changelog]\x1b[0m Changelog éditorial envoyé dans ${CHANGELOG_CHANNEL_ID} (Commit: ${commitInfo.hash})`);
         return { sent: true, commit: commitInfo.hash };
     } catch (err) {
         console.error('❌ Erreur postChangelogToChannel:', err.message);
