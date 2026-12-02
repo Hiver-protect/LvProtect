@@ -105,7 +105,8 @@ async function performUpdate(client) {
         }
 
         setTimeout(() => {
-            process.exit(0);
+            // Code 1 pour forcer l'auto-restart Pterodactyl (exit 0 laisse parfois le serveur arrêté !)
+            process.exit(1);
         }, 1000);
 
         return { success: true };
