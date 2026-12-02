@@ -114,7 +114,48 @@ module.exports = {
                     opt.setName('membre')
                         .setDescription('Membre à réinitialiser')
                         .setDescriptionLocalizations({ 'en-US': 'Member to reset', 'en-GB': 'Member to reset' })
-                        .setRequired(true))),
+                        .setRequired(true)))
+
+        // 7. AFK-VOICE
+        .addSubcommand(sub =>
+            sub.setName('afk-voice')
+                .setDescription('Définir le salon vocal AFK exclu de l\'XP et des coins vocaux (Admin)')
+                .setDescriptionLocalizations({
+                    'en-US': 'Set the AFK voice channel excluded from voice XP & coins (Admin)',
+                    'en-GB': 'Set the AFK voice channel excluded from voice XP & coins (Admin)'
+                })
+                .addChannelOption(opt =>
+                    opt.setName('salon')
+                        .setDescription('Salon vocal AFK (vide = désactiver)')
+                        .setDescriptionLocalizations({ 'en-US': 'AFK voice channel (empty = disable)', 'en-GB': 'AFK voice channel (empty = disable)' })
+                        .addChannelTypes(ChannelType.GuildVoice)
+                        .setRequired(false))
+                .addBooleanOption(opt =>
+                    opt.setName('sync-discord')
+                        .setDescription('Appliquer aussi comme salon AFK officiel du serveur Discord')
+                        .setDescriptionLocalizations({ 'en-US': 'Also set as Discord server official AFK channel', 'en-GB': 'Also set as Discord server official AFK channel' })
+                        .setRequired(false)))
+
+        // 8. VOICE-XP
+        .addSubcommand(sub =>
+            sub.setName('voice-xp')
+                .setDescription('Configurer l\'XP gagné en salon vocal par minute (Admin)')
+                .setDescriptionLocalizations({
+                    'en-US': 'Configure Voice XP earned per minute (Admin)',
+                    'en-GB': 'Configure Voice XP earned per minute (Admin)'
+                })
+                .addBooleanOption(opt =>
+                    opt.setName('activer')
+                        .setDescription('Activer ou désactiver l\'XP Vocal')
+                        .setDescriptionLocalizations({ 'en-US': 'Enable or disable Voice XP', 'en-GB': 'Enable or disable Voice XP' })
+                        .setRequired(true))
+                .addIntegerOption(opt =>
+                    opt.setName('xp-par-minute')
+                        .setDescription('XP gagné par minute en vocal (1 à 200)')
+                        .setDescriptionLocalizations({ 'en-US': 'XP earned per minute in voice (1 to 200)', 'en-GB': 'XP earned per minute in voice (1 to 200)' })
+                        .setMinValue(1)
+                        .setMaxValue(200)
+                        .setRequired(false))),
 
     async execute(interaction, client) {
         const sub = interaction.options.getSubcommand();
@@ -139,7 +180,7 @@ module.exports = {
                     `✨ **${isEn ? 'Progress' : 'Progression'} :** \`${profile.xp.toLocaleString()} / ${needed.toLocaleString()} XP\` (**${percent}%**)\n` +
                     `\`${bar}\`\n\n` +
                     `${DIVIDER}\n` +
-                    `📊 **${isEn ? 'Total XP' : 'XP Cumulé'} :** \`${(profile.totalXp || 0).toLocaleString()}\`  •  💬 **Messages :** \`${(profile.messages || 0).toLocaleString()}\``
+                    `📊 **${isEn ? 'Total XP' : 'XP Cumulé'} :** \`${(profile.totalXp || 0).toLocaleString()}\`  •  💬 **Messages :** \`${(profile.messages || 0).toLocaleString()}\`  •  🎙️ **Vocal :** \`${profile.voiceMinutes || 0}m\``
             }).setThumbnail(target.displayAvatarURL({ dynamic: true, size: 256 }));
 
             return interaction.reply({ embeds: [embed] });
@@ -253,6 +294,43 @@ module.exports = {
             levelManager.resetUser(guild.id, target.id);
             return interaction.reply({
                 content: isEn ? `🧹 XP and level reset for **${target.tag}**.` : `🧹 XP et niveau réinitialisés pour **${target.tag}**.`,
+                ephemeral: true
+            });
+        }
+
+        // 7. AFK-VOICE
+        if (sub === 'afk-voice') {
+            const chan = interaction.options.getChannel('salon');
+            const syncDiscord = interaction.options.getBoolean('sync-discord') || false;
+            updateConfig(guild.id, 'afkVoiceChannelId', chan ? chan.id : null);
+            let discordSyncNote = '';
+            if (syncDiscord) {
+                try {
+                    await guild.setAFKChannel(chan ? chan.id : null, '[ShieldGuard] Configuration Salon Vocal AFK');
+                    discordSyncNote = isEn ? ' (synced with Discord AFK channel)' : ' (synchronisé avec le salon AFK Discord)';
+                } catch {
+                    discordSyncNote = isEn ? ' (could not edit Discord AFK channel - missing ManageGuild)' : ' (impossible de modifier le salon AFK Discord)';
+                }
+            }
+            return interaction.reply({
+                content: chan
+                    ? (isEn ? `💤 AFK Voice Channel set to ${chan}${discordSyncNote}. Members in this channel won't earn voice XP/coins.` : `💤 Salon vocal AFK défini sur ${chan}${discordSyncNote}. Les membres dans ce salon ne gagneront ni XP ni coins vocaux.`)
+                    : (isEn ? `✅ AFK Voice Channel cleared${discordSyncNote}.` : `✅ Salon vocal AFK désactivé${discordSyncNote}.`),
+                ephemeral: true
+            });
+        }
+
+        // 8. VOICE-XP
+        if (sub === 'voice-xp') {
+            const enable = interaction.options.getBoolean('activer');
+            const rate = interaction.options.getInteger('xp-par-minute');
+            updateConfig(guild.id, 'voiceXpEnabled', enable);
+            if (rate !== null) updateConfig(guild.id, 'voiceXpPerMin', rate);
+            const effectiveRate = rate !== null ? rate : (config.voiceXpPerMin || 12);
+            return interaction.reply({
+                content: enable
+                    ? (isEn ? `🎙️ Voice XP **enabled** (\`${effectiveRate} XP/min\`, excluding AFK channel & deafened users)!` : `🎙️ XP Vocal **activé** (\`${effectiveRate} XP/min\`, hors salon AFK et membres sourds) !`)
+                    : (isEn ? '🔇 Voice XP **disabled**.' : '🔇 XP Vocal **désactivé**.'),
                 ephemeral: true
             });
         }

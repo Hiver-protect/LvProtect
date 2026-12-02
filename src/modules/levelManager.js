@@ -1,17 +1,33 @@
 /**
  * @file levelManager.js
- * @description Moteur persistant d'XP, Niveaux, Classement Top 10 et Récompenses automatiques de rôles.
+ * @description Moteur persistant d'XP (Texte + Vocal hors salon AFK), Niveaux, Classement Top 10 et Récompenses automatiques de rôles.
  */
 
 const fs = require('fs');
 const path = require('path');
+const { PermissionFlagsBits } = require('discord.js');
 const { getConfig, atomicWriteJson } = require('./guildConfig');
 const { getLanguage } = require('./i18n');
 const { COLORS, DIVIDER, progressBar, styledEmbed } = require('./uiTheme');
+const economyManager = require('./economyManager');
 
 const STORAGE_PATH = path.join(process.cwd(), 'data', 'levels.json');
 let cache = null;
 const xpCooldowns = new Map(); // `${guildId}-${userId}` -> timestamp (60s anti-spam)
+let voiceXpTimer = null;
+
+const DANGEROUS_PERMISSIONS = [
+    PermissionFlagsBits.Administrator,
+    PermissionFlagsBits.ManageGuild,
+    PermissionFlagsBits.ManageRoles,
+    PermissionFlagsBits.ManageChannels,
+    PermissionFlagsBits.ManageWebhooks,
+    PermissionFlagsBits.BanMembers,
+    PermissionFlagsBits.KickMembers,
+    PermissionFlagsBits.ModerateMembers,
+    PermissionFlagsBits.ManageMessages,
+    PermissionFlagsBits.MentionEveryone
+];
 
 const xpPruner = setInterval(() => {
     const now = Date.now();
@@ -56,14 +72,24 @@ function xpNeededForLevel(level) {
 function getUserProfile(guildId, userId) {
     const all = loadAll();
     const gData = all[guildId] || {};
-    return gData[userId] || { xp: 0, level: 0, totalXp: 0, messages: 0 };
+    const p = gData[userId];
+    return p
+        ? { xp: p.xp || 0, level: p.level || 0, totalXp: p.totalXp || 0, messages: p.messages || 0, voiceMinutes: p.voiceMinutes || 0 }
+        : { xp: 0, level: 0, totalXp: 0, messages: 0, voiceMinutes: 0 };
 }
 
 function getLeaderboard(guildId, limit = 10) {
     const all = loadAll();
     const gData = all[guildId] || {};
     return Object.entries(gData)
-        .map(([userId, data]) => ({ userId, ...data }))
+        .map(([userId, data]) => ({
+            userId,
+            xp: data.xp || 0,
+            level: data.level || 0,
+            totalXp: data.totalXp || 0,
+            messages: data.messages || 0,
+            voiceMinutes: data.voiceMinutes || 0
+        }))
         .sort((a, b) => (b.totalXp || 0) - (a.totalXp || 0))
         .slice(0, limit);
 }
@@ -86,33 +112,39 @@ function resetUser(guildId, userId) {
     return false;
 }
 
-/**
- * Traite l'attribution d'XP lors d'un message normal
- */
-async function handleMessageXp(message, client) {
-    if (!message?.guild || message.author?.bot) return;
-    const guildId = message.guild.id;
-    const config = getConfig(guildId) || {};
-    if (config.levelsEnabled === false) return; // Actif par défaut si non désactivé
+function setUserLevel(guildId, userId, targetLevel) {
+    const lvl = Math.max(0, Math.min(500, Math.round(Number(targetLevel) || 0)));
+    const all = loadAll();
+    if (!all[guildId]) all[guildId] = {};
+    const existing = all[guildId][userId] || { xp: 0, level: 0, totalXp: 0, messages: 0, voiceMinutes: 0 };
+    let totalXp = 0;
+    for (let i = 0; i < lvl; i++) totalXp += xpNeededForLevel(i);
+    all[guildId][userId] = { ...existing, xp: 0, level: lvl, totalXp };
+    saveAll(all);
+    return all[guildId][userId];
+}
 
-    const userId = message.author.id;
-    const key = `${guildId}-${userId}`;
-    const now = Date.now();
-    const last = xpCooldowns.get(key) || 0;
-    if (now - last < 60000) return; // 1 gain XP par minute max
-    xpCooldowns.set(key, now);
+/**
+ * Ajoute de l'XP (texte, vocal ou admin) et gère les passages de niveau + rôles récompenses
+ */
+async function awardXp(guild, member, gained, client, { source = 'message', fallbackChannel = null, voiceMinutesDelta = 0 } = {}) {
+    if (!guild || !member || member.user?.bot) return null;
+    const guildId = guild.id;
+    const userId = member.id;
+    const config = getConfig(guildId) || {};
 
     const all = loadAll();
     if (!all[guildId]) all[guildId] = {};
     if (!all[guildId][userId]) {
-        all[guildId][userId] = { xp: 0, level: 0, totalXp: 0, messages: 0 };
+        all[guildId][userId] = { xp: 0, level: 0, totalXp: 0, messages: 0, voiceMinutes: 0 };
     }
 
     const profile = all[guildId][userId];
-    const gained = Math.floor(Math.random() * 11) + 15; // 15 - 25 XP
-    profile.xp += gained;
-    profile.totalXp = (profile.totalXp || 0) + gained;
-    profile.messages = (profile.messages || 0) + 1;
+    const amt = Math.max(0, Math.round(Number(gained) || 0));
+    profile.xp = (profile.xp || 0) + amt;
+    profile.totalXp = (profile.totalXp || 0) + amt;
+    if (source === 'message') profile.messages = (profile.messages || 0) + 1;
+    if (voiceMinutesDelta > 0) profile.voiceMinutes = (profile.voiceMinutes || 0) + voiceMinutesDelta;
 
     let leveledUp = false;
     while (profile.xp >= xpNeededForLevel(profile.level)) {
@@ -127,14 +159,19 @@ async function handleMessageXp(message, client) {
         const isEn = getLanguage(guildId) === 'en';
         let rewardText = '';
 
-        // Attribution automatique du rôle récompense si configuré pour ce niveau
+        // Attribution automatique du rôle récompense si configuré pour ce niveau (sécurisé anti-rôle dangereux)
         const rewards = config.levelRewards || {};
         const rewardRoleId = rewards[String(profile.level)];
-        if (rewardRoleId && message.member) {
-            const role = message.guild.roles.cache.get(rewardRoleId);
-            const me = message.guild.members.me;
-            if (role && me && me.roles.highest.position > role.position && !role.managed) {
-                const granted = await message.member.roles.add(role, `[ShieldGuard Level] Récompense Niveau ${profile.level}`).then(() => true).catch(() => false);
+        if (rewardRoleId && member) {
+            const role = guild.roles.cache.get(rewardRoleId);
+            const me = guild.members.me;
+            if (
+                role && me &&
+                me.roles.highest.position > role.position &&
+                !role.managed &&
+                !role.permissions.any(DANGEROUS_PERMISSIONS)
+            ) {
+                const granted = await member.roles.add(role, `[ShieldGuard Level] Récompense Niveau ${profile.level}`).then(() => true).catch(() => false);
                 if (granted) {
                     rewardText = isEn
                         ? `\n🎁 **Unlocked Role :** ${role}`
@@ -143,29 +180,111 @@ async function handleMessageXp(message, client) {
             }
         }
 
-        const targetChannel = (config.levelChannel && message.guild.channels.cache.get(config.levelChannel)) || message.channel;
+        const targetChannel = (config.levelChannel && guild.channels.cache.get(config.levelChannel)) || fallbackChannel;
         if (targetChannel && targetChannel.isTextBased()) {
             const needed = xpNeededForLevel(profile.level);
             const { bar, percent } = progressBar(profile.xp, needed, 10);
+            const sourceTag = source === 'voice' ? (isEn ? '🎙️ Voice XP' : '🎙️ XP Vocal') : '💬 Chat XP';
+            const customTpl = typeof config.levelUpMessage === 'string' && config.levelUpMessage.trim()
+                ? config.levelUpMessage.trim()
+                    .replace(/\{user\}/gi, `${member.user}`)
+                    .replace(/\{level\}/gi, String(profile.level))
+                    .replace(/\{xp\}/gi, profile.totalXp.toLocaleString())
+                    .replace(/\{server\}/gi, guild.name)
+                : (isEn
+                    ? `Congratulations ${member.user}! You just reached **Level ${profile.level}**! 🏆`
+                    : `Félicitations ${member.user} ! Tu viens d'atteindre le **Niveau ${profile.level}** ! 🏆`);
+
             const embed = styledEmbed(client, {
                 color: COLORS.GOLD,
-                title: isEn ? '🎉 LEVEL UP!' : '🎉 NIVEAU SUPÉRIEUR !',
+                title: isEn ? `🎉 LEVEL UP! • ${sourceTag}` : `🎉 NIVEAU SUPÉRIEUR ! • ${sourceTag}`,
                 description:
-                    (isEn
-                        ? `Congratulations ${message.author}! You just reached **Level ${profile.level}**! 🏆`
-                        : `Félicitations ${message.author} ! Tu viens d'atteindre le **Niveau ${profile.level}** ! 🏆`) +
+                    customTpl +
                     rewardText +
                     `\n\n${DIVIDER}\n` +
                     `✨ \`${bar}\` **${percent}%** • Total: \`${profile.totalXp.toLocaleString()} XP\``
-            }).setThumbnail(message.author.displayAvatarURL({ dynamic: true }));
+            }).setThumbnail(member.user.displayAvatarURL({ dynamic: true }));
 
             const msg = await targetChannel.send({ embeds: [embed] }).catch(() => null);
-            // Si envoyé dans le salon de discussion normal (pas un salon dédié), auto-suppression propre après 15s pour garder le chat clean
             if (msg && !config.levelChannel) {
                 setTimeout(() => msg.delete().catch(() => {}), 15000);
             }
         }
     }
+
+    return { profile: { ...profile }, leveledUp };
+}
+
+/**
+ * Traite l'attribution d'XP lors d'un message normal
+ */
+async function handleMessageXp(message, client) {
+    if (!message?.guild || message.author?.bot) return;
+    const guildId = message.guild.id;
+    const config = getConfig(guildId) || {};
+    if (config.levelsEnabled === false) return;
+
+    const userId = message.author.id;
+    const key = `${guildId}-${userId}`;
+    const now = Date.now();
+    const last = xpCooldowns.get(key) || 0;
+    if (now - last < 60000) return;
+    xpCooldowns.set(key, now);
+
+    const minXp = Math.max(1, Math.min(200, Number(config.msgXpMin) || 15));
+    const maxXp = Math.max(minXp, Math.min(500, Number(config.msgXpMax) || 25));
+    const gained = Math.floor(Math.random() * (maxXp - minXp + 1)) + minXp;
+
+    await awardXp(message.guild, message.member, gained, client, {
+        source: 'message',
+        fallbackChannel: message.channel
+    });
+}
+
+/**
+ * Veille XP Vocal + Coins Vocal toutes les 60s (ignore automatiquement le salon vocal AFK et les membres sourds/AFK)
+ */
+function startVoiceXpWatcher(client) {
+    if (voiceXpTimer) clearInterval(voiceXpTimer);
+
+    voiceXpTimer = setInterval(async () => {
+        for (const guild of client.guilds.cache.values()) {
+            try {
+                const config = getConfig(guild.id) || {};
+                const levelsOn = config.levelsEnabled !== false && config.voiceXpEnabled !== false;
+                const ecoCfg = economyManager.getEcoConfig(guild.id);
+                const ecoOn = ecoCfg.enabled && (ecoCfg.voiceCoinsPerMin || 0) > 0;
+                if (!levelsOn && !ecoOn) continue;
+
+                const afkChannelId = config.afkVoiceChannelId || guild.afkChannelId || null;
+                const voiceXpPerMin = Math.max(1, Math.min(200, Number(config.voiceXpPerMin) || 12));
+
+                for (const vs of guild.voiceStates.cache.values()) {
+                    const member = vs.member;
+                    if (!member || member.user?.bot) continue;
+                    if (!vs.channelId) continue;
+                    // Ignore le salon vocal AFK (custom ShieldGuard OU AFK natif Discord)
+                    if (afkChannelId && vs.channelId === afkChannelId) continue;
+                    // Ignore si sourd (AFK)
+                    if (vs.selfDeaf || vs.serverDeaf) continue;
+
+                    if (levelsOn) {
+                        await awardXp(guild, member, voiceXpPerMin, client, {
+                            source: 'voice',
+                            fallbackChannel: null,
+                            voiceMinutesDelta: 1
+                        }).catch(() => {});
+                    }
+                    if (ecoOn) {
+                        economyManager.addCoins(guild.id, member.id, ecoCfg.voiceCoinsPerMin);
+                    }
+                }
+            } catch { /* silent */ }
+        }
+    }, 60 * 1000);
+
+    if (client._intervals) client._intervals.add(voiceXpTimer);
+    if (typeof voiceXpTimer.unref === 'function') voiceXpTimer.unref();
 }
 
 module.exports = {
@@ -174,5 +293,8 @@ module.exports = {
     getLeaderboard,
     getUserRank,
     resetUser,
-    handleMessageXp
+    setUserLevel,
+    awardXp,
+    handleMessageXp,
+    startVoiceXpWatcher
 };

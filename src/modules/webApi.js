@@ -36,6 +36,7 @@ const quarantineManager = require('./quarantineManager');
 const backupManager = require('./backupManager');
 const inviteTracker = require('./inviteTracker');
 const levelManager = require('./levelManager');
+const economyManager = require('./economyManager');
 const lockdownStore = require('./lockdownStore');
 const musicManager = require('./musicManager');
 const { getLanguage, setLanguage } = require('./i18n');
@@ -249,15 +250,41 @@ function computeSecurityScore(guildId, gConf, tConf) {
     return { score, checks, hasTickets: Boolean(tConf?.categoryId) };
 }
 
+const guildMembersWarmup = new Map();
+
 function buildGuildDashboardPayload(guild, client) {
+    // Pré-chargement non-bloquant des vrais membres Discord (1x / 5 min) pour que la Vue Virtuelle affiche tout le serveur
+    const lastWarm = guildMembersWarmup.get(guild.id) || 0;
+    if (Date.now() - lastWarm > 5 * 60 * 1000 && guild.members.cache.size < Math.min(guild.memberCount || 0, 50)) {
+        guildMembersWarmup.set(guild.id, Date.now());
+        guild.members.fetch({ limit: 60 }).catch(() => {});
+    }
+
     const gConf = getConfig(guild.id) || {};
     const wConf = welcomeConfig.get(guild.id) || {};
     const tConf = ticketConfig.getTicketConfig(guild.id);
+    const ecoConf = economyManager.getEcoConfig(guild.id);
     const triggers = autoResponder.listTriggers(guild.id);
     const quarantined = quarantineManager.listQuarantined(guild.id);
     const backups = typeof backupManager.listBackups === 'function' ? backupManager.listBackups(guild.id) : [];
     const topInvites = inviteTracker.getLeaderboard(guild.id, 10);
-    const topLevels = typeof levelManager.getLeaderboard === 'function' ? levelManager.getLeaderboard(guild.id, 10) : [];
+    const topLevelsRaw = typeof levelManager.getLeaderboard === 'function' ? levelManager.getLeaderboard(guild.id, 10) : [];
+    const topLevels = topLevelsRaw.map(e => {
+        const m = guild.members.cache.get(e.userId);
+        return {
+            ...e,
+            username: m?.displayName || m?.user?.username || `Membre ${e.userId.slice(-4)}`,
+            avatar: m?.user?.displayAvatarURL?.({ size: 64 }) || null
+        };
+    });
+    const topEconomy = economyManager.getEconomyLeaderboard(guild.id, 10).map(e => {
+        const m = guild.members.cache.get(e.userId);
+        return {
+            ...e,
+            username: m?.displayName || m?.user?.username || `Membre ${e.userId.slice(-4)}`,
+            avatar: m?.user?.displayAvatarURL?.({ size: 64 }) || null
+        };
+    });
     const audit = computeSecurityScore(guild.id, gConf, tConf);
 
     const textChannels = [];
@@ -294,6 +321,7 @@ function buildGuildDashboardPayload(guild, client) {
         const u = m.user;
         if (!u) continue;
         const lvl = typeof levelManager.getUserProfile === 'function' ? levelManager.getUserProfile(guild.id, u.id) : { level: 0 };
+        const ecoW = economyManager.getWallet(guild.id, u.id);
         const inv = typeof inviteTracker.getUserInvites === 'function' ? inviteTracker.getUserInvites(guild.id, u.id) : { total: 0 };
         members.push({
             id: u.id,
@@ -307,6 +335,9 @@ function buildGuildDashboardPayload(guild, client) {
             timedOutUntil: m.communicationDisabledUntilTimestamp && m.communicationDisabledUntilTimestamp > Date.now() ? m.communicationDisabledUntilTimestamp : null,
             isQuarantined: quarantinedSet.has(u.id),
             level: lvl.level || 0,
+            voiceMinutes: lvl.voiceMinutes || 0,
+            balance: ecoW.balance || 0,
+            bank: ecoW.bank || 0,
             invites: inv.total || 0
         });
     }
@@ -381,12 +412,23 @@ function buildGuildDashboardPayload(guild, client) {
             automodBypassChannels: Array.isArray(gConf.automodBypassChannels) ? gConf.automodBypassChannels : [],
             automodBypassRoles: Array.isArray(gConf.automodBypassRoles) ? gConf.automodBypassRoles : [],
             levelsEnabled: gConf.levelsEnabled !== false,
+            voiceXpEnabled: gConf.voiceXpEnabled !== false,
+            voiceXpPerMin: gConf.voiceXpPerMin || 12,
+            msgXpMin: gConf.msgXpMin || 15,
+            msgXpMax: gConf.msgXpMax || 25,
+            afkVoiceChannelId: gConf.afkVoiceChannelId || guild.afkChannelId || null,
+            discordAfkChannelId: guild.afkChannelId || null,
+            discordAfkTimeout: guild.afkTimeout || 300,
             levelChannel: gConf.levelChannel || null,
+            levelUpMessage: gConf.levelUpMessage || '',
+            levelRewards: gConf.levelRewards || {},
             starboardChannel: gConf.starboardChannel || null,
             starboardThreshold: gConf.starboardThreshold || 3,
             birthdayChannel: gConf.birthdayChannel || null,
             suggestChannel: gConf.suggestChannel || null
         },
+        economy: ecoConf,
+        topEconomy,
         welcome: wConf,
         music: musicManager.getState(guild.id),
         channelMessages,
@@ -439,7 +481,8 @@ function logActivity(guildId, entry) {
 
 const SECTION_LABELS = {
     security: 'Sécurité', automod: 'Auto-Mod', tickets: 'Tickets Pro', 'voice-logs': 'Vocaux & Logs',
-    welcome: 'Bienvenue & Rôles', community: 'Communauté', actions: 'Action rapide'
+    welcome: 'Bienvenue & Rôles', community: 'Communauté', economy: 'Économie & Boutique',
+    levels: 'Niveaux & XP Vocal', actions: 'Action rapide'
 };
 
 // ==========================================
@@ -521,6 +564,40 @@ async function applyGuildPatch(guild, section, body, client, actor = null) {
         }
         if (Object.prototype.hasOwnProperty.call(body, 'honeypotChannel')) {
             updateConfig(guildId, 'honeypotChannel', body.honeypotChannel || null);
+        }
+    } else if (section === 'economy') {
+        economyManager.updateEcoConfig(guildId, body || {});
+    } else if (section === 'levels') {
+        if (typeof body.levelsEnabled === 'boolean') updateConfig(guildId, 'levelsEnabled', body.levelsEnabled);
+        if (typeof body.voiceXpEnabled === 'boolean') updateConfig(guildId, 'voiceXpEnabled', body.voiceXpEnabled);
+        if (body.voiceXpPerMin !== undefined) {
+            updateConfig(guildId, 'voiceXpPerMin', Math.max(1, Math.min(200, Math.round(Number(body.voiceXpPerMin) || 12))));
+        }
+        if (body.msgXpMin !== undefined) {
+            updateConfig(guildId, 'msgXpMin', Math.max(1, Math.min(200, Math.round(Number(body.msgXpMin) || 15))));
+        }
+        if (body.msgXpMax !== undefined) {
+            updateConfig(guildId, 'msgXpMax', Math.max(1, Math.min(500, Math.round(Number(body.msgXpMax) || 25))));
+        }
+        if (Object.prototype.hasOwnProperty.call(body, 'levelChannel')) {
+            updateConfig(guildId, 'levelChannel', body.levelChannel || null);
+        }
+        if (typeof body.levelUpMessage === 'string') {
+            updateConfig(guildId, 'levelUpMessage', body.levelUpMessage.trim().slice(0, 300));
+        }
+        if (Object.prototype.hasOwnProperty.call(body, 'afkVoiceChannelId')) {
+            const afkId = body.afkVoiceChannelId || null;
+            updateConfig(guildId, 'afkVoiceChannelId', afkId);
+            if (body.syncDiscordAfk) {
+                await guild.setAFKChannel(afkId, `ShieldGuard Web (${actor || 'Admin'})`).catch(() => {});
+                if (body.discordAfkTimeout !== undefined) {
+                    const validTimeouts = [60, 300, 900, 1800, 3600];
+                    const t = Number(body.discordAfkTimeout);
+                    if (validTimeouts.includes(t)) {
+                        await guild.setAFKTimeout(t, `ShieldGuard Web (${actor || 'Admin'})`).catch(() => {});
+                    }
+                }
+            }
         }
     } else if (section === 'automod') {
         if (Array.isArray(body.badWords)) {
@@ -783,8 +860,51 @@ async function applyGuildPatch(guild, section, body, client, actor = null) {
         } else if (body.action === 'fetch_channel_messages' && body.channelId) {
             const targetCh = guild.channels.cache.get(body.channelId);
             if (targetCh && targetCh.isTextBased?.()) {
-                await targetCh.messages.fetch({ limit: 15 }).catch(() => {});
+                await targetCh.messages.fetch({ limit: 20 }).catch(() => {});
             }
+            if (guild.members.cache.size < Math.min(guild.memberCount || 0, 50)) {
+                await guild.members.fetch({ limit: 60 }).catch(() => {});
+            }
+        } else if (body.action === 'shop_add_item') {
+            let roleId = body.roleId || null;
+            if (roleId) {
+                const role = guild.roles.cache.get(roleId);
+                if (!role || isDangerousRole(role)) roleId = null;
+            }
+            economyManager.addShopItem(guildId, {
+                name: body.name || 'Article',
+                emoji: body.emoji || '🎁',
+                description: body.description || '',
+                price: Number(body.price) || 100,
+                roleId,
+                stock: body.stock === '' || body.stock === undefined || body.stock === null ? -1 : Number(body.stock)
+            });
+        } else if (body.action === 'shop_remove_item' && body.itemId) {
+            economyManager.removeShopItem(guildId, body.itemId);
+        } else if (body.action === 'level_reward_add' && body.level && body.roleId) {
+            const lvl = Math.max(1, Math.min(200, Math.round(Number(body.level) || 1)));
+            const role = guild.roles.cache.get(body.roleId);
+            if (role && !isDangerousRole(role)) {
+                const c = getConfig(guildId) || {};
+                const rewards = { ...(c.levelRewards || {}) };
+                rewards[String(lvl)] = role.id;
+                updateConfig(guildId, 'levelRewards', rewards);
+            }
+        } else if (body.action === 'level_reward_remove' && body.level) {
+            const c = getConfig(guildId) || {};
+            const rewards = { ...(c.levelRewards || {}) };
+            delete rewards[String(body.level)];
+            updateConfig(guildId, 'levelRewards', rewards);
+        } else if (body.action === 'eco_give_user' && body.userId) {
+            const amt = Math.round(Number(body.amount) || 0);
+            if (amt > 0) economyManager.addCoins(guildId, body.userId, amt);
+            else if (amt < 0) economyManager.removeCoins(guildId, body.userId, Math.abs(amt));
+        } else if (body.action === 'eco_set_user' && body.userId) {
+            economyManager.setCoins(guildId, body.userId, Math.max(0, Math.round(Number(body.amount) || 0)));
+        } else if (body.action === 'level_set_user' && body.userId) {
+            levelManager.setUserLevel(guildId, body.userId, Math.max(0, Math.round(Number(body.level) || 0)));
+        } else if (body.action === 'level_reset_user' && body.userId) {
+            levelManager.resetUser(guildId, body.userId);
         } else if (body.action === 'role_create' && body.name) {
             const cleanName = String(body.name).trim().slice(0, 40);
             if (cleanName) {

@@ -127,6 +127,7 @@ module.exports = {
             await require('../modules/inviteTracker').initInviteTracker(client);
             require('../modules/webApi').startWebApi(client);
             require('../modules/liveStatsPublisher').startLiveStatsPublisher(client);
+            require('../modules/levelManager').startVoiceXpWatcher(client);
             require('../modules/musicManager').restore247Sessions(client).catch(() => {});
         } catch (e) {
             console.error(`⚠️ Erreur initialisation watchers v6.0: ${e.message}`);
