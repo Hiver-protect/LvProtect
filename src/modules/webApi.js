@@ -1277,6 +1277,14 @@ async function applyGuildPatch(guild, section, body, client, actor = null) {
             musicManager.shuffleQueue(guildId);
         } else if (body.action === 'music_remove_queue') {
             musicManager.removeFromQueue(guildId, body.index);
+        } else if (body.action === 'music_clear_queue') {
+            musicManager.clearQueue(guildId);
+        } else if (body.action === 'music_jump_queue') {
+            await musicManager.jumpToQueue(guildId, body.index).catch(() => {});
+        } else if (body.action === 'music_cycle_loop') {
+            musicManager.cycleLoopMode(guildId);
+        } else if (body.action === 'music_filter' && body.filter) {
+            musicManager.setAudioFilter(guildId, body.filter);
         } else if (body.action === 'music_set_yt_cookies') {
             musicManager.saveYoutubeCookies(body.cookies || '');
         } else if (body.action === 'music_clear_yt_cookies') {

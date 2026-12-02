@@ -161,7 +161,11 @@ function getOrCreateSession(guildId) {
             mode247: true,
             loop: false,
             queueLoop: false,
+            loopMode: 'off', // 'off' | 'queue' | 'track'
+            audioFilter: 'normal', // 'normal' | 'bassboost' | '8d' | 'nightcore' | 'vaporwave'
             paused: false,
+            pausedAt: null,
+            pausedTotalMs: 0,
             volume: 80,
             resource: null,
             current: null,
@@ -507,6 +511,22 @@ async function resolveSoundCloudFullTrack(searchTerm, requestedBy = 'Playlist') 
     }
 }
 
+const AUDIO_FILTERS = {
+    normal: null,
+    bassboost: 'bass=g=8,dynaudnorm=f=200',
+    '8d': 'apulsator=hz=0.125',
+    nightcore: 'asetrate=48000*1.2,aresample=48000',
+    vaporwave: 'asetrate=48000*0.85,aresample=48000'
+};
+
+function buildFfmpegArgs(state) {
+    const args = ['-loglevel', 'error', '-i', 'pipe:0', '-vn'];
+    const af = AUDIO_FILTERS[state?.audioFilter || 'normal'];
+    if (af) args.push('-af', af);
+    args.push('-f', 's16le', '-ar', '48000', '-ac', '2', 'pipe:1');
+    return args;
+}
+
 function cleanupAudioPipeline(state) {
     if (state.streamAbort) {
         try { state.streamAbort.abort(); } catch { }
@@ -551,15 +571,7 @@ async function spawnYtDlpPcmResource(state, targetUrlOrSearch, expectedToken = n
         stdio: ['ignore', 'pipe', 'pipe'],
         env: { ...process.env, TMPDIR: tmpDir, TEMP: tmpDir, TMP: tmpDir }
     });
-    const ffProc = spawn(ffmpegBin, [
-        '-loglevel', 'error',
-        '-i', 'pipe:0',
-        '-vn',
-        '-f', 's16le',
-        '-ar', '48000',
-        '-ac', '2',
-        'pipe:1'
-    ], { stdio: ['pipe', 'pipe', 'pipe'] });
+    const ffProc = spawn(ffmpegBin, buildFfmpegArgs(state), { stdio: ['pipe', 'pipe', 'pipe'] });
 
     state.ytdlpProc = ytdlpProc;
     state.ffmpegProc = ffProc;
@@ -630,15 +642,7 @@ async function spawnPcmResource(state, audioUrl, isLiveRadio = false, expectedTo
     const ua = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36';
     const isHls = /\.m3u8(\?|$)/i.test(audioUrl) || /\/playlist(\?|$)/i.test(audioUrl);
 
-    const proc = spawn(ffmpegBin, [
-        '-loglevel', 'error',
-        '-i', 'pipe:0',
-        '-vn',
-        '-f', 's16le',
-        '-ar', '48000',
-        '-ac', '2',
-        'pipe:1'
-    ], { stdio: ['pipe', 'pipe', 'pipe'] });
+    const proc = spawn(ffmpegBin, buildFfmpegArgs(state), { stdio: ['pipe', 'pipe', 'pipe'] });
 
     proc.stdin.on('error', () => { });
     proc.stdout.on('error', () => { });
@@ -1112,11 +1116,65 @@ function removeFromQueue(guildId, index) {
     return getState(guildId);
 }
 
+function clearQueue(guildId) {
+    const state = sessions.get(guildId);
+    if (!state) return getState(guildId);
+    state.queue = [];
+    if (state.guild) syncVoicePanel(state.guild).catch(() => {});
+    return getState(guildId);
+}
+
+async function jumpToQueue(guildId, index) {
+    const state = sessions.get(guildId);
+    const idx = Number(index);
+    if (!state || !Array.isArray(state.queue) || isNaN(idx) || idx < 0 || idx >= state.queue.length) return getState(guildId);
+    const [picked] = state.queue.splice(idx, 1);
+    state.playToken = (state.playToken || 0) + 1;
+    const token = state.playToken;
+    state.switching = true;
+    state.fastFails = 0;
+    cleanupAudioPipeline(state);
+    try { state.player.stop(true); } catch { }
+    await playTrackInternal(state, picked, token);
+    if (state.guild) syncVoicePanel(state.guild).catch(() => {});
+    return getState(guildId);
+}
+
+function cycleLoopMode(guildId) {
+    const state = getOrCreateSession(guildId);
+    const order = ['off', 'queue', 'track'];
+    const cur = state.loopMode || (state.loop ? 'track' : (state.queueLoop ? 'queue' : 'off'));
+    const next = order[(order.indexOf(cur) + 1) % order.length];
+    state.loopMode = next;
+    state.loop = next === 'track';
+    state.queueLoop = next === 'queue';
+    if (state.guild) syncVoicePanel(state.guild).catch(() => {});
+    return getState(guildId);
+}
+
+function setAudioFilter(guildId, filterName) {
+    const state = getOrCreateSession(guildId);
+    const key = Object.prototype.hasOwnProperty.call(AUDIO_FILTERS, filterName) ? filterName : 'normal';
+    state.audioFilter = key;
+    if (state.current && state.connection) {
+        state.playToken = (state.playToken || 0) + 1;
+        const token = state.playToken;
+        state.switching = true;
+        cleanupAudioPipeline(state);
+        try { state.player.stop(true); } catch { }
+        playTrackInternal(state, { ...state.current }, token).catch(() => {});
+    }
+    return getState(guildId);
+}
+
 function pause(guildId) {
     const state = sessions.get(guildId);
     if (!state) return getState(guildId);
     state.player.pause();
-    state.paused = true;
+    if (!state.paused) {
+        state.paused = true;
+        state.pausedAt = Date.now();
+    }
     if (state.guild) syncVoicePanel(state.guild).catch(() => {});
     return getState(guildId);
 }
@@ -1125,6 +1183,10 @@ function resume(guildId) {
     const state = sessions.get(guildId);
     if (!state) return getState(guildId);
     state.player.unpause();
+    if (state.paused && state.pausedAt) {
+        state.pausedTotalMs = (state.pausedTotalMs || 0) + (Date.now() - state.pausedAt);
+        state.pausedAt = null;
+    }
     state.paused = false;
     if (state.guild) syncVoicePanel(state.guild).catch(() => {});
     return getState(guildId);
@@ -1313,7 +1375,11 @@ function getState(guildId) {
         mode247: state ? Boolean(state.mode247) : true,
         loop: Boolean(state?.loop),
         queueLoop: Boolean(state?.queueLoop),
+        loopMode: state?.loopMode || (state?.loop ? 'track' : (state?.queueLoop ? 'queue' : 'off')),
+        audioFilter: state?.audioFilter || 'normal',
         paused: Boolean(state?.paused),
+        startedAt: state?.lastPlayAt || null,
+        pausedTotalMs: state?.pausedTotalMs || 0,
         volume: state?.volume ?? 80,
         activePlaylistId: state?.activePlaylistId || null,
         lastAudioError: state?.lastAudioError || null,
@@ -1347,6 +1413,10 @@ module.exports = {
     playCustomPlaylist,
     shuffleQueue,
     removeFromQueue,
+    clearQueue,
+    jumpToQueue,
+    cycleLoopMode,
+    setAudioFilter,
     hasYoutubeCookies,
     saveYoutubeCookies,
     pause,
