@@ -845,6 +845,8 @@ async function applyGuildPatch(guild, section, body, client, actor = null) {
             if (cleanUid) {
                 await guild.members.unban(cleanUid, `Web Dashboard (${actor || 'Admin'})`).catch(() => {});
             }
+        } else if (body.action === 'invites_reset' && typeof inviteTracker.resetGuild === 'function') {
+            inviteTracker.resetGuild(guildId);
         } else if (body.action === 'toggle_lockdown') {
             if (typeof lockdownStore.isLocked === 'function' && lockdownStore.isLocked(guildId)) {
                 await lockdownStore.unlockGuild(guild).catch(() => {});
