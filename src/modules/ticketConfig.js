@@ -283,7 +283,7 @@ function buildTicketPanel(guild, client, override = {}) {
             name: `${guild.name.toUpperCase()} • ${isEn ? 'TICKET DESK' : 'ESPACE SUPPORT'}`,
             iconURL: guild.iconURL({ dynamic: true }) || client?.user?.displayAvatarURL?.() || undefined
         })
-        .setTitle(conf.panelTitle || defaultTitle)
+        .setTitle((conf.panelTitle || defaultTitle).replace(/\{server\}/gi, guild.name).slice(0, 256))
         .setDescription(`${rawDesc}\n\n${DIVIDER}`)
         .addFields(
             {
@@ -298,9 +298,9 @@ function buildTicketPanel(guild, client, override = {}) {
             }
         )
         .setFooter({
-            text: conf.panelFooter || (isEn
+            text: (conf.panelFooter || (isEn
                 ? `ShieldGuard Tickets • Secure Support System`
-                : `ShieldGuard Tickets • Billetterie Sécurisée 24/7`),
+                : `ShieldGuard Tickets • Billetterie Sécurisée 24/7`)).replace(/\{server\}/gi, guild.name),
             iconURL: client?.user?.displayAvatarURL?.() || undefined
         })
         .setTimestamp();

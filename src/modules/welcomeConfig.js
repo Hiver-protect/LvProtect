@@ -50,6 +50,8 @@ function get(guildId) {
         cardBackgroundUrl: '',
         cardTheme: 'aurora',
         cardAccent: '#FFFFFF',
+        cardTitleColor: '#FFFFFF',
+        cardStyle: 'classic',
         cardOverlay: 42,
         leaveChannelId: null,
         leaveMessage: 'Au revoir **{username}**, bonne continuation !',
