@@ -240,11 +240,13 @@ async function playTrackInternal(state, track) {
             '-reconnect_streamed', '1',
             '-reconnect_delay_max', '5',
             '-i', streamUrl,
-            '-analyzeduration', '0',
-            '-loglevel', 'error',
-            '-f', 's16le',
+            '-vn',
+            '-c:a', 'libopus',
+            '-b:a', '128k',
             '-ar', '48000',
             '-ac', '2',
+            '-f', 'ogg',
+            '-loglevel', 'error',
             'pipe:1'
         ], { stdio: ['ignore', 'pipe', 'pipe'] });
 
@@ -258,12 +260,13 @@ async function playTrackInternal(state, track) {
 
         state.ffmpegProc = proc;
         const resource = createAudioResource(proc.stdout, {
-            inputType: StreamType.Raw,
+            inputType: StreamType.OggOpus,
             inlineVolume: true
         });
         resource.volume?.setVolume((state.volume ?? 80) / 100);
         state.resource = resource;
         state.player.play(resource);
+        console.log(`[MUSIC] ▶️ Lecture lancée (${state.guildId}): ${track.title} | conn=${state.connection.state.status} | player=${state.player.state.status}`);
     } catch (e) {
         console.error(`[MUSIC] FFmpeg pipeline error (${state.guildId}):`, e.message);
         const res = await fetch(streamUrl, { headers: { 'User-Agent': 'ShieldGuard-Music/6.0' } });
