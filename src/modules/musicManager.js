@@ -208,6 +208,17 @@ async function playTrackInternal(state, track) {
     state.current = track;
     state.paused = false;
 
+    if (track.ytUrl && playDl) {
+        try {
+            const st = await playDl.stream(track.ytUrl);
+            const resource = createAudioResource(st.stream, { inputType: st.type, inlineVolume: false });
+            state.player.play(resource);
+            return;
+        } catch (e) {
+            console.warn(`[MUSIC] play-dl stream fallback (${state.guildId}):`, e.message);
+        }
+    }
+
     const streamUrl = track.streamUrl || AUTO_PLAYLISTS.lofi.streamUrl;
     try {
         const proc = spawn(ffmpegBin, [
@@ -245,18 +256,71 @@ function detectSource(query) {
     return 'Auto-Search';
 }
 
-async function enqueueOrPlay(guild, voiceChannel, query, requestedBy = 'Admin') {
-    const state = getOrCreateSession(guild.id);
-    if (!state.connection && voiceChannel) {
-        await joinChannel(guild, voiceChannel, state.mode247);
-    }
-    if (!state.connection) throw new Error('Rejoignez un salon vocal ou utilisez /join d\'abord.');
+let playDl = null;
+try { playDl = require('play-dl'); } catch {}
 
+async function resolveSpotifyTitle(url) {
+    try {
+        const res = await fetch(`https://open.spotify.com/oembed?url=${encodeURIComponent(url)}`);
+        if (!res.ok) return null;
+        const data = await res.json();
+        return data?.title || null;
+    } catch { return null; }
+}
+
+async function resolvePlayableTrack(query, requestedBy) {
     const cleanQ = String(query || '').trim();
     const src = detectSource(cleanQ);
     const isDirectAudio = /^https?:\/\/.+\.(mp3|ogg|wav|aac)/i.test(cleanQ);
 
-    // Associe intelligemment un flux audio fiable si lien Spotify/YouTube/recherche texte
+    if (isDirectAudio) {
+        return {
+            id: `trk_${Date.now()}`,
+            title: cleanQ.slice(0, 100),
+            source: 'Stream',
+            streamUrl: cleanQ,
+            requestedBy: String(requestedBy || 'Admin').slice(0, 32),
+            addedAt: Date.now()
+        };
+    }
+
+    if (playDl) {
+        try {
+            let searchTerm = cleanQ;
+            let sourceLabel = src;
+            if (/spotify\.com/i.test(cleanQ)) {
+                const spTitle = await resolveSpotifyTitle(cleanQ);
+                if (spTitle) searchTerm = spTitle;
+                sourceLabel = 'Spotify → YT';
+            }
+            if (/youtube\.com|youtu\.be/i.test(searchTerm) && playDl.yt_validate(searchTerm) === 'video') {
+                const info = await playDl.video_basic_info(searchTerm).catch(() => null);
+                return {
+                    id: `yt_${Date.now()}`,
+                    title: info?.video_details?.title || searchTerm.slice(0, 100),
+                    source: 'YouTube',
+                    ytUrl: searchTerm,
+                    requestedBy: String(requestedBy || 'Admin').slice(0, 32),
+                    addedAt: Date.now()
+                };
+            }
+            const results = await playDl.search(searchTerm, { limit: 1, source: { youtube: 'video' } });
+            if (results && results[0]?.url) {
+                return {
+                    id: `yt_${Date.now()}`,
+                    title: results[0].title || searchTerm.slice(0, 100),
+                    source: sourceLabel === 'Auto-Search' ? 'YouTube' : sourceLabel,
+                    ytUrl: results[0].url,
+                    requestedBy: String(requestedBy || 'Admin').slice(0, 32),
+                    addedAt: Date.now()
+                };
+            }
+        } catch (e) {
+            console.warn('[MUSIC] play-dl fallback:', e.message);
+        }
+    }
+
+    // Fallback radio thématique fiable si play-dl indisponible
     let matchedPl = AUTO_PLAYLISTS.lofi;
     if (/rap|hip|drill|trap/i.test(cleanQ)) matchedPl = AUTO_PLAYLISTS.rap;
     else if (/phonk|gaming|bass|hard/i.test(cleanQ)) matchedPl = AUTO_PLAYLISTS.gaming;
@@ -264,14 +328,24 @@ async function enqueueOrPlay(guild, voiceChannel, query, requestedBy = 'Admin') 
     else if (/pop|hit|top|radio/i.test(cleanQ)) matchedPl = AUTO_PLAYLISTS.pop;
     else if (/night|sleep|relax|ambient/i.test(cleanQ)) matchedPl = AUTO_PLAYLISTS.night;
 
-    const track = {
+    return {
         id: `trk_${Date.now()}`,
         title: cleanQ.slice(0, 100),
         source: src,
-        streamUrl: isDirectAudio ? cleanQ : matchedPl.streamUrl,
+        streamUrl: matchedPl.streamUrl,
         requestedBy: String(requestedBy || 'Admin').slice(0, 32),
         addedAt: Date.now()
     };
+}
+
+async function enqueueOrPlay(guild, voiceChannel, query, requestedBy = 'Admin') {
+    const state = getOrCreateSession(guild.id);
+    if (!state.connection && voiceChannel) {
+        await joinChannel(guild, voiceChannel, state.mode247);
+    }
+    if (!state.connection) throw new Error('Rejoignez un salon vocal ou utilisez /join d\'abord.');
+
+    const track = await resolvePlayableTrack(query, requestedBy);
 
     if (!state.current) {
         await playTrackInternal(state, track);
