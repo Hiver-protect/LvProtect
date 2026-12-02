@@ -3,8 +3,26 @@
  * @description Moteur Musique & Radio 24/7 pour ShieldGuard (@discordjs/voice) avec 6 playlists automatiques, file d'attente et synchro Web Dashboard.
  */
 
+const fs = require('fs');
+const path = require('path');
 const { spawn } = require('child_process');
 const { Readable } = require('stream');
+const { atomicWriteJson } = require('./guildConfig');
+const MUSIC_247_PATH = path.join(process.cwd(), 'data', 'music_247.json');
+
+function load247Store() {
+    try {
+        if (!fs.existsSync(MUSIC_247_PATH)) return {};
+        return JSON.parse(fs.readFileSync(MUSIC_247_PATH, 'utf8') || '{}');
+    } catch { return {}; }
+}
+
+function save247Entry(guildId, entry) {
+    const store = load247Store();
+    if (!entry) delete store[guildId];
+    else store[guildId] = { ...(store[guildId] || {}), ...entry, updatedAt: Date.now() };
+    atomicWriteJson(MUSIC_247_PATH, store);
+}
 let ffmpegBin = 'ffmpeg';
 try {
     const ff = require('ffmpeg-static');
@@ -218,6 +236,9 @@ async function joinChannel(guild, voiceChannel, mode247 = true) {
     state.connection = connection;
     state.channelId = voiceChannel.id;
     state.channelName = voiceChannel.name;
+    if (state.mode247) {
+        save247Entry(guild.id, { channelId: voiceChannel.id, mode247: true, volume: state.volume ?? 80 });
+    }
     return getState(guild.id);
 }
 
@@ -398,6 +419,7 @@ async function startAutoPlaylist(guild, voiceChannel, playlistId, requestedBy = 
             addedAt: Date.now()
         }));
     state.loop = true;
+    save247Entry(guild.id, { channelId: state.channelId, mode247: true, playlistId: pl.id, volume: state.volume ?? 80 });
     await playTrackInternal(state, track);
     return { playlist: pl, state: getState(guild.id) };
 }
@@ -469,7 +491,31 @@ function leave(guildId) {
     state.connection = null;
     state.channelId = null;
     state.channelName = null;
+    save247Entry(guildId, null);
     return getState(guildId);
+}
+
+async function restore247Sessions(client) {
+    const store = load247Store();
+    let count = 0;
+    for (const [guildId, entry] of Object.entries(store)) {
+        if (!entry?.mode247 || !entry?.channelId) continue;
+        const guild = client.guilds.cache.get(guildId);
+        const vCh = guild?.channels.cache.get(entry.channelId);
+        if (!guild || !vCh || !vCh.isVoiceBased?.()) continue;
+        try {
+            const st = getOrCreateSession(guildId);
+            if (typeof entry.volume === 'number') st.volume = entry.volume;
+            await joinChannel(guild, vCh, true);
+            if (entry.playlistId && AUTO_PLAYLISTS[entry.playlistId]) {
+                await startAutoPlaylist(guild, vCh, entry.playlistId, 'Auto 24/7');
+            }
+            count++;
+        } catch (e) {
+            console.warn(`[MUSIC] Restore 24/7 failed (${guildId}):`, e.message);
+        }
+    }
+    if (count > 0) console.log(`[MUSIC] ♾️ ${count} session(s) vocale(s) 24/7 restaurée(s) automatiquement.`);
 }
 
 function getState(guildId) {
@@ -500,5 +546,6 @@ module.exports = {
     setVolume,
     toggle247,
     leave,
-    getState
+    getState,
+    restore247Sessions
 };
