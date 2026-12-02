@@ -845,11 +845,6 @@ async function applyGuildPatch(guild, section, body, client, actor = null) {
             if (cleanUid) {
                 await guild.members.unban(cleanUid, `Web Dashboard (${actor || 'Admin'})`).catch(() => {});
             }
-        } else if (body.action === 'publish_changelog') {
-            try {
-                const cl = require('./changelog');
-                await cl.postChangelogToChannel(client, true);
-            } catch { }
         } else if (body.action === 'toggle_lockdown') {
             if (typeof lockdownStore.isLocked === 'function' && lockdownStore.isLocked(guildId)) {
                 await lockdownStore.unlockGuild(guild).catch(() => {});
