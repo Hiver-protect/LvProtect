@@ -416,6 +416,10 @@ function buildGuildDashboardPayload(guild, client) {
             voiceXpPerMin: gConf.voiceXpPerMin || 12,
             msgXpMin: gConf.msgXpMin || 15,
             msgXpMax: gConf.msgXpMax || 25,
+            xpMultiplier: gConf.xpMultiplier || 1,
+            rankCardStyle: gConf.rankCardStyle || 'sapphire',
+            rankCardAccent: gConf.rankCardAccent || '',
+            rankCardBg: gConf.rankCardBg || '',
             afkVoiceChannelId: gConf.afkVoiceChannelId || guild.afkChannelId || null,
             discordAfkChannelId: guild.afkChannelId || null,
             discordAfkTimeout: guild.afkTimeout || 300,
@@ -578,6 +582,20 @@ async function applyGuildPatch(guild, section, body, client, actor = null) {
         }
         if (body.msgXpMax !== undefined) {
             updateConfig(guildId, 'msgXpMax', Math.max(1, Math.min(500, Math.round(Number(body.msgXpMax) || 25))));
+        }
+        if (body.xpMultiplier !== undefined) {
+            const m = Number(body.xpMultiplier);
+            if ([1, 1.5, 2, 3].includes(m)) updateConfig(guildId, 'xpMultiplier', m);
+        }
+        if (typeof body.rankCardStyle === 'string' && ['sapphire', 'crimson', 'gold', 'emerald', 'cyber', 'minimal'].includes(body.rankCardStyle)) {
+            updateConfig(guildId, 'rankCardStyle', body.rankCardStyle);
+        }
+        if (typeof body.rankCardAccent === 'string') {
+            updateConfig(guildId, 'rankCardAccent', /^#[0-9A-Fa-f]{6}$/.test(body.rankCardAccent) ? body.rankCardAccent : '');
+        }
+        if (typeof body.rankCardBg === 'string') {
+            const bg = body.rankCardBg.trim();
+            updateConfig(guildId, 'rankCardBg', /^https?:\/\//i.test(bg) ? bg.slice(0, 300) : '');
         }
         if (Object.prototype.hasOwnProperty.call(body, 'levelChannel')) {
             updateConfig(guildId, 'levelChannel', body.levelChannel || null);
@@ -881,6 +899,31 @@ async function applyGuildPatch(guild, section, body, client, actor = null) {
             });
         } else if (body.action === 'shop_remove_item' && body.itemId) {
             economyManager.removeShopItem(guildId, body.itemId);
+        } else if (body.action === 'shop_seed_starter') {
+            const starters = [
+                { emoji: '👑', name: 'Statut VIP', price: 1500, description: 'Accès privilégié & badge VIP sur le serveur' },
+                { emoji: '🎨', name: 'Couleur Custom', price: 750, description: 'Débloque une couleur de pseudo personnalisée' },
+                { emoji: '🎟️', name: 'Pass Giveaway x2', price: 500, description: 'Double vos chances lors des prochains giveaways' },
+                { emoji: '⚡', name: 'Boost Renommée', price: 1000, description: 'Mention spéciale dans le salon communautaire' }
+            ];
+            for (const it of starters) economyManager.addShopItem(guildId, it);
+        } else if (body.action === 'shop_publish_panel' && body.channelId) {
+            const targetCh = guild.channels.cache.get(body.channelId);
+            if (targetCh && targetCh.isTextBased()) {
+                const ecoCfg = economyManager.getEcoConfig(guildId);
+                const sym = ecoCfg.currencySymbol || '🪙';
+                const shop = economyManager.getShop(guildId);
+                const lines = shop.length
+                    ? shop.map((it, i) => `**${i + 1}. ${it.emoji || '🎁'} ${it.name}** — \`${Number(it.price || 0).toLocaleString()}\` ${sym}${it.roleId ? ` • <@&${it.roleId}>` : ''}${it.description ? `\n> *${it.description}*` : ''}`).join('\n\n')
+                    : '*Boutique en cours de préparation.*';
+                const embed = new EmbedBuilder()
+                    .setColor(0xF59E0B)
+                    .setTitle(`🛒 ${guild.name} • Boutique Officielle`)
+                    .setDescription(`${lines}\n\n💡 Utilisez \`/shop buy article:<nom>\` pour acheter instantanément !`)
+                    .setFooter({ text: `ShieldGuard Économie • ${ecoCfg.currencyName || 'ShieldCoins'}` })
+                    .setTimestamp();
+                await targetCh.send({ embeds: [embed] }).catch(() => {});
+            }
         } else if (body.action === 'level_reward_add' && body.level && body.roleId) {
             const lvl = Math.max(1, Math.min(200, Math.round(Number(body.level) || 1)));
             const role = guild.roles.cache.get(body.roleId);

@@ -190,8 +190,10 @@ module.exports = {
                     messages: profile.messages || 0,
                     voiceMinutes: profile.voiceMinutes || 0,
                     coins: (wallet.balance || 0) + (wallet.bank || 0),
-                    currencySymbol: ecoCfg.currencyName || 'Coins',
-                    guildName: guild.name
+                    guildName: guild.name,
+                    cardStyle: config.rankCardStyle || 'sapphire',
+                    accentColor: config.rankCardAccent || null,
+                    backgroundUrl: config.rankCardBg || ''
                 });
             } catch {}
 

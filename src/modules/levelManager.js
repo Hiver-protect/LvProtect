@@ -140,7 +140,8 @@ async function awardXp(guild, member, gained, client, { source = 'message', fall
     }
 
     const profile = all[guildId][userId];
-    const amt = Math.max(0, Math.round(Number(gained) || 0));
+    const mult = Math.max(1, Math.min(5, Number(config.xpMultiplier) || 1));
+    const amt = Math.max(0, Math.round((Number(gained) || 0) * mult));
     profile.xp = (profile.xp || 0) + amt;
     profile.totalXp = (profile.totalXp || 0) + amt;
     if (source === 'message') profile.messages = (profile.messages || 0) + 1;
