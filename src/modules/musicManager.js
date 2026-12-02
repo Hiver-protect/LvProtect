@@ -6,7 +6,7 @@
 const fs = require('fs');
 const path = require('path');
 const { spawn } = require('child_process');
-const { Readable } = require('stream');
+const { Readable, PassThrough } = require('stream');
 const { atomicWriteJson } = require('./guildConfig');
 const MUSIC_247_PATH = path.join(process.cwd(), 'data', 'music_247.json');
 
@@ -338,6 +338,53 @@ async function fetchIcyNowPlaying(streamUrl) {
     } catch { return null; }
 }
 
+let _ytdlpPath = null;
+let _ytdlpDownloading = null;
+async function ensureYtDlpBinary() {
+    if (_ytdlpPath && fs.existsSync(_ytdlpPath)) return _ytdlpPath;
+    if (_ytdlpDownloading) return _ytdlpDownloading;
+
+    _ytdlpDownloading = (async () => {
+        try {
+            const binDir = path.join(process.cwd(), 'data', 'bin');
+            if (!fs.existsSync(binDir)) fs.mkdirSync(binDir, { recursive: true });
+            const isWin = process.platform === 'win32';
+            const fileName = isWin ? 'yt-dlp.exe' : 'yt-dlp';
+            const dest = path.join(binDir, fileName);
+
+            if (fs.existsSync(dest) && fs.statSync(dest).size > 1_000_000) {
+                if (!isWin) { try { fs.chmodSync(dest, 0o755); } catch { } }
+                _ytdlpPath = dest;
+                return dest;
+            }
+
+            let dlUrl = 'https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp_linux';
+            if (isWin) dlUrl = 'https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp.exe';
+            else if (process.platform === 'linux' && process.arch === 'arm64') dlUrl = 'https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp_linux_aarch64';
+            else if (process.platform === 'darwin') dlUrl = 'https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp_macos';
+
+            console.log(`[MUSIC] ⬇️ Téléchargement du moteur yt-dlp officiel (${fileName})...`);
+            const res = await fetch(dlUrl);
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            const buf = Buffer.from(await res.arrayBuffer());
+            if (buf.length < 1_000_000) throw new Error('Binaire yt-dlp incomplet');
+            fs.writeFileSync(dest, buf);
+            if (!isWin) { try { fs.chmodSync(dest, 0o755); } catch { } }
+            _ytdlpPath = dest;
+            console.log(`[MUSIC] ✅ Moteur yt-dlp prêt (${Math.round(buf.length / 1024 / 1024)} MB) !`);
+            return dest;
+        } catch (e) {
+            console.warn('[MUSIC] Téléchargement yt-dlp échoué:', e.message);
+            return null;
+        } finally {
+            _ytdlpDownloading = null;
+        }
+    })();
+    return _ytdlpDownloading;
+}
+// Pré-charge le binaire yt-dlp au démarrage en arrière-plan
+setTimeout(() => { ensureYtDlpBinary().catch(() => { }); }, 3000).unref();
+
 let _ytdlModCache = undefined;
 async function loadYtdlModule() {
     if (_ytdlModCache !== undefined) return _ytdlModCache;
@@ -400,9 +447,20 @@ async function resolveSoundCloudFullTrack(searchTerm, requestedBy = 'Playlist') 
         });
 
         if (!fullCandidates.length) return null;
-        // Priorise les versions originales (évite remix / sped up / slowed / 8D / nightcore / karaoke)
-        const noiseRe = /\b(remix|sped\s*up|slowed|reverb|nightcore|8d|8-d|karaoke|instrumental|cover|mashup|edit)\b/i;
-        const picked = fullCandidates.find(tr => !noiseRe.test(tr.title || '')) || fullCandidates[0];
+        // Rejette strictement tout remix / sped up / slowed / 8D / nightcore / karaoke / cover
+        const noiseRe = /\b(remix|sped\s*up|slowed|reverb|nightcore|8d|8-d|karaoke|instrumental|cover|mashup|edit|bootleg|flip)\b/i;
+        const cleanCandidates = fullCandidates.filter(tr => !noiseRe.test(tr.title || ''));
+        if (!cleanCandidates.length) return null;
+
+        // Validation stricte : le titre/artiste SoundCloud DOIT correspondre aux mots-clés demandés
+        const norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9\s]/g, ' ');
+        const qTokens = norm(q).split(/\s+/).filter(w => w.length >= 3);
+        const picked = cleanCandidates.find(tr => {
+            const hay = norm(`${tr.title || ''} ${tr.user?.username || ''}`);
+            const hits = qTokens.filter(t => hay.includes(t)).length;
+            return hits >= Math.max(1, Math.ceil(qTokens.length * 0.6));
+        });
+        if (!picked) return null;
         const trans = picked.media?.transcodings || [];
         const tc = trans.find(t => t?.url && t.format?.protocol === 'progressive')
             || trans.find(t => t?.url && t.format?.protocol === 'hls');
@@ -439,10 +497,101 @@ function cleanupAudioPipeline(state) {
         try { state.streamAbort.abort(); } catch { }
         state.streamAbort = null;
     }
+    if (state.ytdlpProc) {
+        try { state.ytdlpProc.kill('SIGKILL'); } catch { }
+        state.ytdlpProc = null;
+    }
     if (state.ffmpegProc) {
         try { state.ffmpegProc.kill('SIGKILL'); } catch { }
         state.ffmpegProc = null;
     }
+}
+
+/**
+ * Diffuse la VRAIE musique officielle complète depuis YouTube via le binaire autonome yt-dlp -> ffmpeg PCM 48kHz Stéréo.
+ * Attend la première trame PCM (3840 octets) avant de démarrer pour garantir un son réel (jamais de boucle vide).
+ */
+async function spawnYtDlpPcmResource(state, targetUrlOrSearch, expectedToken = null) {
+    const bin = await ensureYtDlpBinary();
+    if (!bin) throw new Error('yt-dlp indisponible');
+    cleanupAudioPipeline(state);
+
+    const ytArgs = [
+        '--no-playlist',
+        '--no-warnings',
+        '--no-part',
+        '-f', 'bestaudio[ext=m4a]/bestaudio/best',
+        '--extractor-args', 'youtube:player_client=tv,web_safari,mweb,android_vr',
+        '-o', '-',
+        targetUrlOrSearch
+    ];
+    const ytdlpProc = spawn(bin, ytArgs, { stdio: ['ignore', 'pipe', 'pipe'] });
+    const ffProc = spawn(ffmpegBin, [
+        '-loglevel', 'error',
+        '-i', 'pipe:0',
+        '-vn',
+        '-f', 's16le',
+        '-ar', '48000',
+        '-ac', '2',
+        'pipe:1'
+    ], { stdio: ['pipe', 'pipe', 'pipe'] });
+
+    state.ytdlpProc = ytdlpProc;
+    state.ffmpegProc = ffProc;
+
+    let ytErr = '';
+    ytdlpProc.stderr.on('data', d => { ytErr += d.toString(); });
+    ytdlpProc.stdout.on('error', () => { });
+    ffProc.stdin.on('error', () => { });
+    ffProc.stdout.on('error', () => { });
+    ffProc.stderr.on('data', d => {
+        const msg = d.toString().trim();
+        if (msg) console.warn(`[MUSIC-FFMPEG] (${state.guildId}):`, msg.slice(0, 160));
+    });
+
+    ytdlpProc.stdout.pipe(ffProc.stdin);
+
+    const out = new PassThrough();
+    ffProc.stdout.pipe(out);
+
+    // Attend la première trame audio PCM réelle (max 12s) pour confirmer que YouTube diffuse bien la vraie musique
+    await new Promise((resolve, reject) => {
+        let settled = false;
+        let received = 0;
+        const finish = (err) => {
+            if (settled) return;
+            settled = true;
+            clearTimeout(timer);
+            ffProc.stdout.off('data', onData);
+            ytdlpProc.off('exit', onExit);
+            ffProc.off('exit', onExit);
+            if (err) {
+                cleanupAudioPipeline(state);
+                reject(err);
+            } else {
+                resolve();
+            }
+        };
+        const onData = (chunk) => {
+            if (expectedToken !== null && expectedToken !== state.playToken) return finish(new Error('Cancelled'));
+            received += chunk.length;
+            if (received >= 3840) finish(null);
+        };
+        const onExit = (code) => {
+            if (received < 3840) finish(new Error(ytErr.trim().split('\n')[0] || `yt-dlp exit ${code}`));
+        };
+        const timer = setTimeout(() => finish(new Error('yt-dlp timeout (12s)')), 12000);
+        ffProc.stdout.on('data', onData);
+        ytdlpProc.once('exit', onExit);
+        ffProc.once('exit', onExit);
+    });
+
+    const resource = createAudioResource(out, {
+        inputType: StreamType.Raw,
+        inlineVolume: true
+    });
+    resource.volume?.setVolume((state.volume ?? 80) / 100);
+    return resource;
 }
 
 /**
@@ -582,13 +731,14 @@ async function playTrackInternal(state, track, expectedToken = null) {
     state.lastPlayAt = Date.now();
 
     // Résolution paresseuse (pour les playlists YouTube/Spotify & Playlists Custom)
-    if (track.lazyQuery && !track.ytUrl && !track.streamUrl) {
+    if (track.lazyQuery && !track.ytUrl && !track.ytSearch && !track.streamUrl) {
         try {
             const resolved = await resolvePlayableTrack(track.lazyQuery, track.requestedBy || 'Playlist');
             if (token !== state.playToken) return;
             track.title = resolved.title || track.title;
             track.source = resolved.source || track.source;
             track.ytUrl = resolved.ytUrl || null;
+            track.ytSearch = resolved.ytSearch || null;
             track.streamUrl = resolved.streamUrl || null;
             if (resolved.artwork) track.artwork = resolved.artwork;
         } catch (e) {
@@ -597,28 +747,25 @@ async function playTrackInternal(state, track, expectedToken = null) {
     }
     if (token !== state.playToken) return;
 
-    if (track.ytUrl) {
+    // Moteur 1 (PRIORITAIRE — 100% compatible Node 18 & VPS) : Vraie musique officielle complète via yt-dlp -> FFmpeg 48kHz PCM
+    if (track.ytUrl || track.ytSearch) {
+        const target = track.ytUrl || `ytsearch1:${track.ytSearch}`;
         try {
-            const yMod = await loadYtdlModule();
-            if (!yMod) throw new Error('ytdl-core v5 indisponible sur ce Node');
-            const info = await yMod.ytdl.getInfo(track.ytUrl);
-            if (token !== state.playToken) return;
-            const fmt = yMod.chooseFormat(info.formats, { filter: { hasAudio: true, hasVideo: false } });
-            if (!fmt?.url) throw new Error('Aucun flux audio trouvé');
-            if (info.videoDetails?.title) track.title = info.videoDetails.title;
-
-            const resource = await spawnPcmResource(state, fmt.url, false, token);
+            const resource = await spawnYtDlpPcmResource(state, target, token);
             if (token !== state.playToken) { cleanupAudioPipeline(state); return; }
+            track.source = track.source && /Spotify/i.test(track.source) ? 'Spotify → YouTube HD' : 'YouTube HD';
             state.resource = resource;
             state.switching = false;
+            state.lastPlayAt = Date.now();
             state.player.play(resource);
-            console.log(`[MUSIC] ▶️ VRAIE Musique YouTube 48kHz (${state.guildId}): ${track.title} | bitrate=${fmt.audioBitrate}kbps`);
+            console.log(`[MUSIC] ▶️ VRAIE Musique Officielle YouTube (yt-dlp 48kHz) (${state.guildId}): ${track.title}`);
             return;
         } catch (e) {
-            console.warn(`[MUSIC] YouTube indisponible (${state.guildId}) [${track.title}]: ${e.message} → Bascule SoundCloud HD (chanson complète)`);
+            console.warn(`[MUSIC] yt-dlp indisponible (${state.guildId}) [${track.title}]: ${e.message} → Bascule SoundCloud/Deezer exact`);
             if (token !== state.playToken) return;
-            // Moteur 2 : SoundCloud HD COMPLÈTE (3-5 min, 160kbps HLS/MP3, 100% Node 18 & VPS)
-            const sc = await resolveSoundCloudFullTrack(track.lazyQuery || track.title, track.requestedBy);
+            const searchQ = track.lazyQuery || track.ytSearch || track.title;
+            // Moteur 2 : SoundCloud HD COMPLÈTE avec validation stricte artiste+titre (zéro remix/bootleg)
+            const sc = await resolveSoundCloudFullTrack(searchQ, track.requestedBy);
             if (token !== state.playToken) return;
             if (sc?.streamUrl) {
                 track.title = sc.title;
@@ -626,9 +773,10 @@ async function playTrackInternal(state, track, expectedToken = null) {
                 track.streamUrl = sc.streamUrl;
                 track.artwork = sc.artwork || track.artwork;
                 track.ytUrl = null;
+                track.ytSearch = null;
             } else {
-                // Moteur 3 (ultime secours) : Deezer HD
-                const dz = await resolveDeezerTrack(track.lazyQuery || track.title, track.requestedBy);
+                // Moteur 3 : Deezer HD officiel exact
+                const dz = await resolveDeezerTrack(searchQ, track.requestedBy);
                 if (token !== state.playToken) return;
                 if (dz?.streamUrl) {
                     track.title = dz.title;
@@ -636,6 +784,7 @@ async function playTrackInternal(state, track, expectedToken = null) {
                     track.streamUrl = dz.streamUrl;
                     track.artwork = dz.artwork || track.artwork;
                     track.ytUrl = null;
+                    track.ytSearch = null;
                 } else {
                     if (state.queue.length > 0) {
                         const next = state.queue.shift();
@@ -723,80 +872,39 @@ async function resolvePlayableTrack(query, requestedBy) {
     if (/spotify\.com/i.test(cleanQ)) {
         const spTitle = await resolveSpotifyTitle(cleanQ);
         if (spTitle) searchTerm = spTitle;
-        sourceLabel = 'Spotify → Audio';
+        sourceLabel = 'Spotify → YouTube HD';
     }
 
-    try {
-        const yMod = await loadYtdlModule();
-        if (/^(https?:\/\/)?(www\.|m\.)?(youtube\.com\/watch\?v=|youtu\.be\/)/i.test(searchTerm)) {
-            const info = yMod ? await yMod.ytdl.getBasicInfo(searchTerm).catch(() => null) : null;
-            return {
-                id: `yt_${Date.now()}`,
-                title: info?.videoDetails?.title || searchTerm.slice(0, 100),
-                source: 'YouTube',
-                ytUrl: searchTerm,
-                lazyQuery: info?.videoDetails?.title || searchTerm,
-                requestedBy: String(requestedBy || 'Admin').slice(0, 32),
-                addedAt: Date.now()
-            };
-        }
-        if (yMod) {
-            const resS = await yMod.ytdl.search(searchTerm, { limit: 1 }).catch(() => null);
-            let vid = resS?.items?.[0] || (Array.isArray(resS) ? resS[0] : null);
-            if (!vid?.url) {
-                const asciiTerm = searchTerm.normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
-                if (asciiTerm && asciiTerm !== searchTerm) {
-                    const res2 = await yMod.ytdl.search(asciiTerm, { limit: 1 }).catch(() => null);
-                    vid = res2?.items?.[0] || (Array.isArray(res2) ? res2[0] : null);
-                }
-            }
-            if (vid?.url) {
-                return {
-                    id: `yt_${Date.now()}`,
-                    title: vid.title || vid.name || searchTerm.slice(0, 100),
-                    source: sourceLabel === 'Auto-Search' ? 'YouTube' : sourceLabel,
-                    ytUrl: vid.url,
-                    lazyQuery: searchTerm,
-                    requestedBy: String(requestedBy || 'Admin').slice(0, 32),
-                    addedAt: Date.now()
-                };
-            }
-        }
-    } catch (e) {
-        console.warn('[MUSIC] ytdl-core search error:', e.message);
+    if (/^(https?:\/\/)?(www\.|m\.)?(youtube\.com\/watch\?v=|youtu\.be\/)/i.test(searchTerm)) {
+        return {
+            id: `yt_${Date.now()}`,
+            title: searchTerm.slice(0, 100),
+            source: 'YouTube HD',
+            ytUrl: searchTerm,
+            lazyQuery: searchTerm,
+            requestedBy: String(requestedBy || 'Admin').slice(0, 32),
+            addedAt: Date.now()
+        };
     }
 
-    // Moteur 2 (100% compatible Node 18 & IP VPS) : SoundCloud HD COMPLÈTE (3-5 min) !
-    const scTrack = await resolveSoundCloudFullTrack(searchTerm, requestedBy);
-    if (scTrack) return scTrack;
-
-    // Moteur 3 (secours ultime) : Deezer HD
-    const dzTrack = await resolveDeezerTrack(searchTerm, requestedBy);
-    if (dzTrack) return dzTrack;
-
-    // Moteur 3 : Recherche HTML native YouTube
+    // Retourne directement une recherche YouTube officielle pour yt-dlp (100% vraie chanson complète, 0 bootleg)
+    // Enrichit aussi avec la pochette d'album Deezer en non-bloquant si disponible !
+    let artwork = null;
     try {
-        const htmlRes = await fetch(`https://www.youtube.com/results?search_query=${encodeURIComponent(searchTerm)}`, {
-            headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36' }
-        }).catch(() => null);
-        if (htmlRes?.ok) {
-            const html = await htmlRes.text();
-            const m = html.match(/"videoId":"([a-zA-Z0-9_-]{11})"/);
-            if (m?.[1]) {
-                return {
-                    id: `yt_${Date.now()}`,
-                    title: searchTerm.slice(0, 100),
-                    source: sourceLabel === 'Auto-Search' ? 'YouTube' : sourceLabel,
-                    ytUrl: `https://www.youtube.com/watch?v=${m[1]}`,
-                    lazyQuery: searchTerm,
-                    requestedBy: String(requestedBy || 'Admin').slice(0, 32),
-                    addedAt: Date.now()
-                };
-            }
-        }
+        const dzMeta = await resolveDeezerTrack(searchTerm, requestedBy);
+        if (dzMeta?.artwork) artwork = dzMeta.artwork;
     } catch { }
 
-    throw new Error(`Impossible de trouver la musique "${cleanQ.slice(0, 60)}".`);
+    return {
+        id: `yt_${Date.now()}`,
+        title: searchTerm.slice(0, 110),
+        source: sourceLabel === 'Auto-Search' ? 'YouTube HD' : sourceLabel,
+        ytSearch: `${searchTerm} official audio`,
+        lazyQuery: searchTerm,
+        artwork,
+        requestedBy: String(requestedBy || 'Admin').slice(0, 32),
+        addedAt: Date.now()
+    };
 }
 
 async function enqueueOrPlay(guild, voiceChannel, query, requestedBy = 'Admin') {
