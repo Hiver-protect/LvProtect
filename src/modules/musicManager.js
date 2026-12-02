@@ -125,6 +125,8 @@ function getOrCreateSession(guildId) {
         });
         player.on(AudioPlayerStatus.Idle, () => {
             if (state.loop && state.current) {
+                // Cooldown 3s anti-spam si un flux coupe brutalement
+                if (Date.now() - (state.lastPlayAt || 0) < 3000) return;
                 playTrackInternal(state, state.current).catch(() => {});
                 return;
             }
@@ -227,12 +229,15 @@ async function playTrackInternal(state, track) {
     }
     state.current = track;
     state.paused = false;
+    state.lastPlayAt = Date.now();
 
     if (track.ytUrl && playDl) {
         try {
             const st = await playDl.stream(track.ytUrl);
             const resource = createAudioResource(st.stream, { inputType: st.type, inlineVolume: false });
+            state.resource = resource;
             state.player.play(resource);
+            console.log(`[MUSIC] ▶️ Lecture YouTube (${state.guildId}): ${track.title} | conn=${state.connection.state.status}`);
             return;
         } catch (e) {
             console.warn(`[MUSIC] play-dl stream fallback (${state.guildId}):`, e.message);
@@ -240,45 +245,20 @@ async function playTrackInternal(state, track) {
     }
 
     const streamUrl = track.streamUrl || AUTO_PLAYLISTS.lofi.streamUrl;
-    const vol = Math.max(0, Math.min(1.5, (state.volume ?? 80) / 100));
     try {
-        const proc = spawn(ffmpegBin, [
-            '-reconnect', '1',
-            '-reconnect_streamed', '1',
-            '-reconnect_delay_max', '5',
-            '-i', streamUrl,
-            '-vn',
-            '-filter:a', `volume=${vol.toFixed(2)}`,
-            '-c:a', 'libopus',
-            '-b:a', '128k',
-            '-ar', '48000',
-            '-ac', '2',
-            '-f', 'ogg',
-            '-loglevel', 'error',
-            'pipe:1'
-        ], { stdio: ['ignore', 'pipe', 'pipe'] });
-
-        proc.stderr.on('data', (chunk) => {
-            const msg = chunk.toString().trim();
-            if (msg) console.error(`[MUSIC] ffmpeg stderr (${state.guildId}):`, msg.slice(0, 200));
+        const res = await fetch(streamUrl, { headers: { 'User-Agent': 'ShieldGuard-Music/6.0' } });
+        if (!res.ok || !res.body) throw new Error(`HTTP ${res.status}`);
+        const nodeStream = Readable.fromWeb(res.body);
+        const resource = createAudioResource(nodeStream, {
+            inputType: StreamType.Arbitrary,
+            inlineVolume: true
         });
-        proc.on('error', (err) => {
-            console.error(`[MUSIC] ffmpeg spawn error (${state.guildId}):`, err.message);
-        });
-
-        state.ffmpegProc = proc;
-        const resource = createAudioResource(proc.stdout, {
-            inputType: StreamType.OggOpus,
-            inlineVolume: false
-        });
+        resource.volume?.setVolume((state.volume ?? 80) / 100);
         state.resource = resource;
         state.player.play(resource);
-        console.log(`[MUSIC] ▶️ Lecture directe OggOpus (${state.guildId}): ${track.title} | conn=${state.connection.state.status} | player=${state.player.state.status}`);
+        console.log(`[MUSIC] ▶️ Lecture Radio (${state.guildId}): ${track.title} | conn=${state.connection.state.status} | player=${state.player.state.status}`);
     } catch (e) {
-        console.error(`[MUSIC] FFmpeg pipeline error (${state.guildId}):`, e.message);
-        const res = await fetch(streamUrl, { headers: { 'User-Agent': 'ShieldGuard-Music/6.0' } });
-        const resource = createAudioResource(Readable.fromWeb(res.body), { inputType: StreamType.Arbitrary, inlineVolume: false });
-        state.player.play(resource);
+        console.error(`[MUSIC] Stream error (${state.guildId}):`, e.message);
     }
 }
 
