@@ -64,7 +64,16 @@ async function pushToRender(client) {
             try {
                 const j = cmd.data?.toJSON?.();
                 if (!j?.name) continue;
-                const subs = (j.options || []).filter(o => o.type === 1).map(o => ({ name: o.name, description: o.description }));
+                const subs = [];
+                for (const o of (j.options || [])) {
+                    if (o.type === 1) {
+                        subs.push({ name: o.name, description: o.description || '' });
+                    } else if (o.type === 2 && Array.isArray(o.options)) {
+                        for (const sub of o.options) {
+                            if (sub.type === 1) subs.push({ name: `${o.name} ${sub.name}`, description: sub.description || '' });
+                        }
+                    }
+                }
                 commandsList.push({
                     name: j.name,
                     description: j.description || '',
