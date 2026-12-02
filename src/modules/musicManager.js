@@ -52,8 +52,97 @@ try {
 let depReportLogged = false;
 
 const { EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle } = require('discord.js');
-const { AUTO_PLAYLISTS, loadLiveRadioCatalog } = require('./musicPlaylists');
-loadLiveRadioCatalog().catch(() => {});
+const { AUTO_PLAYLISTS } = require('./musicPlaylists');
+const CUSTOM_PLAYLISTS_PATH = path.join(process.cwd(), 'data', 'custom_playlists.json');
+let customPlaylistsCache = null;
+
+function loadCustomPlaylistsStore() {
+    if (customPlaylistsCache !== null) return customPlaylistsCache;
+    try {
+        if (!fs.existsSync(CUSTOM_PLAYLISTS_PATH)) {
+            atomicWriteJson(CUSTOM_PLAYLISTS_PATH, {});
+            customPlaylistsCache = {};
+            return customPlaylistsCache;
+        }
+        customPlaylistsCache = JSON.parse(fs.readFileSync(CUSTOM_PLAYLISTS_PATH, 'utf8') || '{}');
+        return customPlaylistsCache;
+    } catch {
+        customPlaylistsCache = {};
+        return customPlaylistsCache;
+    }
+}
+
+function saveCustomPlaylistsStore(data) {
+    customPlaylistsCache = data;
+    try { atomicWriteJson(CUSTOM_PLAYLISTS_PATH, data); } catch {}
+}
+
+function getCustomPlaylists(guildId) {
+    const all = loadCustomPlaylistsStore();
+    return Array.isArray(all[guildId]) ? all[guildId] : [];
+}
+
+function createCustomPlaylist(guildId, { name, emoji = '🎵', genre = 'Custom', tracks = [], createdBy = 'Admin' } = {}) {
+    const all = loadCustomPlaylistsStore();
+    const list = Array.isArray(all[guildId]) ? [...all[guildId]] : [];
+    if (list.length >= 25) return { ok: false, error: 'Maximum 25 playlists custom par serveur.' };
+    const cleanName = String(name || 'Ma Playlist').trim().slice(0, 48);
+    if (!cleanName) return { ok: false, error: 'Nom requis.' };
+    const cleanTracks = (Array.isArray(tracks) ? tracks : [])
+        .map(t => String(t || '').trim().slice(0, 220))
+        .filter(Boolean)
+        .slice(0, 30);
+    const pl = {
+        id: `cpl_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
+        name: cleanName,
+        emoji: String(emoji || '🎵').trim().slice(0, 6) || '🎵',
+        genre: String(genre || 'Custom').trim().slice(0, 32) || 'Custom',
+        tracks: cleanTracks,
+        createdBy: String(createdBy || 'Admin').slice(0, 32),
+        createdAt: Date.now()
+    };
+    list.push(pl);
+    all[guildId] = list;
+    saveCustomPlaylistsStore(all);
+    return { ok: true, playlist: pl, list };
+}
+
+function addTrackToCustomPlaylist(guildId, playlistId, trackQuery) {
+    const all = loadCustomPlaylistsStore();
+    const list = Array.isArray(all[guildId]) ? [...all[guildId]] : [];
+    const pl = list.find(p => p.id === playlistId);
+    if (!pl) return { ok: false, error: 'Playlist introuvable.' };
+    const clean = String(trackQuery || '').trim().slice(0, 220);
+    if (!clean) return { ok: false, error: 'Titre ou lien vide.' };
+    if (!Array.isArray(pl.tracks)) pl.tracks = [];
+    if (pl.tracks.length >= 30) return { ok: false, error: 'Maximum 30 titres par playlist.' };
+    pl.tracks.push(clean);
+    all[guildId] = list;
+    saveCustomPlaylistsStore(all);
+    return { ok: true, playlist: pl };
+}
+
+function removeTrackFromCustomPlaylist(guildId, playlistId, index) {
+    const all = loadCustomPlaylistsStore();
+    const list = Array.isArray(all[guildId]) ? [...all[guildId]] : [];
+    const pl = list.find(p => p.id === playlistId);
+    if (!pl || !Array.isArray(pl.tracks)) return { ok: false, error: 'Playlist introuvable.' };
+    const idx = Number(index);
+    if (idx >= 0 && idx < pl.tracks.length) {
+        pl.tracks.splice(idx, 1);
+        all[guildId] = list;
+        saveCustomPlaylistsStore(all);
+    }
+    return { ok: true, playlist: pl };
+}
+
+function deleteCustomPlaylist(guildId, playlistId) {
+    const all = loadCustomPlaylistsStore();
+    const list = Array.isArray(all[guildId]) ? all[guildId].filter(p => p.id !== playlistId) : [];
+    all[guildId] = list;
+    saveCustomPlaylistsStore(all);
+    return { ok: true, list };
+}
 
 const sessions = new Map(); // guildId -> { connection, player, channelId, channelName, mode247, loop, paused, current, queue }
 
@@ -219,6 +308,17 @@ async function playTrackInternal(state, track) {
     state.paused = false;
     state.lastPlayAt = Date.now();
 
+    // Résolution paresseuse (pour les playlists YouTube/Spotify & Playlists Custom)
+    if (track.lazyQuery && !track.ytUrl && !track.streamUrl) {
+        try {
+            const resolved = await resolvePlayableTrack(track.lazyQuery, track.requestedBy || 'Playlist');
+            track.title = resolved.title || track.title;
+            track.source = resolved.source || track.source;
+            track.ytUrl = resolved.ytUrl || null;
+            track.streamUrl = resolved.streamUrl || null;
+        } catch {}
+    }
+
     if (track.ytUrl && playDl) {
         try {
             const st = await playDl.stream(track.ytUrl);
@@ -371,6 +471,23 @@ async function startAutoPlaylist(guild, voiceChannel, playlistId, requestedBy = 
     }
     if (!state.connection) throw new Error('Sélectionnez un salon vocal ou utilisez /join d\'abord.');
 
+    if (pl.kind === 'music' && Array.isArray(pl.tracks) && pl.tracks.length > 0) {
+        const firstTrack = await resolvePlayableTrack(pl.tracks[0], `${requestedBy || 'Dashboard'} • ${pl.name}`);
+        state.queue = pl.tracks.slice(1).map((q, idx) => ({
+            id: `plq_${pl.id}_${idx}_${Date.now()}`,
+            title: q,
+            source: detectSource(q) === 'Auto-Search' ? 'YouTube / Spotify' : detectSource(q),
+            lazyQuery: q,
+            requestedBy: pl.name.slice(0, 32),
+            addedAt: Date.now()
+        }));
+        state.loop = true;
+        save247Entry(guild.id, { channelId: state.channelId, mode247: true, playlistId: pl.id, volume: state.volume ?? 80 });
+        await playTrackInternal(state, firstTrack);
+        syncVoicePanel(guild).catch(() => {});
+        return { playlist: pl, state: getState(guild.id) };
+    }
+
     const track = {
         id: `pl_${pl.id}_${Date.now()}`,
         title: pl.name,
@@ -379,9 +496,8 @@ async function startAutoPlaylist(guild, voiceChannel, playlistId, requestedBy = 
         requestedBy: String(requestedBy || 'Admin').slice(0, 32),
         addedAt: Date.now()
     };
-    // Remplit la file avec la rotation des autres flux pour pouvoir utiliser Skip librement
     state.queue = Object.values(AUTO_PLAYLISTS)
-        .filter(x => x.id !== pl.id)
+        .filter(x => x.kind === 'radio' && x.id !== pl.id)
         .slice(0, 5)
         .map(x => ({
             id: `rot_${x.id}_${Date.now()}`,
@@ -394,6 +510,33 @@ async function startAutoPlaylist(guild, voiceChannel, playlistId, requestedBy = 
     state.loop = true;
     save247Entry(guild.id, { channelId: state.channelId, mode247: true, playlistId: pl.id, volume: state.volume ?? 80 });
     await playTrackInternal(state, track);
+    syncVoicePanel(guild).catch(() => {});
+    return { playlist: pl, state: getState(guild.id) };
+}
+
+async function playCustomPlaylist(guild, voiceChannel, playlistId, requestedBy = 'Admin') {
+    const list = getCustomPlaylists(guild.id);
+    const pl = list.find(p => p.id === playlistId);
+    if (!pl || !Array.isArray(pl.tracks) || pl.tracks.length === 0) {
+        throw new Error('Playlist custom vide ou introuvable.');
+    }
+    const state = getOrCreateSession(guild.id);
+    if (voiceChannel) {
+        await joinChannel(guild, voiceChannel, state.mode247);
+    }
+    if (!state.connection) throw new Error('Sélectionnez un salon vocal d\'abord.');
+
+    const firstTrack = await resolvePlayableTrack(pl.tracks[0], `${requestedBy} • ${pl.name}`);
+    state.queue = pl.tracks.slice(1).map((q, idx) => ({
+        id: `cplq_${pl.id}_${idx}_${Date.now()}`,
+        title: q,
+        source: detectSource(q) === 'Auto-Search' ? 'Playlist Custom' : detectSource(q),
+        lazyQuery: q,
+        requestedBy: `${pl.emoji || '🎵'} ${pl.name}`.slice(0, 32),
+        addedAt: Date.now()
+    }));
+    state.loop = true;
+    await playTrackInternal(state, firstTrack);
     syncVoicePanel(guild).catch(() => {});
     return { playlist: pl, state: getState(guild.id) };
 }
@@ -566,7 +709,16 @@ function getState(guildId) {
         volume: state?.volume ?? 80,
         current: state?.current || null,
         queue: (state?.queue || []).slice(0, 15),
-        playlists: Object.values(AUTO_PLAYLISTS).map(({ id, name, genre, cat, lang }) => ({ id, name, genre, cat: cat || 'pop', lang: lang || 'en' }))
+        customPlaylists: getCustomPlaylists(guildId),
+        playlists: Object.values(AUTO_PLAYLISTS).map(({ id, name, genre, cat, lang, kind, tracks }) => ({
+            id,
+            name,
+            genre,
+            cat: cat || 'pop',
+            lang: lang || 'en',
+            kind: kind || 'radio',
+            trackCount: Array.isArray(tracks) ? tracks.length : 0
+        }))
     };
 }
 
@@ -575,6 +727,12 @@ module.exports = {
     joinChannel,
     enqueueOrPlay,
     startAutoPlaylist,
+    getCustomPlaylists,
+    createCustomPlaylist,
+    addTrackToCustomPlaylist,
+    removeTrackFromCustomPlaylist,
+    deleteCustomPlaylist,
+    playCustomPlaylist,
     pause,
     resume,
     skip,

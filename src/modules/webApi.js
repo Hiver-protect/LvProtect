@@ -975,6 +975,23 @@ async function applyGuildPatch(guild, section, body, client, actor = null) {
         } else if (body.action === 'music_playlist' && body.playlistId) {
             const vCh = body.channelId ? guild.channels.cache.get(body.channelId) : null;
             await musicManager.startAutoPlaylist(guild, vCh, body.playlistId, actor || 'Dashboard').catch(() => {});
+        } else if (body.action === 'music_custom_create') {
+            musicManager.createCustomPlaylist(guildId, {
+                name: body.name,
+                emoji: body.emoji || '🎵',
+                genre: body.genre || 'Custom',
+                tracks: Array.isArray(body.tracks) ? body.tracks : [],
+                createdBy: actor || 'Dashboard'
+            });
+        } else if (body.action === 'music_custom_add_track' && body.playlistId && body.track) {
+            musicManager.addTrackToCustomPlaylist(guildId, body.playlistId, body.track);
+        } else if (body.action === 'music_custom_remove_track' && body.playlistId) {
+            musicManager.removeTrackFromCustomPlaylist(guildId, body.playlistId, body.index);
+        } else if (body.action === 'music_custom_delete' && body.playlistId) {
+            musicManager.deleteCustomPlaylist(guildId, body.playlistId);
+        } else if (body.action === 'music_custom_play' && body.playlistId) {
+            const vCh = body.channelId ? guild.channels.cache.get(body.channelId) : null;
+            await musicManager.playCustomPlaylist(guild, vCh, body.playlistId, actor || 'Dashboard').catch(() => {});
         } else if (body.action === 'music_pause') {
             musicManager.pause(guildId);
         } else if (body.action === 'music_resume') {

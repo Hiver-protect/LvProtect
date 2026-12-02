@@ -1,40 +1,20 @@
 /**
  * @file musicPlaylists.js
- * @description Catalogue complet de 105 Playlists Auto & Radios Live 24/7 (Québécois, Français, Anglais, Country, Rap, Electro, Gaming, Rock, Pop, Chill).
+ * @description Catalogue Studio Musique V4 : 36 Playlists YouTube & Spotify multi-genres + Sélection Top 20 Radios Live 24/7.
  */
 
 const STREAM_POOL = {
     nrj: 'https://scdn.nrjaudio.fm/adwz2/fr/30001/mp3_128.mp3',
     skyrock: 'https://icecast.skyrock.net/s/natio_mp3_128k',
     fun: 'https://icecast.radiofrance.fr/fipelectro-midfi.mp3',
-    cherie: 'https://icecast.radiofrance.fr/fippop-midfi.mp3',
     rfm: 'https://stream.rfm.fr/rfm.mp3',
-    rtl2: 'https://icecast.radiofrance.fr/fiprock-midfi.mp3',
-    nostalgie: 'https://icecast.radiofrance.fr/fipgroove-midfi.mp3',
     mouv: 'https://icecast.radiofrance.fr/mouv-midfi.mp3',
-    europe2: 'https://icecast.radiofrance.fr/fip-midfi.mp3',
     fip: 'https://icecast.radiofrance.fr/fip-midfi.mp3',
     fipRock: 'https://icecast.radiofrance.fr/fiprock-midfi.mp3',
     fipJazz: 'https://icecast.radiofrance.fr/fipjazz-midfi.mp3',
     fipElectro: 'https://icecast.radiofrance.fr/fipelectro-midfi.mp3',
-    fipGroove: 'https://icecast.radiofrance.fr/fipgroove-midfi.mp3',
     fipPop: 'https://icecast.radiofrance.fr/fippop-midfi.mp3',
     fipHiphop: 'https://icecast.radiofrance.fr/fiphiphop-midfi.mp3',
-    fipWorld: 'https://icecast.radiofrance.fr/fipworld-midfi.mp3',
-    ilr1: 'https://streams.ilovemusic.de/iloveradio1.mp3',
-    ilr2: 'https://streams.ilovemusic.de/iloveradio2.mp3',
-    ilr3: 'https://streams.ilovemusic.de/iloveradio3.mp3',
-    ilr6: 'https://streams.ilovemusic.de/iloveradio6.mp3',
-    ilr7: 'https://streams.ilovemusic.de/iloveradio7.mp3',
-    ilr10: 'https://streams.ilovemusic.de/iloveradio10.mp3',
-    ilr13: 'https://streams.ilovemusic.de/iloveradio13.mp3',
-    ilr15: 'https://streams.ilovemusic.de/iloveradio15.mp3',
-    ilr16: 'https://streams.ilovemusic.de/iloveradio16.mp3',
-    ilr17: 'https://streams.ilovemusic.de/iloveradio17.mp3',
-    ilr19: 'https://streams.ilovemusic.de/iloveradio19.mp3',
-    ilr21: 'https://streams.ilovemusic.de/iloveradio21.mp3',
-    ilr104: 'https://streams.ilovemusic.de/iloveradio104.mp3',
-    // Vrais flux Québec (Canada) & US Country authentiques
     qcChoi: 'http://icecast-choi.rncm.ca/choi.aac',
     qcCfyx: 'http://stream.statsradio.com:8048/stream',
     qcPunk: 'https://stream.radio.co/s904013bb1/listen',
@@ -42,178 +22,231 @@ const STREAM_POOL = {
     usCtryHwy: 'https://listen.181fm.com/181-highway_128k.mp3',
     usCtryKick: 'https://listen.181fm.com/181-kickincountry_128k.mp3',
     usCtry90s: 'https://listen.181fm.com/181-90scountry_128k.mp3',
-    usCtryOutlaw: 'https://r.bgp.rodeo/listen/outlaw/radio.mp3',
-    ilr109: 'https://streams.ilovemusic.de/iloveradio109.mp3'
+    ilr1: 'https://streams.ilovemusic.de/iloveradio1.mp3',
+    ilr2: 'https://streams.ilovemusic.de/iloveradio2.mp3'
 };
 
-const RAW_LIST = [
-    // === 🍁 QUÉBÉCOIS (15 — Vrais flux Québec / Canada) ===
-    ['qc_hits', '🍁 CFYX 93.3 Rimouski (QC)', 'QC • Hits & Pop Québec', 'qc', 'fr', STREAM_POOL.qcCfyx],
-    ['qc_franco', '🍁 CHOI 98.1 Radio X (Québec)', 'QC • Québec Live', 'qc', 'fr', STREAM_POOL.qcChoi],
-    ['qc_rap', '🍁 Rap Québ & Franco', 'QC • Rap / Urbain', 'qc', 'fr', STREAM_POOL.mouv],
-    ['qc_country', '🍁 Country Québécois & US', 'QC • Country / Folk', 'qc', 'fr', STREAM_POOL.usCtryHwy],
-    ['qc_rock', '🍁 Punk & Rock Canada (QC)', 'QC • Rock / Punk', 'qc', 'fr', STREAM_POOL.qcPunk],
-    ['qc_party', '🍁 Party Montréal 24/7', 'QC • Dance & Club', 'qc', 'fr', STREAM_POOL.qcCfyx],
-    ['qc_detente', '🍁 Canada At Large (QC)', 'QC • Détente & Hits', 'qc', 'fr', STREAM_POOL.qcCan],
-    ['qc_8090', '🍁 Rétro 80s-90s Québec', 'QC • Souvenirs', 'qc', 'fr', STREAM_POOL.qcCan],
-    ['qc_nouveau', '🍁 Nouveautés Québec', 'QC • New Releases QC', 'qc', 'fr', STREAM_POOL.qcCfyx],
-    ['qc_route', '🍁 Route 132 & Country QC', 'QC • Country Road', 'qc', 'fr', STREAM_POOL.usCtryKick],
-    ['qc_chalet', '🍁 Chalet & Feu de Camp QC', 'QC • Folk / Country', 'qc', 'fr', STREAM_POOL.usCtry90s],
-    ['qc_hiver', '🍁 Soirée d\'Hiver QC', 'QC • Jazz & Détente', 'qc', 'fr', STREAM_POOL.fipJazz],
-    ['qc_gym', '🍁 Workout & Rock QC', 'QC • Énergie', 'qc', 'fr', STREAM_POOL.qcChoi],
-    ['qc_gaming', '🍁 Gaming Québec 24/7', 'QC • Bass & Electro', 'qc', 'fr', STREAM_POOL.fipElectro],
-    ['qc_classique', '🍁 Grands Classiques QC', 'QC • Intemporels', 'qc', 'fr', STREAM_POOL.qcCan],
+// ==========================================
+// 🎵 36 PLAYLISTS CURATED YOUTUBE & SPOTIFY (TOUS GENRES)
+// ==========================================
+const CURATED_MUSIC_PLAYLISTS = [
+    // 🍁 QUÉBEC
+    {
+        id: 'yt_qc_rap', name: '🍁 Rap Québécois Hits', genre: 'YouTube / Spotify • Rap QC', cat: 'qc', lang: 'fr',
+        tracks: ['Loud Toutes les femmes savent danser', 'FouKi Gayé', 'Souldia Survivant', 'Enima De la rue', 'Koriass Cinq à sept', 'Alaclair Ensemble Ça que c\'tait', 'Lost & White-B', 'Rymz & Farfadet']
+    },
+    {
+        id: 'yt_qc_classics', name: '🍁 Grands Classiques Québec', genre: 'YouTube / Spotify • Franco QC', cat: 'qc', lang: 'fr',
+        tracks: ['Les Cowboys Fringants Les étoiles filantes', 'Les Cowboys Fringants Toune d\'automne', 'Jean Leloup 1990', 'Les Colocs La rue principale', 'Daniel Bélanger Rêver mieux', 'Harmonium Pour un instant', 'Salebarbes Gin à l\'eau salée']
+    },
+    {
+        id: 'yt_qc_pop', name: '🍁 Pop & Nouveautés Québec', genre: 'YouTube / Spotify • Pop QC', cat: 'qc', lang: 'fr',
+        tracks: ['Charlotte Cardin Confetti', 'Charlotte Cardin Feel Good', 'Roxane Bruneau Des p\'tits bouts de toi', 'Jay Scøtt Copilote', '2Frères Nous autres', 'Kain Embarque ma belle', 'Marc Dupré Nous sommes les mêmes']
+    },
+    {
+        id: 'yt_qc_party', name: '🍁 Party & Chalet Québec', genre: 'YouTube / Spotify • Party QC', cat: 'qc', lang: 'fr',
+        tracks: ['Les Trois Accords Hawaiienne', 'Bleu Jeans Bleu Coton Ouaté', 'Les Cowboys Fringants L\'Amérique pleure', 'Éric Lapointe N\'importe quoi', 'Offenbach Ayoye', 'Bob Bissonnette Mettre du tape su\' ma palette']
+    },
 
-    // === 🇫🇷 FRANÇAIS (25) ===
-    ['nrj', '🇫🇷 NRJ Hits Live', 'FR • Hits & Pop', 'fr', 'fr', STREAM_POOL.nrj],
-    ['skyrock', '🇫🇷 Skyrock Rap FR', 'FR • Rap Français', 'fr', 'fr', STREAM_POOL.skyrock],
-    ['funradio', '🇫🇷 Fun Radio Electro', 'FR • Dance & Club', 'fr', 'fr', STREAM_POOL.fun],
-    ['cheriefm', '🇫🇷 Chérie FM Pop FR', 'FR • Variété & Pop', 'fr', 'fr', STREAM_POOL.cherie],
-    ['rfm', '🇫🇷 RFM Classics FR', 'FR • Classiques & Pop', 'fr', 'fr', STREAM_POOL.rfm],
-    ['rtl2', '🇫🇷 RTL2 Pop-Rock FR', 'FR • Pop-Rock', 'fr', 'fr', STREAM_POOL.rtl2],
-    ['nostalgie', '🇫🇷 Nostalgie 80s-90s FR', 'FR • Classiques 80/90', 'fr', 'fr', STREAM_POOL.nostalgie],
-    ['mouv', '🇫🇷 Mouv\' Rap & R&B FR', 'FR • Rap & Urbain', 'fr', 'fr', STREAM_POOL.mouv],
-    ['europe2', '🇫🇷 Europe 2 Pop FR', 'FR • Pop & Nouveautés', 'fr', 'fr', STREAM_POOL.europe2],
-    ['fip_main', '🇫🇷 FIP Éclectique Live', 'FR • Culture & Groove', 'fr', 'fr', STREAM_POOL.fip],
-    ['fip_rock', '🇫🇷 FIP Rock Live', 'FR • Rock & Indie', 'fr', 'fr', STREAM_POOL.fipRock],
-    ['fip_jazz', '🇫🇷 FIP Jazz Live', 'FR • Jazz & Lounge', 'fr', 'fr', STREAM_POOL.fipJazz],
-    ['fip_electro', '🇫🇷 FIP Électro Live', 'FR • Electro & Deep', 'fr', 'fr', STREAM_POOL.fipElectro],
-    ['fip_groove', '🇫🇷 FIP Groove Live', 'FR • Funk & Soul', 'fr', 'fr', STREAM_POOL.fipGroove],
-    ['fip_pop', '🇫🇷 FIP Pop Live', 'FR • Pop Française', 'fr', 'fr', STREAM_POOL.fipPop],
-    ['fip_hiphop', '🇫🇷 FIP Hip-Hop Live', 'FR • Hip-Hop & Rap', 'fr', 'fr', STREAM_POOL.fipHiphop],
-    ['fip_world', '🇫🇷 FIP Monde Live', 'FR • Musiques du Monde', 'fr', 'fr', STREAM_POOL.fipWorld],
-    ['fr_rap_new', '🇫🇷 Rap FR Nouveautés', 'FR • Drill & Trap FR', 'fr', 'fr', STREAM_POOL.skyrock],
-    ['fr_rap_old', '🇫🇷 Rap FR Classiques', 'FR • Old School 90/00', 'fr', 'fr', STREAM_POOL.mouv],
-    ['fr_club', '🇫🇷 Soirée Club FR', 'FR • DJ Mix 24/7', 'fr', 'fr', STREAM_POOL.fun],
-    ['fr_chill', '🇫🇷 Chill & Café Paris', 'FR • Détente FR', 'fr', 'fr', STREAM_POOL.fip],
-    ['fr_love', '🇫🇷 Love & Slows FR', 'FR • Romantique', 'fr', 'fr', STREAM_POOL.cherie],
-    ['fr_sport', '🇫🇷 Sport & Motivation FR', 'FR • Cardio Hits', 'fr', 'fr', STREAM_POOL.nrj],
-    ['fr_2000', '🇫🇷 Années 2000 FR', 'FR • Hits 2000s', 'fr', 'fr', STREAM_POOL.europe2],
-    ['fr_variete', '🇫🇷 Variété Française', 'FR • Chanson FR', 'fr', 'fr', STREAM_POOL.nostalgie],
+    // 🔥 RAP FR / DRILL / URBAIN
+    {
+        id: 'yt_rap_fr_top', name: '🇫🇷 Top Rap Français 2026', genre: 'Spotify / YouTube • Rap FR', cat: 'rap', lang: 'fr',
+        tracks: ['Ninho Jefe', 'SDM Bolide Allemand', 'Tiakola Gasolina', 'Gazo Die', 'Werenoi Laboratoire', 'Jul Bande Organisée', 'Hamza Fade Up', 'PLK Demain']
+    },
+    {
+        id: 'yt_rap_fr_chill', name: '🇫🇷 Rap FR Cloud & Mélodique', genre: 'Spotify / YouTube • Melodic FR', cat: 'rap', lang: 'fr',
+        tracks: ['PNL Au DD', 'Damso Macarena', 'Nekfeu On verra', 'Lomepal Yeux disent', 'Laylow Trinityville', 'Orelsan La quête', 'Josman J\'aime bien']
+    },
+    {
+        id: 'yt_rap_fr_drill', name: '🇫🇷 Drill & Trap Énervé FR', genre: 'Spotify / YouTube • Drill FR', cat: 'rap', lang: 'fr',
+        tracks: ['Gazo Drill FR 4', 'Freeze Corleone Shavkat', 'Ziak Fixette', 'Kaaris Zoo', 'Niska Réseaux', 'Koba LaD Train de vie', '1PLIKÉ140']
+    },
+    {
+        id: 'yt_rap_us_top', name: '🇺🇸 US Rap & Trap Bangers', genre: 'Spotify / YouTube • Rap US', cat: 'rap', lang: 'en',
+        tracks: ['Travis Scott FE!N', 'Kendrick Lamar Not Like Us', 'Future Like That', '21 Savage Redrum', 'Drake God\'s Plan', 'Metro Boomin Superhero', 'Playboi Carti Sky']
+    },
+    {
+        id: 'yt_rap_us_old', name: '🇺🇸 90s / 2000s Hip-Hop Legends', genre: 'Spotify / YouTube • Old School', cat: 'rap', lang: 'en',
+        tracks: ['Eminem Lose Yourself', '50 Cent In Da Club', 'Dr Dre Still D.R.E.', '2Pac California Love', 'Notorious B.I.G. Hypnotize', 'Snoop Dogg Gin and Juice', 'Kanye West Stronger']
+    },
+    {
+        id: 'yt_rnb_vibes', name: '✨ R&B & Late Night Vibes', genre: 'Spotify / YouTube • R&B', cat: 'rap', lang: 'en',
+        tracks: ['The Weeknd Blinding Lights', 'SZA Kill Bill', 'Frank Ocean Nights', 'Bryson Tiller Don\'t', 'Chris Brown Under The Influence', 'Brent Faiyaz Dead Man Walking']
+    },
 
-    // === 🤠 COUNTRY (15 — Vrais flux US Country 181.FM & Outlaw) ===
-    ['country', '🤠 181.FM Highway Country', 'Country • Top Hits', 'country', 'en', STREAM_POOL.usCtryHwy],
-    ['ctry_classic', '🤠 181.FM 90s Classic Country', 'Country • Legends', 'country', 'en', STREAM_POOL.usCtry90s],
-    ['ctry_nashville', '🤠 181.FM Kickin\' Country', 'Country • Modern', 'country', 'en', STREAM_POOL.usCtryKick],
-    ['ctry_rock', '🤠 Outlaw Country Rock', 'Country • Southern Rock', 'country', 'en', STREAM_POOL.usCtryOutlaw],
-    ['ctry_pop', '🤠 Country Pop Hits', 'Country • Crossover', 'country', 'en', STREAM_POOL.usCtryHwy],
-    ['ctry_acoustic', '🤠 Acoustic Country', 'Country • Unplugged', 'country', 'en', STREAM_POOL.usCtry90s],
-    ['ctry_outlaw', '🤠 Outlaw Country 24/7', 'Country • Rebel', 'country', 'en', STREAM_POOL.usCtryOutlaw],
-    ['ctry_texas', '🤠 Texas Red Dirt Country', 'Country • Texas', 'country', 'en', STREAM_POOL.usCtryOutlaw],
-    ['ctry_new', '🤠 New Country Releases', 'Country • Fresh 2026', 'country', 'en', STREAM_POOL.usCtryKick],
-    ['ctry_road', '🤠 Highway Country Road', 'Country • Driving', 'country', 'en', STREAM_POOL.usCtryHwy],
-    ['ctry_bluegrass', '🤠 Bluegrass & Banjo', 'Country • Folk', 'country', 'en', STREAM_POOL.usCtry90s],
-    ['ctry_honky', '🤠 Honky Tonk Bar', 'Country • Saloon', 'country', 'en', STREAM_POOL.usCtryOutlaw],
-    ['ctry_chill', '🤠 Country Sunset Chill', 'Country • Relax', 'country', 'en', STREAM_POOL.usCtry90s],
-    ['ctry_party', '🤠 Country Tailgate Party', 'Country • Party', 'country', 'en', STREAM_POOL.usCtryKick],
-    ['ctry_folk', '🤠 Indie Folk & Country', 'Country • Indie', 'country', 'en', STREAM_POOL.usCtryHwy],
+    // 🤠 COUNTRY
+    {
+        id: 'yt_ctry_modern', name: '🤠 Modern Country Hits 2026', genre: 'Spotify / YouTube • Country', cat: 'country', lang: 'en',
+        tracks: ['Morgan Wallen Last Night', 'Luke Combs Fast Car', 'Zach Bryan Something in the Orange', 'Shaboozey A Bar Song Tipsy', 'Post Malone I Had Some Help', 'Jelly Roll Save Me', 'Bailey Zimmerman Rock and a Hard Place']
+    },
+    {
+        id: 'yt_ctry_road', name: '🤠 Country Road & Classics', genre: 'Spotify / YouTube • Classics', cat: 'country', lang: 'en',
+        tracks: ['John Denver Take Me Home Country Roads', 'Chris Stapleton Tennessee Whiskey', 'Luke Bryan Country Girl Shake It For Me', 'Darius Rucker Wagon Wheel', 'Johnny Cash Ring of Fire', 'Garth Brooks Friends in Low Places']
+    },
+    {
+        id: 'yt_ctry_qc', name: '🤠 Country Québécois & Franco', genre: 'Spotify / YouTube • Country QC', cat: 'country', lang: 'fr',
+        tracks: ['Matt Lang Get Dirty', 'Phil Lauzon', 'Guylaine Tanguay', 'Paul Daraîche', 'Patrick Norman Quand on est en amour', 'Francis Degrandpré']
+    },
+    {
+        id: 'yt_ctry_rock', name: '🤠 Outlaw & Southern Rock', genre: 'Spotify / YouTube • Country Rock', cat: 'country', lang: 'en',
+        tracks: ['Lynyrd Skynyrd Sweet Home Alabama', 'Creedence Clearwater Revival Fortunate Son', 'Kid Rock All Summer Long', 'Eric Church Springsteen', 'Hardy Truck Bed']
+    },
 
-    // === 🔥 RAP / HIP-HOP / TRAP (15) ===
-    ['rap', '🔥 Rap & Hip-Hop 24/7', 'EN • Rap / Urban', 'rap', 'en', STREAM_POOL.ilr6],
-    ['ustrap', '🇺🇸 US Rap & Trap 24/7', 'EN • Hip-Hop / Trap', 'rap', 'en', STREAM_POOL.ilr13],
-    ['rap_90s', '🔥 90s Hip-Hop Classics', 'EN • Old School', 'rap', 'en', STREAM_POOL.fipHiphop],
-    ['rap_drill', '🔥 UK & NY Drill 24/7', 'EN • Drill / Grime', 'rap', 'en', STREAM_POOL.ilr13],
-    ['rap_phonk', '🔥 Phonk & Drift 24/7', 'EN • Drift Phonk', 'rap', 'en', STREAM_POOL.ilr2],
-    ['rap_rnb', '🔥 R&B & Soul Vibes', 'EN • Smooth R&B', 'rap', 'en', STREAM_POOL.ilr10],
-    ['rap_cloud', '🔥 Cloud & Melodic Rap', 'EN • Chill Trap', 'rap', 'en', STREAM_POOL.ilr6],
-    ['rap_bass', '🔥 Bass Boosted Trap', 'EN • Heavy Bass', 'rap', 'en', STREAM_POOL.ilr13],
-    ['rap_gym', '🔥 Rap Workout 24/7', 'EN • Gym Energy', 'rap', 'en', STREAM_POOL.ilr6],
-    ['rap_west', '🔥 West Coast Classics', 'EN • G-Funk', 'rap', 'en', STREAM_POOL.fipHiphop],
-    ['rap_east', '🔥 East Coast Boom Bap', 'EN • NY Hip-Hop', 'rap', 'en', STREAM_POOL.fipHiphop],
-    ['rap_afro', '🔥 Afrobeats & AfroTrap', 'EN • Afro Vibes', 'rap', 'en', STREAM_POOL.ilr19],
-    ['rap_beats', '🔥 Instrumental Beats', 'EN • Freestyle', 'rap', 'en', STREAM_POOL.ilr17],
-    ['rap_underground', '🔥 Underground Hip-Hop', 'EN • Raw Rap', 'rap', 'en', STREAM_POOL.ilr6],
-    ['rap_new', '🔥 New Rap Drops 24/7', 'EN • Fresh Rap', 'rap', 'en', STREAM_POOL.ilr104],
+    // ⚡ ÉLECTRO / PHONK / GAMING
+    {
+        id: 'yt_electro_edm', name: '⚡ Festival EDM & House 2026', genre: 'Spotify / YouTube • Electro', cat: 'electro', lang: 'en',
+        tracks: ['David Guetta I\'m Good Blue', 'Calvin Harris Summer', 'Avicii Levels', 'Martin Garrix Animals', 'Fred again Delilah', 'Tiesto The Business', 'Swedish House Mafia Don\'t You Worry Child']
+    },
+    {
+        id: 'yt_phonk_drift', name: '🏎️ Drift Phonk & Gym Bass', genre: 'Spotify / YouTube • Phonk', cat: 'electro', lang: 'en',
+        tracks: ['Kordhell Murder In My Mind', 'DVRST Close Eyes', 'INTERWORLD METAMORPHOSIS', 'MoonDeity NEON BLADE', 'PlayaPhonk Phonky Town', 'Hensonn Sahara']
+    },
+    {
+        id: 'yt_gaming_ncs', name: '🎮 Gaming Mix & NCS Energy', genre: 'YouTube / Spotify • Gaming', cat: 'electro', lang: 'en',
+        tracks: ['Alan Walker Faded', 'Cartoon On & On NCS', 'Elektronomia Sky High', 'Different Heaven Nekozilla', 'Marshmello Alone', 'TheFatRat Unity', 'Tobu Candyland']
+    },
+    {
+        id: 'yt_techno_club', name: '⚡ Techno, Hardstyle & Rave', genre: 'Spotify / YouTube • Techno', cat: 'electro', lang: 'en',
+        tracks: ['Peggy Gou It Goes Like Nanana', 'Charlotte de Witte', 'Amelie Lens', 'Scooter Hyper Hyper', 'Darude Sandstorm', 'Fisher Losing It']
+    },
+    {
+        id: 'yt_synthwave', name: '🌃 Synthwave & Cyberpunk Drive', genre: 'Spotify / YouTube • Retrowave', cat: 'electro', lang: 'en',
+        tracks: ['Kavinsky Nightcall', 'M83 Midnight City', 'The Midnight Sunset', 'Carpenter Brut Turbo Killer', 'Perturbator Future Club', 'Daft Punk Instant Crush']
+    },
 
-    // === ⚡ ELECTRO / GAMING / DANCE (15) ===
-    ['gaming', '🎮 Gaming & Bass 24/7', 'EN • Gaming / Phonk', 'electro', 'en', STREAM_POOL.ilr2],
-    ['synthwave', '⚡ Electro & Dance 24/7', 'EN • Electro / Club', 'electro', 'en', STREAM_POOL.ilr1],
-    ['elec_house', '⚡ Deep House 24/7', 'EN • Deep House', 'electro', 'en', STREAM_POOL.fipElectro],
-    ['elec_techno', '⚡ Techno & Rave 24/7', 'EN • Hard Techno', 'electro', 'en', STREAM_POOL.ilr2],
-    ['elec_trance', '⚡ Trance & Progressive', 'EN • Uplifting', 'electro', 'en', STREAM_POOL.ilr1],
-    ['elec_dnb', '⚡ Drum & Bass 24/7', 'EN • Liquid & Neuro', 'electro', 'en', STREAM_POOL.ilr2],
-    ['elec_dubstep', '⚡ Dubstep & Riddim', 'EN • Heavy Drops', 'electro', 'en', STREAM_POOL.ilr2],
-    ['elec_synth', '⚡ Retrowave & Synthwave', 'EN • 80s Cyber', 'electro', 'en', STREAM_POOL.fipElectro],
-    ['elec_edm', '⚡ EDM Festival Mainstage', 'EN • Festival', 'electro', 'en', STREAM_POOL.ilr1],
-    ['elec_hardstyle', '⚡ Hardstyle & Hardcore', 'EN • 150 BPM', 'electro', 'en', STREAM_POOL.ilr2],
-    ['elec_nightcore', '⚡ Nightcore & Anime', 'EN • Fast Gaming', 'electro', 'en', STREAM_POOL.ilr16],
-    ['elec_cyber', '⚡ Cyberpunk Dark Electro', 'EN • Sci-Fi', 'electro', 'en', STREAM_POOL.fipElectro],
-    ['elec_workout', '⚡ Cardio & Running EDM', 'EN • High Energy', 'electro', 'en', STREAM_POOL.ilr1],
-    ['elec_club', '⚡ Club Anthems 24/7', 'EN • Nightclub', 'electro', 'en', STREAM_POOL.ilr16],
-    ['elec_chillstep', '⚡ Chillstep & Future Bass', 'EN • Melodic', 'electro', 'en', STREAM_POOL.ilr17],
+    // 🎸 ROCK / MÉTAL / PUNK
+    {
+        id: 'yt_rock_classics', name: '🎸 Classic Rock Anthems', genre: 'Spotify / YouTube • Rock', cat: 'rock', lang: 'en',
+        tracks: ['AC/DC Back In Black', 'Queen Bohemian Rhapsody', 'Guns N\' Roses Sweet Child O\' Mine', 'Nirvana Smells Like Teen Spirit', 'Bon Jovi Livin\' On A Prayer', 'Red Hot Chili Peppers Californication']
+    },
+    {
+        id: 'yt_metal_gym', name: '🤘 Metal & Hard Rock Workout', genre: 'Spotify / YouTube • Metal', cat: 'rock', lang: 'en',
+        tracks: ['Metallica Enter Sandman', 'Linkin Park Numb', 'Linkin Park In The End', 'System Of A Down Chop Suey', 'Slipknot Duality', 'Rammstein Du Hast', 'Disturbed Down With The Sickness']
+    },
+    {
+        id: 'yt_punk_skate', name: '🛹 Pop Punk & Skate Rock', genre: 'Spotify / YouTube • Punk', cat: 'rock', lang: 'en',
+        tracks: ['Green Day Basket Case', 'Blink-182 All The Small Things', 'Sum 41 In Too Deep', 'The Offspring The Kids Aren\'t Alright', 'Simple Plan I\'m Just A Kid', 'Paramore Misery Business']
+    },
 
-    // === 🎸 POP / ROCK / CHILL / LATINO (20) ===
-    ['pop', '🌟 Top Hits & Pop 24/7', 'EN • Pop / Hits', 'pop', 'en', STREAM_POOL.ilr109],
-    ['newmusic', '🆕 Nouveautés & New Music', 'EN • New Releases', 'pop', 'en', STREAM_POOL.ilr104],
-    ['ukhits', '🇬🇧 UK Hits & Dance 24/7', 'EN • UK Chart Hits', 'pop', 'en', STREAM_POOL.ilr16],
-    ['rock', '🎸 Rock & Classics 24/7', 'EN • Rock / Alternative', 'pop', 'en', STREAM_POOL.ilr21],
-    ['lofi', '🎧 Lo-Fi Chill 24/7', 'EN • Chill / Study', 'pop', 'en', STREAM_POOL.ilr17],
-    ['night', '🌙 Night & Relax 24/7', 'EN • Ambient / Night', 'pop', 'en', STREAM_POOL.ilr7],
-    ['jazz', '🎷 Jazz & Soul Lounge 24/7', 'EN • Jazz / Soul', 'pop', 'en', STREAM_POOL.ilr10],
-    ['latino', '💃 Latino & Reggaeton 24/7', 'EN • Latino / Party', 'pop', 'en', STREAM_POOL.ilr19],
-    ['pop_80s', '🌟 80s Pop Classics', 'EN • 1980s Hits', 'pop', 'en', STREAM_POOL.nostalgie],
-    ['pop_90s', '🌟 90s Pop & Dance', 'EN • 1990s Hits', 'pop', 'en', STREAM_POOL.rfm],
-    ['pop_2000s', '🌟 2000s Throwback Hits', 'EN • 2000s Pop', 'pop', 'en', STREAM_POOL.ilr109],
-    ['rock_metal', '🎸 Heavy Metal 24/7', 'EN • Metal / Hard Rock', 'pop', 'en', STREAM_POOL.ilr21],
-    ['rock_indie', '🎸 Indie & Alt Rock', 'EN • Alternative', 'pop', 'en', STREAM_POOL.fipRock],
-    ['rock_punk', '🎸 Punk Rock Energy', 'EN • Punk / Skate', 'pop', 'en', STREAM_POOL.fipRock],
-    ['chill_study', '🎧 Study & Focus Beats', 'EN • Lo-Fi Study', 'pop', 'en', STREAM_POOL.ilr17],
-    ['chill_sleep', '🌙 Deep Sleep Ambient', 'EN • Calm Night', 'pop', 'en', STREAM_POOL.ilr7],
-    ['chill_piano', '🎹 Piano & Acoustic Chill', 'EN • Peaceful', 'pop', 'en', STREAM_POOL.ilr7],
-    ['soul_funk', '🎷 Funk & Disco Groove', 'EN • Groove', 'pop', 'en', STREAM_POOL.fipGroove],
-    ['reggae', '🌴 Reggae & Dub Vibes', 'EN • Island Chill', 'pop', 'en', STREAM_POOL.fipWorld],
-    ['kpop', '🌟 K-Pop & Asian Hits', 'EN • K-Pop 24/7', 'pop', 'en', STREAM_POOL.ilr104]
+    // 🎉 POP / HITS / PARTY
+    {
+        id: 'yt_pop_hits', name: '🎉 Top Global Pop Hits 2026', genre: 'Spotify / YouTube • Pop Hits', cat: 'pop', lang: 'en',
+        tracks: ['Sabrina Carpenter Espresso', 'Billie Eilish Birds of a Feather', 'Benson Boone Beautiful Things', 'Dua Lipa Levitating', 'Bruno Mars Die With A Smile', 'Teddy Swims Lose Control']
+    },
+    {
+        id: 'yt_fr_pop', name: '🇫🇷 Pop & Variété Française', genre: 'Spotify / YouTube • Pop FR', cat: 'fr', lang: 'fr',
+        tracks: ['Stromae Alors on danse', 'Angèle Bruxelles je t\'aime', 'Indila Dernière danse', 'Gims Bella', 'Slimane Mon amour', 'Pierre Garnier Ceux qu\'on était', 'Vianney Beau-papa']
+    },
+    {
+        id: 'yt_party_night', name: '🪩 Soirée & Club Bangers', genre: 'Spotify / YouTube • Party', cat: 'pop', lang: 'en',
+        tracks: ['Pitbull Give Me Everything', 'LMFAO Party Rock Anthem', 'Usher Yeah', 'Flo Rida Low', 'Black Eyed Peas I Gotta Feeling', 'Rihanna We Found Love']
+    },
+
+    // 🎧 LO-FI / CHILL / STUDY
+    {
+        id: 'yt_lofi_study', name: '🎧 Lo-Fi Beats & Focus Study', genre: 'YouTube / Spotify • Lo-Fi', cat: 'chill', lang: 'en',
+        tracks: ['Lofi hip hop beats to relax study to', 'Chillhop essentials lofi mix', 'Jinsang Affection lofi', 'Idealism Controlla lofi', 'Nujabes Feather', 'Kupla Kingdom in Blue']
+    },
+    {
+        id: 'yt_acoustic_chill', name: '☕ Acoustic & Coffeehouse Chill', genre: 'Spotify / YouTube • Acoustic', cat: 'chill', lang: 'en',
+        tracks: ['Ed Sheeran Photograph', 'Vance Joy Riptide', 'Passenger Let Her Go', 'Lewis Capaldi Someone You Loved', 'John Mayer Slow Dancing in a Burning Room']
+    },
+    {
+        id: 'yt_piano_ambient', name: '🎹 Piano & Ambient Sleep', genre: 'Spotify / YouTube • Ambient', cat: 'chill', lang: 'en',
+        tracks: ['Ludovico Einaudi Nuvole Bianche', 'Yiruma River Flows in You', 'Hans Zimmer Interstellar Main Theme', 'Max Richter On the Nature of Daylight']
+    },
+
+    // 💃 LATINO / AFRO
+    {
+        id: 'yt_latino_hits', name: '💃 Reggaeton & Latino Party', genre: 'Spotify / YouTube • Latino', cat: 'latino', lang: 'es',
+        tracks: ['Bad Bunny Tití Me Preguntó', 'Daddy Yankee Gasolina', 'Karol G Provenza', 'Feid Luna', 'J Balvin Mi Gente', 'Luis Fonsi Despacito']
+    },
+    {
+        id: 'yt_afro_vibes', name: '🌍 Afrobeats & Amapiano Vibes', genre: 'Spotify / YouTube • Afro', cat: 'latino', lang: 'en',
+        tracks: ['Rema Calm Down', 'Burna Boy Last Last', 'Aya Nakamura Djadja', 'Wizkid Essence', 'Tyla Water', 'Omah Lay Soso']
+    },
+
+    // 📼 RÉTRO 80s / 90s / 2000s
+    {
+        id: 'yt_retro_80s', name: '📼 Best of 80s Classics', genre: 'Spotify / YouTube • 80s', cat: 'retro', lang: 'en',
+        tracks: ['a-ha Take On Me', 'Michael Jackson Billie Jean', 'Toto Africa', 'Journey Don\'t Stop Believin\'', 'Whitney Houston I Wanna Dance With Somebody', 'Tears For Fears Everybody Wants To Rule The World']
+    },
+    {
+        id: 'yt_retro_90s', name: '📼 90s Throwback Hits', genre: 'Spotify / YouTube • 90s', cat: 'retro', lang: 'en',
+        tracks: ['Backstreet Boys I Want It That Way', 'Oasis Wonderwall', 'Haddaway What Is Love', 'Daft Punk Around The World', 'Spice Girls Wannabe', 'Coolio Gangsta\'s Paradise']
+    },
+    {
+        id: 'yt_retro_2000s', name: '📼 Années 2000 Nostalgie', genre: 'Spotify / YouTube • 2000s', cat: 'retro', lang: 'fr',
+        tracks: ['Akon Smack That', 'Katy Perry Firework', 'Lady Gaga Poker Face', 'Black Eyed Peas Boom Boom Pow', 'Diam\'s La Boulette', 'K-Maro Femme Like U']
+    },
+
+    // 🎬 ANIME / SOUNDTRACKS
+    {
+        id: 'yt_anime_op', name: '🎌 Anime Openings & OST Hype', genre: 'YouTube / Spotify • Anime', cat: 'electro', lang: 'jp',
+        tracks: ['YOASOBI Idol', 'LiSA Gurenge Demon Slayer', 'Kenshi Yonezu KICK BACK Chainsaw Man', 'Creepy Nuts Bling-Bang-Bang-Born', 'Aimer Zankyosanka', 'Blue Bird Naruto']
+    },
+    {
+        id: 'yt_movie_epic', name: '🎬 Epic Movie & Gaming OST', genre: 'YouTube / Spotify • Epic OST', cat: 'chill', lang: 'en',
+        tracks: ['Hans Zimmer Time Inception', 'Pirates of the Caribbean He\'s a Pirate', 'Skyrim Dragonborn Theme', 'Halo Theme Mjolnir Mix', 'Two Steps From Hell Victory']
+    },
+    {
+        id: 'yt_workout_mix', name: '💪 Gym & Motivation Mix 2026', genre: 'Spotify / YouTube • Workout', cat: 'rap', lang: 'en',
+        tracks: ['Eminem Till I Collapse', 'Survivor Eye of the Tiger', 'Kanye West Power', 'NEFFEX Fight Back', 'Imagine Dragons Believer', 'David Guetta Titanium']
+    }
+];
+
+// ==========================================
+// 📻 SÉLECTION TOP 20 RADIOS LIVE 24/7 (VÉRIFIÉES & CLEAN)
+// ==========================================
+const TOP_LIVE_RADIOS = [
+    ['rad_qc_cfyx',   '🍁 CFYX 93.3 Rimouski (QC)',   'Radio QC • Hits & Pop',       'qc',      'fr', STREAM_POOL.qcCfyx],
+    ['rad_qc_choi',   '🍁 CHOI 98.1 Radio X (QC)',    'Radio QC • Rock & Live',      'qc',      'fr', STREAM_POOL.qcChoi],
+    ['rad_qc_can',    '🍁 Canada At Large (QC)',      'Radio QC • Détente & Hits',   'qc',      'fr', STREAM_POOL.qcCan],
+    ['rad_qc_punk',   '🍁 Punk & Rock Canada (QC)',   'Radio QC • Rock / Punk',      'qc',      'fr', STREAM_POOL.qcPunk],
+    ['rad_fr_nrj',    '🇫🇷 NRJ Hits Live',             'Radio FR • Top Hits',         'fr',      'fr', STREAM_POOL.nrj],
+    ['rad_fr_sky',    '🇫🇷 Skyrock Rap FR',            'Radio FR • Rap Français',     'rap',     'fr', STREAM_POOL.skyrock],
+    ['rad_fr_mouv',   '🇫🇷 Mouv\' Rap & R&B',          'Radio FR • Urbain',           'rap',     'fr', STREAM_POOL.mouv],
+    ['rad_fr_rfm',    '🇫🇷 RFM Classics FR',           'Radio FR • Classiques',       'retro',   'fr', STREAM_POOL.rfm],
+    ['rad_fr_fip',    '🇫🇷 FIP Éclectique',            'Radio FR • Culture & Chill',  'chill',   'fr', STREAM_POOL.fip],
+    ['rad_fr_felec',  '🇫🇷 FIP Électro Live',          'Radio FR • Deep & Electro',   'electro', 'fr', STREAM_POOL.fipElectro],
+    ['rad_fr_frock',  '🇫🇷 FIP Rock Live',             'Radio FR • Rock & Indie',     'rock',    'fr', STREAM_POOL.fipRock],
+    ['rad_fr_fjazz',  '🇫🇷 FIP Jazz Live',             'Radio FR • Jazz & Lounge',    'chill',   'fr', STREAM_POOL.fipJazz],
+    ['rad_fr_fpop',   '🇫🇷 FIP Pop Live',              'Radio FR • Pop FR',           'pop',     'fr', STREAM_POOL.fipPop],
+    ['rad_fr_fhh',    '🇫🇷 FIP Hip-Hop Live',          'Radio FR • Hip-Hop',          'rap',     'fr', STREAM_POOL.fipHiphop],
+    ['rad_ctry_hwy',  '🤠 181.FM Highway Country',    'Radio Country • Top Hits',    'country', 'en', STREAM_POOL.usCtryHwy],
+    ['rad_ctry_kick', '🤠 181.FM Kickin\' Country',   'Radio Country • Modern',      'country', 'en', STREAM_POOL.usCtryKick],
+    ['rad_ctry_90s',  '🤠 181.FM 90s Country',        'Radio Country • Classics',    'country', 'en', STREAM_POOL.usCtry90s],
+    ['rad_ilr_hits',  '🎉 I Love Radio Hits 24/7',    'Radio EN • Top 40 & Club',    'pop',     'en', STREAM_POOL.ilr1],
+    ['rad_ilr_dance', '⚡ I Love Dance & Electro',    'Radio EN • EDM / Dance',      'electro', 'en', STREAM_POOL.ilr2],
+    ['lofi',          '🎧 Lo-Fi & Chill Live 24/7',   'Radio • Study & Focus',       'chill',   'en', STREAM_POOL.fipJazz]
 ];
 
 const AUTO_PLAYLISTS = {};
-for (const [id, name, genre, cat, lang, streamUrl] of RAW_LIST) {
+
+for (const pl of CURATED_MUSIC_PLAYLISTS) {
+    AUTO_PLAYLISTS[pl.id] = {
+        id: pl.id,
+        name: pl.name,
+        genre: pl.genre,
+        cat: pl.cat,
+        lang: pl.lang,
+        kind: 'music',
+        source: 'YouTube / Spotify',
+        tracks: pl.tracks
+    };
+}
+
+for (const [id, name, genre, cat, lang, streamUrl] of TOP_LIVE_RADIOS) {
     AUTO_PLAYLISTS[id] = {
         id,
         name,
         genre,
         cat,
         lang,
-        streamUrl,
-        source: cat === 'qc' ? 'Radio QC' : (cat === 'fr' ? 'Radio FR' : 'Radio 24/7')
+        kind: 'radio',
+        source: 'Radio Live 24/7',
+        streamUrl
     };
 }
 
-async function loadLiveRadioCatalog() {
-    const queries = [
-        { cat: 'qc', lang: 'fr', url: 'https://de1.api.radio-browser.info/json/stations/search?countrycode=CA&language=french&limit=20&order=clickcount&reverse=true&hidebroken=true' },
-        { cat: 'fr', lang: 'fr', url: 'https://de1.api.radio-browser.info/json/stations/search?countrycode=FR&limit=25&order=clickcount&reverse=true&hidebroken=true' },
-        { cat: 'country', lang: 'en', url: 'https://de1.api.radio-browser.info/json/stations/search?tag=country&countrycode=US&limit=20&order=clickcount&reverse=true&hidebroken=true' },
-        { cat: 'rap', lang: 'en', url: 'https://de1.api.radio-browser.info/json/stations/search?tag=hiphop&limit=15&order=clickcount&reverse=true&hidebroken=true' },
-        { cat: 'electro', lang: 'en', url: 'https://de1.api.radio-browser.info/json/stations/search?tag=electronic&limit=15&order=clickcount&reverse=true&hidebroken=true' },
-        { cat: 'pop', lang: 'en', url: 'https://de1.api.radio-browser.info/json/stations/search?tag=pop&limit=15&order=clickcount&reverse=true&hidebroken=true' }
-    ];
-    const seenUrls = new Set(Object.values(AUTO_PLAYLISTS).map(p => p.streamUrl));
-    let added = 0;
-
-    for (const q of queries) {
-        try {
-            const list = await fetch(q.url, { signal: AbortSignal.timeout(5000) }).then(r => r.ok ? r.json() : []);
-            for (const s of (Array.isArray(list) ? list : [])) {
-                const u = String(s.url_resolved || s.url || '').trim();
-                if (!u || !/^https?:\/\//i.test(u) || /\.m3u8/i.test(u) || seenUrls.has(u)) continue;
-                const cleanName = String(s.name || '').replace(/\s+/g, ' ').trim().slice(0, 42);
-                if (!cleanName) continue;
-                seenUrls.add(u);
-                const id = `live_${q.cat}_${added++}`;
-                const flag = q.cat === 'qc' ? '🍁 ' : (q.cat === 'fr' ? '🇫🇷 ' : (q.cat === 'country' ? '🤠 ' : (q.cat === 'rap' ? '🔥 ' : (q.cat === 'electro' ? '⚡ ' : '🌟 '))));
-                AUTO_PLAYLISTS[id] = {
-                    id,
-                    name: `${flag}${cleanName}`,
-                    genre: (s.tags || q.cat).split(',').slice(0, 2).join(' • ').slice(0, 32) || q.cat.toUpperCase(),
-                    cat: q.cat,
-                    lang: q.lang,
-                    streamUrl: u,
-                    source: s.countrycode ? `Radio ${s.countrycode}` : 'Radio Live'
-                };
-            }
-        } catch {}
-    }
-    if (added > 0) console.log(`[MUSIC] 🌍 ${added} vraies radios mondiales chargées en temps réel (Total: ${Object.keys(AUTO_PLAYLISTS).length})`);
-}
-
-module.exports = { AUTO_PLAYLISTS, loadLiveRadioCatalog };
+module.exports = { AUTO_PLAYLISTS, CURATED_MUSIC_PLAYLISTS, TOP_LIVE_RADIOS };
