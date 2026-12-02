@@ -3,7 +3,17 @@
  * @description Moteur Musique & Radio 24/7 pour ShieldGuard (@discordjs/voice) avec 6 playlists automatiques, file d'attente et synchro Web Dashboard.
  */
 
+const { spawn } = require('child_process');
 const { Readable } = require('stream');
+let ffmpegBin = 'ffmpeg';
+try {
+    const ff = require('ffmpeg-static');
+    if (ff) {
+        ffmpegBin = ff;
+        if (!process.env.FFMPEG_PATH) process.env.FFMPEG_PATH = ff;
+    }
+} catch {}
+
 const {
     joinVoiceChannel,
     createAudioPlayer,
@@ -153,6 +163,9 @@ async function joinChannel(guild, voiceChannel, mode247 = true) {
     });
 
     connection.subscribe(state.player);
+    try {
+        await entersState(connection, VoiceConnectionStatus.Ready, 10_000);
+    } catch {}
     state.connection = connection;
     state.channelId = voiceChannel.id;
     state.channelName = voiceChannel.name;
@@ -161,24 +174,38 @@ async function joinChannel(guild, voiceChannel, mode247 = true) {
 
 async function playTrackInternal(state, track) {
     if (!track || !state.connection) return;
+    if (state.ffmpegProc) {
+        try { state.ffmpegProc.kill('SIGKILL'); } catch {}
+        state.ffmpegProc = null;
+    }
     state.current = track;
     state.paused = false;
 
     const streamUrl = track.streamUrl || AUTO_PLAYLISTS.lofi.streamUrl;
     try {
-        const res = await fetch(streamUrl, {
-            headers: { 'User-Agent': 'ShieldGuard-Music/6.0' }
-        });
-        if (!res.ok || !res.body) throw new Error(`HTTP ${res.status} sur le flux audio`);
-        const nodeStream = Readable.fromWeb(res.body);
-        const resource = createAudioResource(nodeStream, {
-            inputType: StreamType.Arbitrary,
+        const proc = spawn(ffmpegBin, [
+            '-reconnect', '1',
+            '-reconnect_streamed', '1',
+            '-reconnect_delay_max', '5',
+            '-i', streamUrl,
+            '-analyzeduration', '0',
+            '-loglevel', '0',
+            '-f', 's16le',
+            '-ar', '48000',
+            '-ac', '2',
+            'pipe:1'
+        ], { stdio: ['ignore', 'pipe', 'ignore'] });
+
+        state.ffmpegProc = proc;
+        const resource = createAudioResource(proc.stdout, {
+            inputType: StreamType.Raw,
             inlineVolume: false
         });
         state.player.play(resource);
     } catch (e) {
-        console.error(`[MUSIC] Stream fetch error (${state.guildId}):`, e.message);
-        const resource = createAudioResource(streamUrl, { inputType: StreamType.Arbitrary, inlineVolume: false });
+        console.error(`[MUSIC] FFmpeg pipeline error (${state.guildId}):`, e.message);
+        const res = await fetch(streamUrl, { headers: { 'User-Agent': 'ShieldGuard-Music/6.0' } });
+        const resource = createAudioResource(Readable.fromWeb(res.body), { inputType: StreamType.Arbitrary, inlineVolume: false });
         state.player.play(resource);
     }
 }
@@ -275,6 +302,7 @@ function skip(guildId) {
 function stop(guildId) {
     const state = sessions.get(guildId);
     if (!state) return getState(guildId);
+    if (state.ffmpegProc) { try { state.ffmpegProc.kill('SIGKILL'); } catch {} state.ffmpegProc = null; }
     state.queue = [];
     state.current = null;
     state.paused = false;
@@ -292,6 +320,7 @@ function toggle247(guildId) {
 function leave(guildId) {
     const state = sessions.get(guildId);
     if (!state) return getState(guildId);
+    if (state.ffmpegProc) { try { state.ffmpegProc.kill('SIGKILL'); } catch {} state.ffmpegProc = null; }
     state.mode247 = false;
     state.queue = [];
     state.current = null;
