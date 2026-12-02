@@ -22,8 +22,16 @@ const {
     VoiceConnectionStatus,
     StreamType,
     entersState,
+    generateDependencyReport,
     NoSubscriberBehavior
 } = require('@discordjs/voice');
+
+try {
+    const sodium = require('libsodium-wrappers');
+    if (sodium?.ready) sodium.ready.catch(() => {});
+} catch {}
+
+let depReportLogged = false;
 
 const AUTO_PLAYLISTS = {
     lofi: {
@@ -148,6 +156,10 @@ function getOrCreateSession(guildId) {
 
 async function joinChannel(guild, voiceChannel, mode247 = true) {
     if (!guild || !voiceChannel) throw new Error('Salon vocal introuvable.');
+    if (!depReportLogged) {
+        depReportLogged = true;
+        console.log('[MUSIC] Voice Dependencies:\n' + generateDependencyReport());
+    }
     const state = getOrCreateSession(guild.id);
     state.mode247 = Boolean(mode247);
 
@@ -229,12 +241,20 @@ async function playTrackInternal(state, track) {
             '-reconnect_delay_max', '5',
             '-i', streamUrl,
             '-analyzeduration', '0',
-            '-loglevel', '0',
+            '-loglevel', 'error',
             '-f', 's16le',
             '-ar', '48000',
             '-ac', '2',
             'pipe:1'
-        ], { stdio: ['ignore', 'pipe', 'ignore'] });
+        ], { stdio: ['ignore', 'pipe', 'pipe'] });
+
+        proc.stderr.on('data', (chunk) => {
+            const msg = chunk.toString().trim();
+            if (msg) console.error(`[MUSIC] ffmpeg stderr (${state.guildId}):`, msg.slice(0, 200));
+        });
+        proc.on('error', (err) => {
+            console.error(`[MUSIC] ffmpeg spawn error (${state.guildId}):`, err.message);
+        });
 
         state.ffmpegProc = proc;
         const resource = createAudioResource(proc.stdout, {
