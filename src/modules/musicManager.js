@@ -447,8 +447,8 @@ async function resolveSoundCloudFullTrack(searchTerm, requestedBy = 'Playlist') 
         });
 
         if (!fullCandidates.length) return null;
-        // Rejette strictement TOUT remix, remake, funk, phonk, sped up, slowed, 8D, nightcore, karaoke, cover, DJ mix, bootleg
-        const noiseRe = /\b(remix|remake|rework|funk|phonk|drill|techno|house|hardstyle|club|dj|mix|mashup|sped\s*up|slowed|slow|speed|reverb|nightcore|8d|8-d|karaoke|instrumental|cover|edit|bootleg|flip|tribute|parody|type\s*beat|lofi|lo-fi|acoustic|piano|reprise|snippet|demo)\b/i;
+        // Rejette strictement TOUT remix, rmx, remake, funk, phonk, sped up, slowed, 8D, nightcore, karaoke, cover, DJ mix, bootleg
+        const noiseRe = /\b(remix|rmx|remake|rework|funk|phonk|drill|techno|house|hardstyle|club|dj|mix|mashup|sped\s*up|slowed|slow|speed|reverb|nightcore|8d|8-d|karaoke|instrumental|cover|edit|bootleg|flip|tribute|parody|type\s*beat|lofi|lo-fi|acoustic|piano|reprise|snippet|demo)\b/i;
         const userAskedRemix = noiseRe.test(clean);
         const cleanCandidates = userAskedRemix
             ? fullCandidates
@@ -664,24 +664,54 @@ async function spawnPcmResource(state, audioUrl, isLiveRadio = false, expectedTo
             throw new Error('HLS playlist vide');
         }
 
-        // Pompe séquentielle des segments HLS avec backpressure (faible RAM, 100% Node fetch)
+        // Télécharge tous les segments HLS rapidement en lots de 6 AVANT expiration des URLs signées SoundCloud (~3.5 MB/titre)
+        // puis les pousse dans l'ordre exact vers ffmpeg pipe:0 -> ZERO coupure en milieu de chanson !
         (async () => {
             try {
-                for (const segUrl of segUrls) {
-                    if (ctrl.signal.aborted || proc.killed || (expectedToken !== null && expectedToken !== state.playToken)) break;
-                    const sRes = await fetch(segUrl, { headers: { 'User-Agent': ua }, signal: ctrl.signal });
-                    if (!sRes.ok) continue;
-                    const buf = Buffer.from(await sRes.arrayBuffer());
-                    if (ctrl.signal.aborted || proc.killed || !proc.stdin.writable) break;
-                    const ok = proc.stdin.write(buf);
-                    if (!ok) {
-                        await new Promise(resolve => {
-                            const done = () => { proc.stdin.off('drain', done); proc.stdin.off('close', done); resolve(); };
-                            proc.stdin.once('drain', done);
-                            proc.stdin.once('close', done);
-                        });
+                const downloaded = new Array(segUrls.length);
+                let nextWriteIdx = 0;
+                let writing = false;
+                const writeReady = async () => {
+                    if (writing) return;
+                    writing = true;
+                    try {
+                        while (nextWriteIdx < downloaded.length && downloaded[nextWriteIdx] !== undefined) {
+                            if (ctrl.signal.aborted || proc.killed || !proc.stdin.writable) return;
+                            const buf = downloaded[nextWriteIdx];
+                            downloaded[nextWriteIdx] = null; // libère la RAM dès l'envoi
+                            nextWriteIdx++;
+                            if (buf && buf.length > 0) {
+                                const ok = proc.stdin.write(buf);
+                                if (!ok) {
+                                    await new Promise(resolve => {
+                                        const done = () => { proc.stdin.off('drain', done); proc.stdin.off('close', done); resolve(); };
+                                        proc.stdin.once('drain', done);
+                                        proc.stdin.once('close', done);
+                                    });
+                                }
+                            }
+                        }
+                    } finally {
+                        writing = false;
                     }
+                };
+
+                const BATCH = 6;
+                for (let start = 0; start < segUrls.length; start += BATCH) {
+                    if (ctrl.signal.aborted || proc.killed || (expectedToken !== null && expectedToken !== state.playToken)) break;
+                    const slice = segUrls.slice(start, start + BATCH);
+                    await Promise.all(slice.map(async (segUrl, offset) => {
+                        try {
+                            const sRes = await fetch(segUrl, { headers: { 'User-Agent': ua }, signal: ctrl.signal });
+                            downloaded[start + offset] = sRes.ok ? Buffer.from(await sRes.arrayBuffer()) : Buffer.alloc(0);
+                        } catch {
+                            downloaded[start + offset] = Buffer.alloc(0);
+                        }
+                    }));
+                    writeReady().catch(() => { });
                 }
+                while (writing) await new Promise(r => setTimeout(r, 50));
+                await writeReady();
             } catch { }
             try { if (proc.stdin.writable) proc.stdin.end(); } catch { }
         })();
