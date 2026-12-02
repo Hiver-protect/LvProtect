@@ -490,12 +490,15 @@ async function applyGuildPatch(guild, section, body, client, actor = null) {
             const mins = Math.min(10080, Math.max(1, Number(body.minutes) || 60));
             const winners = Math.min(10, Math.max(1, Number(body.winners) || 1));
             if (prize) {
+                const isEn = getLanguage(guildId) === 'en';
                 const endTs = Math.floor((Date.now() + mins * 60 * 1000) / 1000);
                 const embed = new EmbedBuilder()
                     .setColor(0xED4245)
                     .setTitle(`🎉 GIVEAWAY — ${prize}`)
-                    .setDescription(`Réagissez avec 🎉 pour participer !\n\n🏆 **Gagnant(s)** : \`${winners}\`\n⏰ **Fin** : <t:${endTs}:R> (<t:${endTs}:F>)`)
-                    .setFooter({ text: `Lancé depuis le Dashboard • ${actor || 'Admin'}` })
+                    .setDescription(isEn
+                        ? `React with 🎉 to enter!\n\n🏆 **Winner(s)**: \`${winners}\`\n⏰ **Ends**: <t:${endTs}:R> (<t:${endTs}:F>)`
+                        : `Réagissez avec 🎉 pour participer !\n\n🏆 **Gagnant(s)** : \`${winners}\`\n⏰ **Fin** : <t:${endTs}:R> (<t:${endTs}:F>)`)
+                    .setFooter({ text: isEn ? `Started from Web Dashboard • ${actor || 'Admin'}` : `Lancé depuis le Dashboard • ${actor || 'Admin'}` })
                     .setTimestamp();
                 const msg = await channel.send({ embeds: [embed] }).catch(() => null);
                 if (msg) await msg.react('🎉').catch(() => {});
@@ -752,16 +755,19 @@ async function applyGuildPatch(guild, section, body, client, actor = null) {
             const targetCh = (chId ? guild.channels.cache.get(chId) : null) || fallbackCh;
             if (targetCh && targetCh.isTextBased()) {
                 const { EmbedBuilder } = require('discord.js');
+                const isEn = getLanguage(guildId) === 'en';
                 const isSec = body.action === 'test_security_alert';
                 const embed = new EmbedBuilder()
                     .setColor(isSec ? 0xED4245 : 0x5865F2)
-                    .setTitle(isSec ? '🧪 Test Alerte Sécurité ShieldGuard' : '🧪 Test Journal des Logs ShieldGuard')
+                    .setTitle(isSec
+                        ? (isEn ? '🧪 ShieldGuard Security Alert Test' : '🧪 Test Alerte Sécurité ShieldGuard')
+                        : (isEn ? '🧪 ShieldGuard Server Logs Test' : '🧪 Test Journal des Logs ShieldGuard'))
                     .setDescription(isSec
-                        ? '✅ Votre système d\'alertes **Anti-Raid / Anti-Nuke / ServerGuard** est bien connecté et opérationnel en temps réel.'
-                        : '✅ Votre salon de **Logs Serveur** reçoit correctement les événements en temps réel depuis le Dashboard Web.')
+                        ? (isEn ? '✅ Your **Anti-Raid / Anti-Nuke / ServerGuard** alert system is connected and live.' : '✅ Votre système d\'alertes **Anti-Raid / Anti-Nuke / ServerGuard** est bien connecté et opérationnel en temps réel.')
+                        : (isEn ? '✅ Your **Server Logs** channel is receiving live events from the Web Dashboard.' : '✅ Votre salon de **Logs Serveur** reçoit correctement les événements en temps réel depuis le Dashboard Web.'))
                     .addFields(
-                        { name: '👮 Déclenché par', value: `${actor || 'Web Dashboard'}`, inline: true },
-                        { name: '📡 Synchro', value: '🟢 Temps Réel OK', inline: true }
+                        { name: isEn ? '👮 Triggered by' : '👮 Déclenché par', value: `${actor || 'Web Dashboard'}`, inline: true },
+                        { name: isEn ? '📡 Sync' : '📡 Synchro', value: isEn ? '🟢 Real-Time OK' : '🟢 Temps Réel OK', inline: true }
                     )
                     .setFooter({ text: `ShieldGuard v6.0 • ${guild.name}` })
                     .setTimestamp();
