@@ -59,6 +59,24 @@ async function pushToRender(client) {
         const secret = (process.env.SYNC_SECRET || '').trim();
         if (secret) headers['X-Sync-Secret'] = secret;
 
+        const CMD_CAT_MAP = {
+            security: 'security', antiraid: 'security', panic: 'security', scan: 'security',
+            protect: 'security', backup: 'security', quarantine: 'security', automod: 'security',
+            honeypot: 'security',
+            ticket: 'tickets',
+            voice: 'voice', logs: 'voice', music: 'voice', join: 'voice', stats: 'voice',
+            economy: 'community', shop: 'community', level: 'community', giveaway: 'community',
+            poll: 'community', starboard: 'community', suggest: 'community', autoresponder: 'community',
+            birthday: 'community', fun: 'community', invites: 'community', afk: 'community',
+            remind: 'community', announce: 'community', embed: 'community', say: 'community',
+            moderation: 'mod', clear: 'mod', slowmode: 'mod', lock: 'mod', unlock: 'mod',
+            nick: 'mod', addrole: 'mod', removerole: 'mod',
+            setup: 'config', setting: 'config', dashboard: 'config', language: 'config',
+            autoroles: 'config', rolepanel: 'config', help: 'config', changelog: 'config',
+            serverinfo: 'config', userinfo: 'config', roleinfo: 'config', channelinfo: 'config',
+            avatar: 'config', banner: 'config', ping: 'config', botstats: 'config', utility: 'config'
+        };
+
         const commandsList = [];
         for (const cmd of (client.commands?.values?.() || [])) {
             try {
@@ -76,6 +94,7 @@ async function pushToRender(client) {
                 }
                 commandsList.push({
                     name: j.name,
+                    cat: CMD_CAT_MAP[j.name] || 'config',
                     description: j.description || '',
                     descriptionEn: j.description_localizations?.['en-US'] || j.description || '',
                     subcommands: subs
