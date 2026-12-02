@@ -11,10 +11,11 @@ module.exports = {
             const membersCount = client.guilds.cache.reduce((acc, g) => acc + (g.memberCount || 0), 0);
             const guildsCount = client.guilds.cache.size;
             const activities = [
-                { name: `/help • ShieldGuard v6.0 🛡️`, type: ActivityType.Watching },
+                { name: `/help • /setup • ShieldGuard v6.0 🛡️`, type: ActivityType.Watching },
                 { name: `${membersCount.toLocaleString()} membres sur ${guildsCount} serveur(s)`, type: ActivityType.Watching },
-                { name: `Anti-Raid, Quarantaine & Backups 🔒`, type: ActivityType.Competing },
-                { name: `/setting • Protection 24/7 ⚡`, type: ActivityType.Listening }
+                { name: `195+ Radios 24/7 & Studio Audio 🎵`, type: ActivityType.Listening },
+                { name: `Économie, Boutique & XP Vocal 💰`, type: ActivityType.Competing },
+                { name: `Anti-Raid, Tickets Pro & Panel Web 🔒`, type: ActivityType.Watching }
             ];
             client.user.setPresence({
                 activities: [activities[presenceIdx % activities.length]],

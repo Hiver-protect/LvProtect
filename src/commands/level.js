@@ -1,9 +1,12 @@
 const {
     SlashCommandBuilder,
     PermissionFlagsBits,
-    ChannelType
+    ChannelType,
+    AttachmentBuilder
 } = require('discord.js');
 const levelManager = require('../modules/levelManager');
+const economyManager = require('../modules/economyManager');
+const { renderRankCard } = require('../modules/rankCard');
 const { getConfig, updateConfig } = require('../modules/guildConfig');
 const { getLanguage } = require('../modules/i18n');
 const { COLORS, DIVIDER, progressBar, styledEmbed } = require('../modules/uiTheme');
@@ -164,14 +167,40 @@ module.exports = {
         const config = getConfig(guild.id) || {};
         const isAdmin = interaction.member.permissions.has(PermissionFlagsBits.Administrator);
 
-        // 1. RANK CARD
+        // 1. RANK CARD (PNG HD AAA avec fallback Embed)
         if (sub === 'rank') {
+            await interaction.deferReply();
             const target = interaction.options.getUser('membre') || interaction.user;
             const profile = levelManager.getUserProfile(guild.id, target.id);
             const rank = levelManager.getUserRank(guild.id, target.id);
             const needed = levelManager.xpNeededForLevel(profile.level);
-            const { bar, percent } = progressBar(profile.xp, needed, 14);
+            const wallet = economyManager.getWallet(guild.id, target.id);
+            const ecoCfg = economyManager.getEcoConfig(guild.id);
 
+            let pngBuf = null;
+            try {
+                pngBuf = await renderRankCard({
+                    username: target.globalName || target.username,
+                    avatarUrl: target.displayAvatarURL({ extension: 'png', size: 256 }),
+                    level: profile.level,
+                    rank,
+                    xp: profile.xp,
+                    neededXp: needed,
+                    totalXp: profile.totalXp || 0,
+                    messages: profile.messages || 0,
+                    voiceMinutes: profile.voiceMinutes || 0,
+                    coins: (wallet.balance || 0) + (wallet.bank || 0),
+                    currencySymbol: ecoCfg.currencyName || 'Coins',
+                    guildName: guild.name
+                });
+            } catch {}
+
+            if (pngBuf) {
+                const att = new AttachmentBuilder(pngBuf, { name: `rank-${target.id}.png` });
+                return interaction.editReply({ files: [att] });
+            }
+
+            const { bar, percent } = progressBar(profile.xp, needed, 14);
             const embed = styledEmbed(client, {
                 color: COLORS.ACCENT,
                 title: `🏆 ${isEn ? 'Rank Card' : 'Carte de Niveau'} • ${target.username}`,
@@ -183,7 +212,7 @@ module.exports = {
                     `📊 **${isEn ? 'Total XP' : 'XP Cumulé'} :** \`${(profile.totalXp || 0).toLocaleString()}\`  •  💬 **Messages :** \`${(profile.messages || 0).toLocaleString()}\`  •  🎙️ **Vocal :** \`${profile.voiceMinutes || 0}m\``
             }).setThumbnail(target.displayAvatarURL({ dynamic: true, size: 256 }));
 
-            return interaction.reply({ embeds: [embed] });
+            return interaction.editReply({ embeds: [embed] });
         }
 
         // 2. LEADERBOARD
