@@ -1,7 +1,7 @@
 /**
  * @file welcomeCard.js
- * @description Générateur de cartes graphiques PNG 16:9 personnalisables (Bienvenue & Départ) 100% fidèle aux 6 styles du Dashboard.
- * Utilise @napi-rs/canvas (binaire précompilé cross-platform Linux/Windows), avec fallback captcha-canvas puis Cloud HD.
+ * @description Générateur de cartes graphiques PNG 16:9 AAA (Bienvenue & Départ) — 6 designs Studio Pro 100% fidèles au Dashboard.
+ * Utilise @napi-rs/canvas (binaire précompilé Linux/Windows), avec fallback captcha-canvas puis Cloud HD.
  */
 
 let napiCanvas = null;
@@ -34,12 +34,12 @@ function getCaptchaLib() {
 }
 
 const CARD_THEMES = {
-    aurora:   ['#0F2027', '#203A43', '#2C5364'],
-    crimson:  ['#2A0812', '#7B1E2B', '#181028'],
-    cyber:    ['#0F172A', '#312E81', '#1E3A8A'],
-    sunset:   ['#2D142C', '#801336', '#C72C41'],
-    emerald:  ['#06281E', '#0F5132', '#134E4A'],
-    midnight: ['#0B0D14', '#161B2E', '#0F172A']
+    aurora:   ['#0B1622', '#173242', '#265469'],
+    crimson:  ['#240710', '#6E1826', '#140D24'],
+    cyber:    ['#0A1124', '#26246E', '#173278'],
+    sunset:   ['#261026', '#751233', '#BD293E'],
+    emerald:  ['#05221A', '#0C462C', '#104440'],
+    midnight: ['#080B14', '#131A2E', '#0D1426']
 };
 
 const DEFAULT_CLOUD_BG = {
@@ -52,16 +52,17 @@ const DEFAULT_CLOUD_BG = {
 };
 
 function drawRoundedRect(ctx, x, y, w, h, r) {
+    const rr = Math.min(r, w / 2, h / 2);
     ctx.beginPath();
-    ctx.moveTo(x + r, y);
-    ctx.lineTo(x + w - r, y);
-    ctx.quadraticCurveTo(x + w, y, x + w, y + r);
-    ctx.lineTo(x + w, y + h - r);
-    ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
-    ctx.lineTo(x + r, y + h);
-    ctx.quadraticCurveTo(x, y + h, x, y + h - r);
-    ctx.lineTo(x, y + r);
-    ctx.quadraticCurveTo(x, y, x + r, y);
+    ctx.moveTo(x + rr, y);
+    ctx.lineTo(x + w - rr, y);
+    ctx.quadraticCurveTo(x + w, y, x + w, y + rr);
+    ctx.lineTo(x + w, y + h - rr);
+    ctx.quadraticCurveTo(x + w, y + h, x + w - rr, y + h);
+    ctx.lineTo(x + rr, y + h);
+    ctx.quadraticCurveTo(x, y + h, x, y + h - rr);
+    ctx.lineTo(x, y + rr);
+    ctx.quadraticCurveTo(x, y, x + rr, y);
     ctx.closePath();
 }
 
@@ -79,6 +80,54 @@ function drawCoverImage(ctx, img, w, h) {
         dy = (h - dh) / 2;
     }
     ctx.drawImage(img, dx, dy, dw, dh);
+}
+
+function drawPillBadge(ctx, text, x, y, align, { bg = 'rgba(10, 14, 24, 0.72)', border = 'rgba(255, 255, 255, 0.2)', color = '#E8EEF9' } = {}) {
+    if (!text) return;
+    ctx.save();
+    ctx.font = 'bold 20px sans-serif';
+    const metrics = ctx.measureText(text);
+    const padX = 20;
+    const bw = Math.min(540, Math.ceil(metrics.width) + padX * 2);
+    const bh = 36;
+    const bx = align === 'center' ? x - bw / 2 : x;
+    const by = y - bh / 2;
+
+    drawRoundedRect(ctx, bx, by, bw, bh, 18);
+    ctx.fillStyle = bg;
+    ctx.fill();
+    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = border;
+    ctx.stroke();
+
+    ctx.fillStyle = color;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(text, bx + bw / 2, y + 1, bw - 20);
+    ctx.restore();
+}
+
+function drawCornerBrackets(ctx, W, H, pad, len, color, width = 4) {
+    ctx.save();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = width;
+    ctx.lineCap = 'round';
+    ctx.shadowColor = color;
+    ctx.shadowBlur = 14;
+    const pts = [
+        [[pad, pad + len], [pad, pad], [pad + len, pad]],
+        [[W - pad - len, pad], [W - pad, pad], [W - pad, pad + len]],
+        [[pad, H - pad - len], [pad, H - pad], [pad + len, H - pad]],
+        [[W - pad - len, H - pad], [W - pad, H - pad], [W - pad, H - pad - len]]
+    ];
+    for (const [p1, p2, p3] of pts) {
+        ctx.beginPath();
+        ctx.moveTo(p1[0], p1[1]);
+        ctx.lineTo(p2[0], p2[1]);
+        ctx.lineTo(p3[0], p3[1]);
+        ctx.stroke();
+    }
+    ctx.restore();
 }
 
 async function renderCloudWelcomeCard({ username, title, subtitle, avatarUrl, backgroundUrl, backgroundTheme }) {
@@ -176,10 +225,10 @@ async function renderWelcomeCard({
 
     ctx.clearRect(0, 0, W, H);
     ctx.save();
-    drawRoundedRect(ctx, 0, 0, W, H, 28);
+    drawRoundedRect(ctx, 0, 0, W, H, 30);
     ctx.clip();
 
-    // 1. Fond : image personnalisée ou dégradé thématique
+    // 1. Fond HD ou dégradé studio
     let bgDrawn = false;
     const rawBg = String(backgroundUrl || '').trim();
     if (rawBg) {
@@ -189,7 +238,7 @@ async function renderWelcomeCard({
                 drawCoverImage(ctx, bgImg, W, H);
                 bgDrawn = true;
             }
-        } catch { /* fallback to theme gradient */ }
+        } catch { /* fallback */ }
     }
 
     if (!bgDrawn) {
@@ -200,80 +249,129 @@ async function renderWelcomeCard({
         grad.addColorStop(1, stops[2]);
         ctx.fillStyle = grad;
         ctx.fillRect(0, 0, W, H);
-
-        const rad = ctx.createRadialGradient(W * 0.5, H * 0.36, 20, W * 0.5, H * 0.36, 420);
-        rad.addColorStop(0, 'rgba(255, 255, 255, 0.14)');
-        rad.addColorStop(1, 'rgba(0, 0, 0, 0)');
-        ctx.fillStyle = rad;
-        ctx.fillRect(0, 0, W, H);
     }
 
-    // 2. Voile d'assombrissement
+    // 2. Voile cinématique & vignette
     const alpha = Math.max(0, Math.min(85, Number(overlayOpacity ?? 42))) / 100;
     const ov = ctx.createLinearGradient(0, 0, 0, H);
-    ov.addColorStop(0, `rgba(8, 10, 16, ${Math.max(0.12, alpha * 0.55)})`);
-    ov.addColorStop(1, `rgba(8, 10, 16, ${Math.min(0.88, alpha + 0.22)})`);
+    if (style === 'minimal') {
+        ov.addColorStop(0, `rgba(6, 9, 16, ${Math.max(0.05, alpha * 0.25)})`);
+        ov.addColorStop(0.55, `rgba(6, 9, 16, ${Math.max(0.18, alpha * 0.55)})`);
+        ov.addColorStop(1, `rgba(6, 9, 16, ${Math.min(0.92, alpha + 0.38)})`);
+    } else {
+        ov.addColorStop(0, `rgba(6, 9, 16, ${Math.max(0.16, alpha * 0.58)})`);
+        ov.addColorStop(1, `rgba(6, 9, 16, ${Math.min(0.9, alpha + 0.26)})`);
+    }
     ctx.fillStyle = ov;
     ctx.fillRect(0, 0, W, H);
 
-    // 3. Décorations de style (6 styles exacts)
-    if (style === 'neon') {
+    // 3. Architecture visuelle propre à chaque style
+    if (style === 'classic') {
+        // Fin cadre verre élégant + halo doux
         ctx.save();
         drawRoundedRect(ctx, 18, 18, W - 36, H - 36, 22);
-        ctx.lineWidth = 5;
+        ctx.lineWidth = 1.5;
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.16)';
+        ctx.stroke();
+        ctx.restore();
+    } else if (style === 'neon') {
+        ctx.save();
+        drawRoundedRect(ctx, 18, 18, W - 36, H - 36, 22);
+        ctx.lineWidth = 3;
         ctx.strokeStyle = safeAccent;
         ctx.shadowColor = safeAccent;
         ctx.shadowBlur = 24;
         ctx.stroke();
         ctx.restore();
+        drawCornerBrackets(ctx, W, H, 32, 34, safeAccent, 4);
     } else if (style === 'gold') {
+        const goldGrad = ctx.createLinearGradient(0, 0, W, H);
+        goldGrad.addColorStop(0, '#FEF08A');
+        goldGrad.addColorStop(0.5, '#D97706');
+        goldGrad.addColorStop(1, '#FDE047');
         ctx.save();
-        drawRoundedRect(ctx, 14, 14, W - 28, H - 28, 22);
+        drawRoundedRect(ctx, 16, 16, W - 32, H - 32, 22);
         ctx.lineWidth = 4;
-        ctx.strokeStyle = '#F5C443';
+        ctx.strokeStyle = goldGrad;
         ctx.stroke();
-        drawRoundedRect(ctx, 26, 26, W - 52, H - 52, 16);
-        ctx.lineWidth = 1.5;
-        ctx.strokeStyle = 'rgba(245, 196, 67, 0.45)';
+        drawRoundedRect(ctx, 28, 28, W - 56, H - 56, 16);
+        ctx.lineWidth = 1.25;
+        ctx.strokeStyle = 'rgba(253, 224, 71, 0.42)';
         ctx.stroke();
         ctx.restore();
     } else if (style === 'esports') {
+        // Barre supérieure tricolore + bande diagonale subtile
         ctx.save();
         const barGrad = ctx.createLinearGradient(0, 0, W, 0);
         barGrad.addColorStop(0, '#ED4245');
         barGrad.addColorStop(0.5, '#3B82F6');
         barGrad.addColorStop(1, '#ED4245');
         ctx.fillStyle = barGrad;
-        ctx.fillRect(0, 0, W, 10);
+        ctx.fillRect(0, 0, W, 9);
+        ctx.fillRect(0, H - 5, W, 5);
+
+        ctx.fillStyle = 'rgba(237, 66, 69, 0.12)';
+        ctx.beginPath();
+        ctx.moveTo(W * 0.62, 0);
+        ctx.lineTo(W, 0);
+        ctx.lineTo(W, H);
+        ctx.lineTo(W * 0.46, H);
+        ctx.closePath();
+        ctx.fill();
         ctx.restore();
+        drawCornerBrackets(ctx, W, H, 24, 28, '#ED4245', 3.5);
     } else if (style === 'glass') {
         ctx.save();
-        drawRoundedRect(ctx, 74, 82, W - 148, H - 164, 24);
-        ctx.fillStyle = 'rgba(10, 15, 28, 0.62)';
+        drawRoundedRect(ctx, 58, 66, W - 116, H - 132, 26);
+        ctx.fillStyle = 'rgba(9, 14, 28, 0.66)';
         ctx.fill();
-        ctx.lineWidth = 2;
-        ctx.strokeStyle = 'rgba(255, 255, 255, 0.24)';
+        ctx.lineWidth = 1.8;
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.22)';
         ctx.stroke();
+
+        // Barre verticale d'accent sur le bord gauche du panneau verre
+        drawRoundedRect(ctx, 58, 110, 6, H - 220, 3);
+        ctx.fillStyle = safeAccent;
+        ctx.fill();
         ctx.restore();
     }
 
-    // 4. Chargement Avatar
+    // 4. Chargement Avatar + fonction de rendu double anneau + point statut
     let avImg = null;
     if (avatarUrl) {
         try { avImg = await loadImgFn(avatarUrl); } catch {}
     }
 
-    const drawAvatar = (cx, cy, r, ringWidth = 6) => {
+    const drawProAvatar = (cx, cy, r, showOnlineDot = true) => {
+        // Halo ambiant derrière l'avatar
         ctx.save();
-        ctx.shadowColor = style === 'neon' ? safeAccent : 'rgba(0, 0, 0, 0.55)';
-        ctx.shadowBlur = 26;
+        const aura = ctx.createRadialGradient(cx, cy, r * 0.6, cx, cy, r * 1.65);
+        aura.addColorStop(0, style === 'neon' || style === 'gold' ? `${safeAccent}55` : 'rgba(255, 255, 255, 0.16)');
+        aura.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        ctx.fillStyle = aura;
+        ctx.beginPath();
+        ctx.arc(cx, cy, r * 1.65, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+
+        // Anneau extérieur accent
+        ctx.save();
+        ctx.shadowColor = style === 'neon' ? safeAccent : 'rgba(0, 0, 0, 0.65)';
+        ctx.shadowBlur = 24;
         ctx.shadowOffsetY = 6;
         ctx.beginPath();
-        ctx.arc(cx, cy, r + ringWidth, 0, Math.PI * 2);
+        ctx.arc(cx, cy, r + 8, 0, Math.PI * 2);
         ctx.fillStyle = safeAccent;
         ctx.fill();
         ctx.restore();
 
+        // Séparateur sombre 3px entre anneau et photo
+        ctx.beginPath();
+        ctx.arc(cx, cy, r + 3, 0, Math.PI * 2);
+        ctx.fillStyle = '#0B0F1A';
+        ctx.fill();
+
+        // Photo circulaire
         ctx.save();
         ctx.beginPath();
         ctx.arc(cx, cy, r, 0, Math.PI * 2);
@@ -282,82 +380,116 @@ async function renderWelcomeCard({
         if (avImg) {
             ctx.drawImage(avImg, cx - r, cy - r, r * 2, r * 2);
         } else {
-            ctx.fillStyle = '#1E2235';
+            ctx.fillStyle = '#1E2538';
             ctx.fill();
         }
         ctx.restore();
+
+        // Pastille verte "En ligne" style Discord
+        if (showOnlineDot) {
+            const dx = cx + r * 0.72;
+            const dy = cy + r * 0.72;
+            ctx.beginPath();
+            ctx.arc(dx, dy, Math.max(10, r * 0.17) + 4, 0, Math.PI * 2);
+            ctx.fillStyle = '#0B0F1A';
+            ctx.fill();
+            ctx.beginPath();
+            ctx.arc(dx, dy, Math.max(10, r * 0.17), 0, Math.PI * 2);
+            ctx.fillStyle = '#2ECC71';
+            ctx.fill();
+        }
     };
 
     const cleanTitle = String(title || 'BIENVENUE').trim().slice(0, 28).toUpperCase();
     const cleanUser = String(username || 'Membre').trim().slice(0, 28).toUpperCase();
     const cleanSub = String(subtitle || '').trim().slice(0, 56);
 
-    // 5. Placement selon le style sélectionné (Glass Split / Minimal Editorial / Centré)
+    // 5. Placement typographique AAA par style
     if (style === 'glass') {
-        drawAvatar(224, H / 2, 92, 6);
-        const tx = 356;
+        drawProAvatar(212, H / 2, 84, true);
+
+        // Séparateur vertical discret
+        ctx.save();
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
+        ctx.fillRect(326, 128, 2, H - 256);
+        ctx.restore();
+
+        const tx = 362;
         ctx.textAlign = 'left';
         ctx.textBaseline = 'middle';
 
         ctx.save();
         ctx.font = 'bold 54px sans-serif';
         ctx.fillStyle = safeTitleColor;
-        ctx.shadowColor = 'rgba(0,0,0,0.65)';
+        ctx.shadowColor = 'rgba(0, 0, 0, 0.6)';
         ctx.shadowBlur = 12;
-        ctx.fillText(cleanTitle, tx, H / 2 - 44, 570);
+        ctx.fillText(cleanTitle, tx, H / 2 - 48, 560);
 
         ctx.font = 'bold 34px sans-serif';
-        ctx.fillStyle = 'rgba(255,255,255,0.92)';
-        ctx.fillText(cleanUser, tx, H / 2 + 12, 570);
+        ctx.fillStyle = 'rgba(245, 248, 255, 0.94)';
+        ctx.fillText(cleanUser, tx, H / 2 + 6, 560);
+        ctx.restore();
 
         if (cleanSub) {
-            ctx.font = '600 22px sans-serif';
-            ctx.fillStyle = 'rgba(255,255,255,0.72)';
-            ctx.fillText(cleanSub, tx, H / 2 + 54, 570);
+            drawPillBadge(ctx, cleanSub, tx, H / 2 + 62, 'left', {
+                bg: 'rgba(255, 255, 255, 0.1)',
+                border: 'rgba(255, 255, 255, 0.22)',
+                color: '#E2E8F0'
+            });
         }
-        ctx.restore();
     } else if (style === 'minimal') {
-        drawAvatar(116, H - 186, 58, 4);
-        const tx = 58;
+        // Éditorial moderne : avatar + texte alignés proprement en bas à gauche
+        drawProAvatar(118, H - 102, 56, true);
+        const tx = 202;
         ctx.textAlign = 'left';
         ctx.textBaseline = 'middle';
 
         ctx.save();
-        ctx.font = 'bold 52px sans-serif';
+        ctx.font = 'bold 48px sans-serif';
         ctx.fillStyle = safeTitleColor;
-        ctx.shadowColor = 'rgba(0,0,0,0.7)';
+        ctx.shadowColor = 'rgba(0, 0, 0, 0.72)';
         ctx.shadowBlur = 14;
-        ctx.fillText(cleanTitle, tx, H - 96, 880);
+        ctx.fillText(cleanTitle, tx, H - 126, 760);
 
         ctx.font = 'bold 28px sans-serif';
-        ctx.fillStyle = 'rgba(255,255,255,0.9)';
-        ctx.fillText(cleanUser + (cleanSub ? `  •  ${cleanSub}` : ''), tx, H - 46, 880);
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
+        ctx.fillText(cleanUser, tx, H - 78, 760);
         ctx.restore();
+
+        if (cleanSub) {
+            drawPillBadge(ctx, cleanSub, tx, H - 36, 'left', {
+                bg: 'rgba(10, 14, 24, 0.76)',
+                border: 'rgba(255, 255, 255, 0.22)',
+                color: '#CBD5E1'
+            });
+        }
     } else {
         // classic, neon, gold, esports
-        drawAvatar(W / 2, 162, 90, 6);
+        drawProAvatar(W / 2, 148, 84, true);
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
 
         ctx.save();
-        ctx.font = style === 'esports' ? 'italic bold 60px sans-serif' : 'bold 58px sans-serif';
+        ctx.font = style === 'esports' ? 'italic bold 58px sans-serif' : 'bold 56px sans-serif';
         ctx.fillStyle = safeTitleColor;
-        ctx.shadowColor = style === 'neon' ? safeAccent : 'rgba(0, 0, 0, 0.72)';
-        ctx.shadowBlur = style === 'neon' ? 22 : 14;
+        ctx.shadowColor = style === 'neon' ? safeAccent : 'rgba(0, 0, 0, 0.75)';
+        ctx.shadowBlur = style === 'neon' ? 24 : 14;
         ctx.shadowOffsetY = 4;
-        ctx.fillText(cleanTitle, W / 2, 304, 920);
+        ctx.fillText(cleanTitle, W / 2, 282, 900);
 
-        ctx.font = 'bold 34px sans-serif';
-        ctx.fillStyle = 'rgba(255, 255, 255, 0.94)';
+        ctx.font = 'bold 32px sans-serif';
+        ctx.fillStyle = 'rgba(248, 250, 255, 0.94)';
         ctx.shadowBlur = 10;
-        ctx.fillText(cleanUser, W / 2, 358, 920);
+        ctx.fillText(cleanUser, W / 2, 334, 900);
+        ctx.restore();
 
         if (cleanSub) {
-            ctx.font = '600 22px sans-serif';
-            ctx.fillStyle = 'rgba(255, 255, 255, 0.78)';
-            ctx.fillText(cleanSub, W / 2, 400, 900);
+            drawPillBadge(ctx, cleanSub, W / 2, 390, 'center', {
+                bg: style === 'gold' ? 'rgba(245, 196, 67, 0.16)' : (style === 'esports' ? 'rgba(237, 66, 69, 0.24)' : 'rgba(10, 14, 24, 0.72)'),
+                border: style === 'gold' ? 'rgba(253, 224, 71, 0.55)' : (style === 'neon' ? safeAccent : 'rgba(255, 255, 255, 0.22)'),
+                color: style === 'gold' ? '#FEF08A' : '#F1F5F9'
+            });
         }
-        ctx.restore();
     }
 
     ctx.restore();
