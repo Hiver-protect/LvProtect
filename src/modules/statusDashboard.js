@@ -266,13 +266,16 @@ async function refreshDashboard(client, force = false) {
             const uptimeStamp = Math.floor((Date.now() - (client.uptime || 0)) / 1000);
             const nowStamp = Math.floor(Date.now() / 1000);
             const att = new AttachmentBuilder(pngBuf, { name: 'shieldguard-status.png' });
-            const imgEmbed = new EmbedBuilder()
-                .setColor(ping < 150 ? 0x2ecc71 : (ping < 280 ? 0xf59e0b : 0xED4245))
-                .setDescription(`🟢 **ShieldGuard v6.0 • Statut Temps Réel**  •  ⏱️ En ligne <t:${uptimeStamp}:R>  •  🔄 Actualisé <t:${nowStamp}:R>`)
-                .setImage('attachment://shieldguard-status.png');
-            payload = { embeds: [imgEmbed], files: [att], attachments: [], components };
+            // Envoi en pièce jointe plein cadre (sans embed étroit) pour un affichage GRAND FORMAT net sur Discord
+            payload = {
+                content: `🟢 **ShieldGuard v6.0 • Statut Temps Réel**  •  ⏱️ En ligne <t:${uptimeStamp}:R>  •  🔄 Actualisé <t:${nowStamp}:R>`,
+                embeds: [],
+                files: [att],
+                attachments: [],
+                components
+            };
         } else {
-            payload = { embeds: [buildStatusEmbed(client)], components };
+            payload = { content: '', embeds: [buildStatusEmbed(client)], components };
         }
 
         const existing = await findOrRecoverMessage(channel, client);
