@@ -1,4 +1,4 @@
-﻿/**
+/**
  * @file botInfo.js
  * @description Présentation officielle ultra-clean et mise à jour en temps réel de ShieldGuard (Salon : 1577049234497216536)
  */

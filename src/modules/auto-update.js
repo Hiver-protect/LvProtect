@@ -96,12 +96,12 @@ async function performUpdate(client) {
                 await execAsync('npm install --production');
                 log.ok('Dépendances installées.');
             }
-        } catch {}
+        } catch { }
 
         log.ok('🚀 Redémarrage automatique du bot sur Pterodactyl...');
 
         if (client && typeof client.destroy === 'function') {
-            try { client.destroy(); } catch {}
+            try { client.destroy(); } catch { }
         }
 
         setTimeout(() => {
@@ -118,7 +118,7 @@ async function performUpdate(client) {
                 copyDirRecursive(backupDir, dataDir);
                 fs.rmSync(backupDir, { recursive: true, force: true });
             }
-        } catch {}
+        } catch { }
         log.err(`Échec de la mise à jour: ${e.message}`);
         isUpdating = false;
         return { success: false, error: e.message };

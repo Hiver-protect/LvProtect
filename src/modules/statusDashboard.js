@@ -1,4 +1,4 @@
-﻿/**
+/**
  * @file statusDashboard.js
  * @description Tableau de bord de statut ultra-clean en temps réel (Salon : 1577049234497216539)
  */
