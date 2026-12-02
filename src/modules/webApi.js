@@ -388,7 +388,7 @@ function buildGuildDashboardPayload(guild, client) {
             suggestChannel: gConf.suggestChannel || null
         },
         welcome: wConf,
-        music: musicManager.getState(guildId),
+        music: musicManager.getState(guild.id),
         channelMessages,
         tickets: tConf,
         autoResponder: triggers,
