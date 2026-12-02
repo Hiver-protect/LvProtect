@@ -51,7 +51,8 @@ try {
 
 let depReportLogged = false;
 
-const { AUTO_PLAYLISTS } = require('./musicPlaylists');
+const { AUTO_PLAYLISTS, loadLiveRadioCatalog } = require('./musicPlaylists');
+loadLiveRadioCatalog().catch(() => {});
 
 const sessions = new Map(); // guildId -> { connection, player, channelId, channelName, mode247, loop, paused, current, queue }
 

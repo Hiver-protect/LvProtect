@@ -178,4 +178,42 @@ for (const [id, name, genre, cat, lang, streamUrl] of RAW_LIST) {
     };
 }
 
-module.exports = { AUTO_PLAYLISTS };
+async function loadLiveRadioCatalog() {
+    const queries = [
+        { cat: 'qc', lang: 'fr', url: 'https://de1.api.radio-browser.info/json/stations/search?countrycode=CA&language=french&limit=20&order=clickcount&reverse=true&hidebroken=true' },
+        { cat: 'fr', lang: 'fr', url: 'https://de1.api.radio-browser.info/json/stations/search?countrycode=FR&limit=25&order=clickcount&reverse=true&hidebroken=true' },
+        { cat: 'country', lang: 'en', url: 'https://de1.api.radio-browser.info/json/stations/search?tag=country&countrycode=US&limit=20&order=clickcount&reverse=true&hidebroken=true' },
+        { cat: 'rap', lang: 'en', url: 'https://de1.api.radio-browser.info/json/stations/search?tag=hiphop&limit=15&order=clickcount&reverse=true&hidebroken=true' },
+        { cat: 'electro', lang: 'en', url: 'https://de1.api.radio-browser.info/json/stations/search?tag=electronic&limit=15&order=clickcount&reverse=true&hidebroken=true' },
+        { cat: 'pop', lang: 'en', url: 'https://de1.api.radio-browser.info/json/stations/search?tag=pop&limit=15&order=clickcount&reverse=true&hidebroken=true' }
+    ];
+    const seenUrls = new Set(Object.values(AUTO_PLAYLISTS).map(p => p.streamUrl));
+    let added = 0;
+
+    for (const q of queries) {
+        try {
+            const list = await fetch(q.url, { signal: AbortSignal.timeout(5000) }).then(r => r.ok ? r.json() : []);
+            for (const s of (Array.isArray(list) ? list : [])) {
+                const u = String(s.url_resolved || s.url || '').trim();
+                if (!u || !/^https?:\/\//i.test(u) || /\.m3u8/i.test(u) || seenUrls.has(u)) continue;
+                const cleanName = String(s.name || '').replace(/\s+/g, ' ').trim().slice(0, 42);
+                if (!cleanName) continue;
+                seenUrls.add(u);
+                const id = `live_${q.cat}_${added++}`;
+                const flag = q.cat === 'qc' ? '🍁 ' : (q.cat === 'fr' ? '🇫🇷 ' : (q.cat === 'country' ? '🤠 ' : (q.cat === 'rap' ? '🔥 ' : (q.cat === 'electro' ? '⚡ ' : '🌟 '))));
+                AUTO_PLAYLISTS[id] = {
+                    id,
+                    name: `${flag}${cleanName}`,
+                    genre: (s.tags || q.cat).split(',').slice(0, 2).join(' • ').slice(0, 32) || q.cat.toUpperCase(),
+                    cat: q.cat,
+                    lang: q.lang,
+                    streamUrl: u,
+                    source: s.countrycode ? `Radio ${s.countrycode}` : 'Radio Live'
+                };
+            }
+        } catch {}
+    }
+    if (added > 0) console.log(`[MUSIC] 🌍 ${added} vraies radios mondiales chargées en temps réel (Total: ${Object.keys(AUTO_PLAYLISTS).length})`);
+}
+
+module.exports = { AUTO_PLAYLISTS, loadLiveRadioCatalog };
