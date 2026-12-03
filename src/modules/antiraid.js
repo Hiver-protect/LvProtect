@@ -303,6 +303,7 @@ async function handleMemberJoin(member, client) {
     if (!member.user.bot && config.globalBanlistEnabled && subManager.hasFeature(guildId, 'global_banlist')) {
         const gban = globalBanlist.isGloballyBanned(member.id);
         if (gban) {
+            globalBanlist.recordGlobalBlock(member.id);
             if (member.bannable) {
                 await member.ban({ reason: `[ShieldGuard Global Banlist] ${gban.reason}` }).catch(() => {});
             } else if (member.kickable) {
@@ -314,7 +315,11 @@ async function handleMemberJoin(member, client) {
                 .setDescription(isEn
                     ? `**${member.user.tag}** (\`${member.id}\`) was automatically intercepted on join via ShieldGuard VIP Global Banlist.`
                     : `**${member.user.tag}** (\`${member.id}\`) a été automatiquement intercepté à son arrivée via la Global Banlist VIP ShieldGuard.`)
-                .addFields({ name: isEn ? '📌 Reason' : '📌 Motif', value: gban.reason || 'Global Banlist', inline: false })
+                .addFields(
+                    { name: isEn ? '📌 Reason' : '📌 Motif', value: gban.reason || 'Global Banlist', inline: false },
+                    { name: '🏷️ Catégorie', value: `\`${gban.category || 'raider'}\``, inline: true },
+                    { name: '⚠️ Gravité', value: `\`${(gban.severity || 'high').toUpperCase()}\``, inline: true }
+                )
                 .setTimestamp();
             await sendSecurityLog(guild, gbEmbed, client);
             return { blocked: true };
@@ -636,21 +641,28 @@ async function handleMessageSecurity(message, client) {
         const aiRes = await aiModeration.analyzeMessage(content, config.aiModSensitivity || 'medium');
         if (aiRes.flagged) {
             await message.delete().catch(() => {});
+            const esc = aiModeration.recordViolation(guildId, member.id, aiRes.category, aiRes.score);
             const aiAction = config.aiModAction || 'timeout';
-            if (aiAction === 'quarantine' && config.quarantineRole) {
+            let appliedSanction = 'Suppression';
+            if ((aiAction === 'quarantine' || esc.recommendedAction === 'quarantine') && config.quarantineRole) {
                 await quarantineManager.quarantineMember(message.guild, member, 'ShieldGuard AI-Mod', `${aiRes.category} (${Math.round(aiRes.score * 100)}%)`).catch(() => {});
-            } else if (aiAction === 'timeout' && member.moderatable) {
+                appliedSanction = 'Quarantaine';
+            } else if (esc.recommendedAction === 'timeout_1h' && member.moderatable) {
+                await member.timeout(60 * 60 * 1000, `[ShieldGuard AI-Mod Escalation #${esc.count}] ${aiRes.category}`).catch(() => {});
+                appliedSanction = 'Timeout 1h (Escalade IA)';
+            } else if ((aiAction === 'timeout' || esc.recommendedAction === 'timeout_10m') && member.moderatable) {
                 await member.timeout(15 * 60 * 1000, `[ShieldGuard AI-Mod] ${aiRes.category}`).catch(() => {});
+                appliedSanction = 'Timeout 15m';
             }
             await applyAutoModSanction(
                 member,
-                isEn ? `AI Moderation: ${aiRes.category} (${Math.round(aiRes.score * 100)}%)` : `Auto-Mod IA : ${aiRes.category} (${Math.round(aiRes.score * 100)}%)`,
+                isEn ? `AI Moderation: ${aiRes.category} (${Math.round(aiRes.score * 100)}%) • ${appliedSanction}` : `Auto-Mod IA : ${aiRes.category} (${Math.round(aiRes.score * 100)}%) • ${appliedSanction}`,
                 client
             );
             const aiWarn = await message.channel.send({
                 content: isEn
-                    ? `🧠 ${message.author}, your message was intercepted by **ShieldGuard AI Moderation** (\`${aiRes.category}\`).`
-                    : `🧠 ${message.author}, ton message a été intercepté par l'**Auto-Modération IA ShieldGuard** (\`${aiRes.category}\`).`
+                    ? `🧠 ${message.author}, your message was intercepted by **ShieldGuard AI Moderation** (\`${aiRes.category}\` • **${appliedSanction}**).`
+                    : `🧠 ${message.author}, ton message a été intercepté par l'**Auto-Modération IA ShieldGuard** (\`${aiRes.category}\` • **${appliedSanction}**).`
             }).catch(() => null);
             if (aiWarn) setTimeout(() => aiWarn.delete().catch(() => {}), 5000);
             return true;

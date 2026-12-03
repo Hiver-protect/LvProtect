@@ -326,6 +326,31 @@ function getAllActiveSubscriptions() {
     return active;
 }
 
+function revokeLicenseKey(rawKey) {
+    const cleanKey = String(rawKey || '').trim().toUpperCase();
+    const store = loadStore();
+    if (!store.keys[cleanKey]) return { ok: false, error: 'Clé introuvable.' };
+    const removed = store.keys[cleanKey];
+    delete store.keys[cleanKey];
+    saveStore(store);
+    return { ok: true, key: removed };
+}
+
+function getSubscriptionAnalytics() {
+    const store = loadStore();
+    const now = Date.now();
+    const activeGuilds = Object.values(store.guilds || {}).filter(r => !r.expiresAt || r.expiresAt > now);
+    const activeUsers = Object.values(store.users || {}).filter(r => !r.expiresAt || r.expiresAt > now);
+    const allKeys = Object.values(store.keys || {});
+    return {
+        activeGuilds: activeGuilds.length,
+        activeUsers: activeUsers.length,
+        totalKeys: allKeys.length,
+        redeemedKeys: allKeys.filter(k => k.redeemedByGuild).length,
+        availableKeys: allKeys.filter(k => !k.redeemedByGuild).length
+    };
+}
+
 module.exports = {
     PLANS,
     isBotOwner,
@@ -338,6 +363,8 @@ module.exports = {
     generateLicenseKey,
     registerExternalLicenseKey,
     redeemLicenseKey,
+    revokeLicenseKey,
     listLicenseKeys,
-    getAllActiveSubscriptions
+    getAllActiveSubscriptions,
+    getSubscriptionAnalytics
 };

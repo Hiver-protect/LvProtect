@@ -592,6 +592,8 @@ function buildGuildDashboardPayload(guild, client) {
             htmlTranscripts: tConf.htmlTranscripts !== false,
             globalBanlistEnabled: Boolean(gConf.globalBanlistEnabled),
             globalBanlist: globalBanlist.listGlobalBans(20),
+            globalBanStats: globalBanlist.getGlobalStats(),
+            aiStats: (() => { try { return require('./aiModeration').getAiStats(guild.id); } catch { return { blocked: 0, categories: {}, recent: [] }; } })(),
             customBotName: gConf.customBotName || '',
             customBotColor: gConf.customBotColor || '#ED4245',
             customBotFooter: gConf.customBotFooter || '',
