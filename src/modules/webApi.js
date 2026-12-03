@@ -2009,21 +2009,22 @@ async function handleRequest(req, res, client) {
             const orderId = String(body.orderId || '').trim();
             const guildId = String(body.guildId || '').trim();
             const tier = body.tier === 'vip' ? 'vip' : (body.tier === 'premium' ? 'premium' : null);
-            const billingCycle = body.billing === 'yearly' ? 'yearly' : 'monthly';
+            const billingCycle = ['weekly', 'monthly', 'yearly'].includes(body.billing) ? body.billing : 'monthly';
+            const hasGuild = /^\d{17,20}$/.test(guildId);
 
-            if (!orderId || orderId.length < 8 || !/^\d{17,20}$/.test(guildId) || !tier) {
+            if (!orderId || orderId.length < 8 || !tier) {
                 return sendJson(req, res, 400, { error: 'INVALID_PAYPAL_PAYLOAD' });
             }
-            if (!userCanManageGuild(sess, guildId, client)) {
+            if (hasGuild && !userCanManageGuild(sess, guildId, client)) {
                 return sendJson(req, res, 403, { error: 'FORBIDDEN' });
             }
 
             const expectedAmounts = {
-                premium: { monthly: 4.99, yearly: 44.99 },
-                vip: { monthly: 9.99, yearly: 89.99 }
+                premium: { weekly: 3.00, monthly: 4.99, yearly: 44.99 },
+                vip: { weekly: 5.99, monthly: 9.99, yearly: 89.99 }
             };
             const expectedAmount = expectedAmounts[tier][billingCycle];
-            const days = billingCycle === 'yearly' ? 365 : 30;
+            const days = billingCycle === 'yearly' ? 365 : (billingCycle === 'weekly' ? 7 : 30);
 
             // Anti-rejeu : empêcher l'utilisation d'un même orderId deux fois
             const ordersPath = path.join(process.cwd(), 'data', 'billing_orders.json');
@@ -2080,24 +2081,34 @@ async function handleRequest(req, res, client) {
             };
             atomicWriteJson(ordersPath, orders);
 
-            const sub = subManager.setGuildPlan(guildId, tier, days, {
-                activatedBy: `${sess.user.global_name || sess.user.username} (PayPal ${orderId})`,
-                source: 'paypal'
-            });
-            broadcastEvent('guild_updated', { guildId, section: 'premium', source: 'paypal' });
+            let sub = null;
+            let generatedKey = null;
+            if (hasGuild && body.asKeyOnly !== true) {
+                sub = subManager.setGuildPlan(guildId, tier, days, {
+                    activatedBy: `${sess.user.global_name || sess.user.username} (PayPal ${orderId})`,
+                    source: 'paypal'
+                });
+                broadcastEvent('guild_updated', { guildId, section: 'premium', source: 'paypal' });
+            } else {
+                const keyRec = subManager.generateLicenseKey(tier, days, `PayPal ${sess.user.username || sess.user.id}`);
+                generatedKey = keyRec.key;
+            }
 
             // Envoi d'un reçu officiel propre par MP Discord à l'acheteur
             try {
                 const buyer = await client?.users?.fetch(sess.user.id).catch(() => null);
-                const targetGuild = client?.guilds?.cache?.get(guildId);
+                const targetGuild = hasGuild ? client?.guilds?.cache?.get(guildId) : null;
                 if (buyer) {
+                    const planName = tier === 'vip' ? '👑 VIP Elite' : '⚡ Premium';
                     const receiptEmbed = new EmbedBuilder()
                         .setColor(tier === 'vip' ? 0xF5C443 : 0x2ECC71)
-                        .setTitle(`🧾 Reçu Officiel — ${sub.plan.badge}`)
-                        .setDescription(`Merci pour votre confiance ! Votre abonnement **${sub.plan.name}** est maintenant **actif** sur **${targetGuild?.name || guildId}**.`)
+                        .setTitle(`🧾 Reçu Officiel — ${planName}`)
+                        .setDescription(generatedKey
+                            ? `Merci pour votre achat ! Voici votre **clé de licence ${days} jours** :\n\`\`\`${generatedKey}\`\`\`\nUtilisez \`/premium activate key:${generatedKey}\` sur le serveur de votre choix.`
+                            : `Merci pour votre confiance ! Votre abonnement **${planName}** est maintenant **actif** sur **${targetGuild?.name || guildId}**.`)
                         .addFields(
-                            { name: '💎 Plan', value: sub.plan.badge, inline: true },
-                            { name: '💵 Montant', value: `$${expectedAmount} USD`, inline: true },
+                            { name: '💎 Plan', value: planName, inline: true },
+                            { name: '💵 Montant', value: `$${expectedAmount.toFixed(2)} USD`, inline: true },
                             { name: '⏳ Durée', value: `${days} jours`, inline: true },
                             { name: '🔖 Référence PayPal', value: `\`${orderId}\``, inline: false }
                         )
@@ -2107,7 +2118,7 @@ async function handleRequest(req, res, client) {
                 }
             } catch {}
 
-            return sendJson(req, res, 200, { ok: true, subscription: sub, order: orders[orderId] });
+            return sendJson(req, res, 200, { ok: true, subscription: sub, generatedKey, order: orders[orderId] });
         } catch (err) {
             return sendJson(req, res, 400, { error: err.message });
         }
