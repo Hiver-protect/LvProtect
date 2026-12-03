@@ -603,6 +603,26 @@ function buildGuildDashboardPayload(guild, client) {
                     if (!fs.existsSync(dir)) return [];
                     return fs.readdirSync(dir).filter(f => f.endsWith('.html')).sort().reverse().slice(0, 15);
                 } catch { return []; }
+            })(),
+            billingHistory: (() => {
+                try {
+                    const p = path.join(process.cwd(), 'data', 'billing_orders.json');
+                    if (!fs.existsSync(p)) return [];
+                    const all = JSON.parse(fs.readFileSync(p, 'utf8') || '{}');
+                    return Object.values(all)
+                        .filter(o => o && o.guildId === guild.id)
+                        .sort((a, b) => (b.at || 0) - (a.at || 0))
+                        .slice(0, 12)
+                        .map(o => ({
+                            orderId: o.orderId,
+                            tier: o.tier,
+                            billingCycle: o.billingCycle,
+                            amount: o.amount,
+                            currency: o.currency || 'USD',
+                            verifiedStatus: o.verifiedStatus || 'COMPLETED',
+                            at: o.at
+                        }));
+                } catch { return []; }
             })()
         },
         topInvites,
@@ -2060,6 +2080,28 @@ async function handleRequest(req, res, client) {
                 source: 'paypal'
             });
             broadcastEvent('guild_updated', { guildId, section: 'premium', source: 'paypal' });
+
+            // Envoi d'un reçu officiel propre par MP Discord à l'acheteur
+            try {
+                const buyer = await client?.users?.fetch(sess.user.id).catch(() => null);
+                const targetGuild = client?.guilds?.cache?.get(guildId);
+                if (buyer) {
+                    const receiptEmbed = new EmbedBuilder()
+                        .setColor(tier === 'vip' ? 0xF5C443 : 0x2ECC71)
+                        .setTitle(`🧾 Reçu Officiel — ${sub.plan.badge}`)
+                        .setDescription(`Merci pour votre confiance ! Votre abonnement **${sub.plan.name}** est maintenant **actif** sur **${targetGuild?.name || guildId}**.`)
+                        .addFields(
+                            { name: '💎 Plan', value: sub.plan.badge, inline: true },
+                            { name: '💵 Montant', value: `$${expectedAmount} USD`, inline: true },
+                            { name: '⏳ Durée', value: `${days} jours`, inline: true },
+                            { name: '🔖 Référence PayPal', value: `\`${orderId}\``, inline: false }
+                        )
+                        .setFooter({ text: 'ShieldGuard Billing • Activation Instantanée' })
+                        .setTimestamp();
+                    await buyer.send({ embeds: [receiptEmbed] }).catch(() => {});
+                }
+            } catch {}
+
             return sendJson(req, res, 200, { ok: true, subscription: sub, order: orders[orderId] });
         } catch (err) {
             return sendJson(req, res, 400, { error: err.message });
