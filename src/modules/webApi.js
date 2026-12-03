@@ -1307,6 +1307,12 @@ async function applyGuildPatch(guild, section, body, client, actor = null) {
         } else if (body.action === 'redeem_license_key' && body.key) {
             const res = subManager.redeemLicenseKey(guildId, body.key, actor || 'Web Dashboard');
             if (!res.ok) throw new Error(res.error);
+        } else if (body.action === 'activate_paypal_plan' && ['premium', 'vip'].includes(body.tier)) {
+            const days = Math.max(1, Math.min(3650, Math.round(Number(body.days) || 30)));
+            subManager.setGuildPlan(guildId, body.tier, days, {
+                activatedBy: `${actor || 'Web'} (PayPal ${body.orderId || ''})`.trim(),
+                source: 'paypal'
+            });
         } else if (body.action === 'generate_api_key') {
             if (!subManager.hasFeature(guildId, 'private_api')) {
                 throw new Error('Plan VIP Elite requis pour l\'API Privée & Webhooks.');
