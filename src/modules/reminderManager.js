@@ -77,47 +77,54 @@ function cancelReminder(userId, id) {
     return true;
 }
 
+let reminderWatcherRunning = false;
 function startReminderWatcher(client) {
     const timer = setInterval(async () => {
-        const all = loadAll();
-        const now = Date.now();
-        let changed = false;
+        if (reminderWatcherRunning) return;
+        reminderWatcherRunning = true;
+        try {
+            const all = loadAll();
+            const now = Date.now();
+            let changed = false;
 
-        for (const [id, rem] of Object.entries(all)) {
-            if (now >= rem.remindAt) {
-                delete all[id];
-                changed = true;
+            for (const [id, rem] of Object.entries(all)) {
+                if (now >= rem.remindAt) {
+                    delete all[id];
+                    changed = true;
 
-                const isEn = getLanguage(rem.guildId) === 'en';
-                const embed = styledEmbed(client, {
-                    color: COLORS.INFO,
-                    title: isEn ? '⏰ Personal Reminder!' : '⏰ Rappel Personnel !',
-                    description:
-                        `> ${rem.message}\n\n` +
-                        `📅 *${isEn ? 'Set' : 'Programmé'} <t:${Math.floor(rem.createdAt / 1000)}:R>*`,
-                    footer: `ShieldGuard Reminders • ID: ${rem.id}`
-                });
+                    const isEn = getLanguage(rem.guildId) === 'en';
+                    const embed = styledEmbed(client, {
+                        color: COLORS.INFO,
+                        title: isEn ? '⏰ Personal Reminder!' : '⏰ Rappel Personnel !',
+                        description:
+                            `> ${rem.message}\n\n` +
+                            `📅 *${isEn ? 'Set' : 'Programmé'} <t:${Math.floor(rem.createdAt / 1000)}:R>*`,
+                        footer: `ShieldGuard Reminders • ID: ${rem.id}`
+                    });
 
-                const channel = await client.channels.fetch(rem.channelId).catch(() => null);
-                let sent = false;
-                if (channel && channel.isTextBased()) {
-                    sent = await channel.send({
-                        content: `<@${rem.userId}>`,
-                        embeds: [embed],
-                        allowedMentions: { users: [rem.userId] }
-                    }).then(() => true).catch(() => false);
-                }
+                    const channel = await client.channels.fetch(rem.channelId).catch(() => null);
+                    let sent = false;
+                    if (channel && channel.isTextBased()) {
+                        sent = await channel.send({
+                            content: `<@${rem.userId}>`,
+                            embeds: [embed],
+                            allowedMentions: { users: [rem.userId] }
+                        }).then(() => true).catch(() => false);
+                    }
 
-                if (!sent) {
-                    const user = await client.users.fetch(rem.userId).catch(() => null);
-                    if (user) {
-                        await user.send({ embeds: [embed] }).catch(() => {});
+                    if (!sent) {
+                        const user = await client.users.fetch(rem.userId).catch(() => null);
+                        if (user) {
+                            await user.send({ embeds: [embed] }).catch(() => {});
+                        }
                     }
                 }
             }
-        }
 
-        if (changed) saveAll(all);
+            if (changed) saveAll(all);
+        } finally {
+            reminderWatcherRunning = false;
+        }
     }, 10000);
 
     if (client?._intervals) client._intervals.add(timer);

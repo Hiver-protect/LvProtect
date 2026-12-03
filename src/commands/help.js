@@ -9,54 +9,63 @@ const {
 } = require('discord.js');
 
 const { getLanguage } = require('../modules/i18n');
+const { getConfig } = require('../modules/guildConfig');
 
 const SUPPORT_URL = 'https://discord.gg/xzFhXQU9WR';
-const WEB_URL = 'https://shieldguard-wbsite.onrender.com';
+const WEB_URL = 'https://hiver-protect.github.io/ShieldGuard-wbsite/';
 const ACCENT_COLOR = 0xED4245;
 
 function buildHelpEmbed(category = 'all', guild, client) {
     const isEn = (getLanguage(guild?.id) === 'en');
-    const cmdCount = client?.commands?.size || 56;
+    const cmdCount = client?.commands?.size || 52;
+    const gConf = guild?.id ? (getConfig(guild.id) || {}) : {};
+    const embedColor = gConf.customBotColor && /^#[0-9a-fA-F]{6}$/.test(gConf.customBotColor)
+        ? parseInt(gConf.customBotColor.slice(1), 16)
+        : ACCENT_COLOR;
     const embed = new EmbedBuilder()
-        .setColor(ACCENT_COLOR)
+        .setColor(embedColor)
         .setThumbnail(client.user.displayAvatarURL({ dynamic: true }))
         .setFooter({
-            text: isEn ? `ShieldGuard v6.0 MAX • ${cmdCount} Commands • 24/7 Live Sync` : `ShieldGuard v6.0 MAX • ${cmdCount} Commandes • Synchro 24/7`,
+            text: gConf.customBotFooter || (isEn ? `ShieldGuard v7.0 • ${cmdCount} Commands • 24/7 Live Sync` : `ShieldGuard v7.0 • ${cmdCount} Commandes • Synchro 24/7`),
             iconURL: client.user.displayAvatarURL()
         })
         .setTimestamp();
 
     if (category === 'all') {
         embed
-            .setTitle(isEn ? `🛡️ ShieldGuard v6.0 • Command Center (${cmdCount})` : `🛡️ ShieldGuard v6.0 • Centre de Commandes (${cmdCount})`)
+            .setTitle(isEn ? `🛡️ ShieldGuard v7.0 • Command Center (${cmdCount})` : `🛡️ ShieldGuard v7.0 • Centre de Commandes (${cmdCount})`)
             .setDescription(
                 isEn
-                    ? `⚡ **All-in-One Security, Tickets Pro, Economy & Role Shop, 195+ Live Radios 24/7, HD Cards & Real-Time Web Dashboard**\n\n` +
+                    ? `⚡ **All-in-One Security & AI Mod, Tickets Pro, Economy & Role Shop, 15 Master Playlists (300 Hits) + 10 Radios 24/7 & Real-Time Web Dashboard**\n\n` +
                     `━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\n` +
-                    `🛡️ **Security, Anti-Raid, Guard & Backups :**\n` +
+                    `🛡️ **Security, AI Mod, Anti-Raid, Guard & Backups :**\n` +
                     `• \`/setup\`, \`/security\`, \`/antiraid\`, \`/panic\`, \`/scan\`, \`/protect\`, \`/backup\`, \`/quarantine\`, \`/automod\`, \`/honeypot\`\n\n` +
+                    `👑 **Subscriptions Premium & VIP Elite :**\n` +
+                    `• \`/premium status\`, \`/premium activate\`, \`/premium recap\` — AI Mod, Auto-DJ, Auto-Backups, HTML Transcripts, Global Banlist & Private API\n\n` +
                     `💰 **Economy, Custom Role Shop & Voice/Text XP :**\n` +
-                    `• \`/economy\` (10 tools), \`/shop\` (4 tools), \`/level\` (HD PNG Rank Card, Voice XP, AFK Voice)\n\n` +
-                    `🎵 **Music & 195+ Live Radios 24/7 :**\n` +
-                    `• \`/music\`, \`/join\` — Quebec, French, Country, Rap, Electro, Spotify & YouTube\n\n` +
+                    `• \`/economy\`, \`/shop\`, \`/level\` (HD PNG Rank Card, Anti-AFK Voice XP, Level Rewards)\n\n` +
+                    `🎵 **Music HD 48kHz (1.0x) — 300 Hits & 10 Live Radios :**\n` +
+                    `• \`/music play\`, \`/music playlist\` — 15 Master Playlists, Full Spotify & YouTube Playlist Import, Studio EQ & Auto-DJ\n\n` +
                     `🔊 **Private TempVoice, 6-Flow Logs & Tickets Pro :**\n` +
                     `• \`/ticket\`, \`/voice\`, \`/logs\`, \`/invites\`, \`/stats\`, \`/rolepanel\`, \`/autoroles\`\n\n` +
                     `⚖️ **Moderation, Community & Utilities :**\n` +
-                    `• \`/moderation\`, \`/clear\`, \`/slowmode\`, \`/lock\`, \`/unlock\`, \`/nick\`, \`/embed\`, \`/giveaway\`, \`/poll\`, \`/starboard\`, \`/suggest\`, \`/autoresponder\`, \`/birthday\`, \`/fun\`, \`/afk\`, \`/remind\`, \`/serverinfo\`, \`/userinfo\`, \`/botstats\`, \`/ping\`\n\n` +
+                    `• \`/moderation\`, \`/clear\`, \`/slowmode\`, \`/lock\`, \`/unlock\`, \`/nick\`, \`/announce\`, \`/giveaway\`, \`/poll\`, \`/starboard\`, \`/suggest\`, \`/autoresponder\`, \`/birthday\`, \`/fun\`, \`/afk\`, \`/remind\`, \`/serverinfo\`, \`/userinfo\`, \`/ping\`, \`/dashboard\`\n\n` +
                     `━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n` +
                     `💡 *Pick any category below for full subcommand details or open the Web Dashboard!*`
-                    : `⚡ **Sécurité 24/7, Tickets Pro, Économie & Boutique, 195+ Radios Live 24/7, Cartes HD & Dashboard Web Temps Réel**\n\n` +
+                    : `⚡ **Sécurité 24/7 & Auto-Mod IA, Tickets Pro, Économie & Boutique, 15 Playlists Master (300 Hits) + 10 Radios Live & Dashboard Web Temps Réel**\n\n` +
                     `━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\n` +
-                    `🛡️ **Sécurité, Anti-Raid, Protection & Backups :**\n` +
+                    `🛡️ **Sécurité, IA, Anti-Raid, Protection & Backups :**\n` +
                     `• \`/setup\`, \`/security\`, \`/antiraid\`, \`/panic\`, \`/scan\`, \`/protect\`, \`/backup\`, \`/quarantine\`, \`/automod\`, \`/honeypot\`\n\n` +
+                    `👑 **Abonnements Premium & VIP Elite :**\n` +
+                    `• \`/premium status\`, \`/premium activate\`, \`/premium recap\` — Auto-Mod IA, Auto-DJ, Backups Auto, Transcripts HTML, Global Banlist & API Privée\n\n` +
                     `💰 **Économie, Boutique de Rôles & XP Texte/Vocal :**\n` +
-                    `• \`/economy\` (10 outils), \`/shop\` (4 outils), \`/level\` (Carte Rang PNG HD, XP Vocal, Salon AFK)\n\n` +
-                    `🎵 **Musique & 195+ Radios Live 24/7 :**\n` +
-                    `• \`/music\`, \`/join\` — Radios QC, FR, Country, Rap, Électro, Spotify & YouTube\n\n` +
+                    `• \`/economy\`, \`/shop\`, \`/level\` (Carte Rang PNG HD, XP Vocal anti-AFK, Rôles Récompenses)\n\n` +
+                    `🎵 **Musique HD 48kHz (1.0x) — 300 Vrais Hits & 10 Radios :**\n` +
+                    `• \`/music play\`, \`/music playlist\` — 15 Playlists Master, Import Playlists Spotify/YouTube, Studio EQ & Auto-DJ\n\n` +
                     `🔊 **Vocaux Privés, Logs 6 Flux & Tickets Pro :**\n` +
                     `• \`/ticket\`, \`/voice\`, \`/logs\`, \`/invites\`, \`/stats\`, \`/rolepanel\`, \`/autoroles\`\n\n` +
                     `⚖️ **Modération, Communauté & Utilitaires :**\n` +
-                    `• \`/moderation\`, \`/clear\`, \`/slowmode\`, \`/lock\`, \`/unlock\`, \`/nick\`, \`/embed\`, \`/giveaway\`, \`/poll\`, \`/starboard\`, \`/suggest\`, \`/autoresponder\`, \`/birthday\`, \`/fun\`, \`/afk\`, \`/remind\`, \`/serverinfo\`, \`/userinfo\`, \`/botstats\`, \`/ping\`\n\n` +
+                    `• \`/moderation\`, \`/clear\`, \`/slowmode\`, \`/lock\`, \`/unlock\`, \`/nick\`, \`/announce\`, \`/giveaway\`, \`/poll\`, \`/starboard\`, \`/suggest\`, \`/autoresponder\`, \`/birthday\`, \`/fun\`, \`/afk\`, \`/remind\`, \`/serverinfo\`, \`/userinfo\`, \`/ping\`, \`/dashboard\`\n\n` +
                     `━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n` +
                     `💡 *Sélectionnez un module dans le menu ci-dessous ou gérez tout depuis le Dashboard Web !*`
             );
@@ -76,19 +85,17 @@ function buildHelpEmbed(category = 'all', guild, client) {
             );
     } else if (category === 'music_radio') {
         embed
-            .setTitle(isEn ? '🎵 Module : Music & 195+ Live 24/7 Radios' : '🎵 Module : Musique & 195+ Radios Live 24/7')
+            .setTitle(isEn ? '🎵 Module : Music HD 48kHz — 15 Master Playlists (300 Hits) & 10 Radios' : '🎵 Module : Musique HD 48kHz — 15 Playlists Master (300 Hits) & 10 Radios')
             .setDescription(
                 isEn
-                    ? `• \`/join\` : Join your voice channel in persistent 24/7 mode\n` +
-                    `• \`/music play\` : Play any YouTube / Spotify URL or search query\n` +
-                    `• \`/music radio\` : Stream 195+ live stations (Quebec, France, Country, Rap, Electro, Pop)\n` +
-                    `• \`/music pause\`, \`resume\`, \`skip\`, \`stop\`, \`volume\`, \`247\`, \`queue\`, \`leave\`\n` +
-                    `• Interactive Discord Music Control Panel + Web DJ Studio with spinning vinyl!`
-                    : `• \`/join\` : Connecte le bot dans votre salon vocal en mode 24/7 persistant\n` +
-                    `• \`/music play\` : Joue n'importe quel lien YouTube / Spotify ou recherche\n` +
-                    `• \`/music radio\` : Diffuse 195+ radios live (Québec, France, Country, Rap, Électro, Pop)\n` +
-                    `• \`/music pause\`, \`resume\`, \`skip\`, \`stop\`, \`volume\`, \`247\`, \`queue\`, \`leave\`\n` +
-                    `• Panneau de contrôle interactif sur Discord + Studio DJ Web temps réel !`
+                    ? `• \`/music play\` : Play any YouTube / Spotify track, full playlist/album (up to 50 tracks) or search (1.0x 48kHz)\n` +
+                    `• \`/music playlist\` : Launch any of the 15 Master Playlists (300 real hits) or Top 10 Live 24/7 Radios\n` +
+                    `• \`/music pause\`, \`resume\`, \`skip\`, \`stop\`, \`247\`, \`queue\`, \`leave\`\n` +
+                    `• Interactive Discord Music Panel + Web Studio with Studio EQ, BassBoost, 8D & Auto-DJ IA!`
+                    : `• \`/music play\` : Joue un titre ou importe une playlist/album complet YouTube / Spotify (jusqu'à 50 titres, 48kHz 1.0x)\n` +
+                    `• \`/music playlist\` : Lance l'une des 15 Playlists Master (300 vrais hits) ou Top 10 Radios Live 24/7\n` +
+                    `• \`/music pause\`, \`resume\`, \`skip\`, \`stop\`, \`247\`, \`queue\`, \`leave\`\n` +
+                    `• Panneau de contrôle Discord + Studio DJ Web avec Studio EQ, BassBoost, 8D & Auto-DJ IA !`
             );
     } else if (category === 'protect_backup') {
         embed

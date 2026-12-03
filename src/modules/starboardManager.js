@@ -12,6 +12,7 @@ const { COLORS, styledEmbed } = require('./uiTheme');
 
 const STORAGE_PATH = path.join(process.cwd(), 'data', 'starboard.json');
 let cache = null;
+const processingStars = new Set();
 
 function loadStore() {
     if (cache !== null) return cache;
@@ -57,53 +58,60 @@ async function handleStarReaction(reaction, user, client) {
     const config = getConfig(guild.id) || {};
     const sbChannelId = config.starboardChannel;
     if (!sbChannelId || message.channel.id === sbChannelId) return;
+    if (user?.id === message.author?.id && config.starboardSelfStar !== true) return;
 
     const threshold = config.starboardThreshold || 3;
     const starCount = reaction.count || 0;
     if (starCount < threshold) return;
 
-    const sbChannel = guild.channels.cache.get(sbChannelId);
-    if (!sbChannel || !sbChannel.isTextBased()) return;
+    if (processingStars.has(message.id)) return;
+    processingStars.add(message.id);
+    try {
+        const sbChannel = guild.channels.cache.get(sbChannelId);
+        if (!sbChannel || !sbChannel.isTextBased()) return;
 
-    const isEn = getLanguage(guild.id) === 'en';
-    const store = loadStore();
-    const existingSbMsgId = store[message.id];
+        const isEn = getLanguage(guild.id) === 'en';
+        const store = loadStore();
+        const existingSbMsgId = store[message.id];
 
-    const embed = styledEmbed(client, {
-        color: COLORS.GOLD,
-        description: message.content ? message.content.slice(0, 3500) : (isEn ? '*[Media / Attachment]*' : '*[Média / Pièce jointe]*'),
-        footer: `ShieldGuard Starboard • #${message.channel.name}`
-    })
-        .setAuthor({
-            name: message.author.tag,
-            iconURL: message.author.displayAvatarURL({ dynamic: true })
-        });
+        const embed = styledEmbed(client, {
+            color: COLORS.GOLD,
+            description: message.content ? message.content.slice(0, 3500) : (isEn ? '*[Media / Attachment]*' : '*[Média / Pièce jointe]*'),
+            footer: `ShieldGuard Starboard • #${message.channel.name}`
+        })
+            .setAuthor({
+                name: message.author.tag,
+                iconURL: message.author.displayAvatarURL({ dynamic: true })
+            });
 
-    const firstImg = message.attachments?.find(a => a.contentType?.startsWith('image/')) || message.attachments?.first();
-    if (firstImg?.url) embed.setImage(firstImg.url);
+        const firstImg = message.attachments?.find(a => a.contentType?.startsWith('image/')) || message.attachments?.first();
+        if (firstImg?.url) embed.setImage(firstImg.url);
 
-    const row = new ActionRowBuilder().addComponents(
-        new ButtonBuilder()
-            .setLabel(isEn ? 'Jump to Message' : 'Voir le message')
-            .setEmoji('🔗')
-            .setStyle(ButtonStyle.Link)
-            .setURL(message.url)
-    );
+        const row = new ActionRowBuilder().addComponents(
+            new ButtonBuilder()
+                .setLabel(isEn ? 'Jump to Message' : 'Voir le message')
+                .setEmoji('🔗')
+                .setStyle(ButtonStyle.Link)
+                .setURL(message.url)
+        );
 
-    const headerText = `⭐ **${starCount}** • <#${message.channel.id}>`;
+        const headerText = `⭐ **${starCount}** • <#${message.channel.id}>`;
 
-    if (existingSbMsgId) {
-        const sbMsg = await sbChannel.messages.fetch(existingSbMsgId).catch(() => null);
-        if (sbMsg) {
-            await sbMsg.edit({ content: headerText, embeds: [embed], components: [row] }).catch(() => {});
-            return;
+        if (existingSbMsgId) {
+            const sbMsg = await sbChannel.messages.fetch(existingSbMsgId).catch(() => null);
+            if (sbMsg) {
+                await sbMsg.edit({ content: headerText, embeds: [embed], components: [row] }).catch(() => {});
+                return;
+            }
         }
-    }
 
-    const posted = await sbChannel.send({ content: headerText, embeds: [embed], components: [row] }).catch(() => null);
-    if (posted) {
-        store[message.id] = posted.id;
-        saveStore(store);
+        const posted = await sbChannel.send({ content: headerText, embeds: [embed], components: [row] }).catch(() => null);
+        if (posted) {
+            store[message.id] = posted.id;
+            saveStore(store);
+        }
+    } finally {
+        processingStars.delete(message.id);
     }
 }
 
