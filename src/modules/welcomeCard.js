@@ -39,7 +39,11 @@ const CARD_THEMES = {
     cyber:    ['#0A1124', '#26246E', '#173278'],
     sunset:   ['#261026', '#751233', '#BD293E'],
     emerald:  ['#05221A', '#0C462C', '#104440'],
-    midnight: ['#080B14', '#131A2E', '#0D1426']
+    midnight: ['#080B14', '#131A2E', '#0D1426'],
+    obsidian: ['#070709', '#141418', '#0A0A0D'],
+    royal:    ['#0E061B', '#27114A', '#170B2A'],
+    gold:     ['#140F05', '#332409', '#110D06'],
+    ocean:    ['#041320', '#0A314F', '#0B4B6B']
 };
 
 const DEFAULT_CLOUD_BG = {
@@ -48,7 +52,11 @@ const DEFAULT_CLOUD_BG = {
     cyber:    'https://images.unsplash.com/photo-1519608487953-e999c86e7455?auto=format&fit=crop&w=1024&q=80',
     sunset:   'https://images.unsplash.com/photo-1495616811223-4d98c6e9c869?auto=format&fit=crop&w=1024&q=80',
     emerald:  'https://images.unsplash.com/photo-1511497584788-876760111969?auto=format&fit=crop&w=1024&q=80',
-    midnight: 'https://images.unsplash.com/photo-1462331940025-496dfbfc7564?auto=format&fit=crop&w=1024&q=80'
+    midnight: 'https://images.unsplash.com/photo-1462331940025-496dfbfc7564?auto=format&fit=crop&w=1024&q=80',
+    obsidian: 'https://images.unsplash.com/photo-1550684848-fac1c5b4e853?auto=format&fit=crop&w=1024&q=80',
+    royal:    'https://images.unsplash.com/photo-1534796636912-3b95b3ab5986?auto=format&fit=crop&w=1024&q=80',
+    gold:     'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?auto=format&fit=crop&w=1024&q=80',
+    ocean:    'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=1024&q=80'
 };
 
 function drawRoundedRect(ctx, x, y, w, h, r) {
