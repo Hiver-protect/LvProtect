@@ -172,6 +172,9 @@ function getOrCreateSession(guildId) {
             activePlaylistId: null,
             playToken: 0,
             switching: false,
+            manualSkip: false,
+            trackRetryCount: 0,
+            seekOffsetSec: 0,
             fastFails: 0,
             streamAbort: null,
             queue: []
@@ -182,11 +185,34 @@ function getOrCreateSession(guildId) {
         player.on(AudioPlayerStatus.Idle, () => {
             // Ignore les événements Idle provoqués par un changement de playlist ou un stop volontaire
             if (state.switching) return;
+            const wasManualSkip = Boolean(state.manualSkip);
+            state.manualSkip = false;
+            const elapsedMs = Math.max(0, Date.now() - (state.lastPlayAt || 0) - (state.pausedTotalMs || 0));
+            const playedSec = Math.floor(elapsedMs / 1000) + (state.seekOffsetSec || 0);
+            const expectedDur = Number(state.current?.durationSec || 0);
+            const isRadio = /Radio/i.test(state.current?.source || '');
+
+            // Protection Anti-Coupure Prématurée : si une vraie chanson (>= 90s) coupe avant 75% sans skip manuel, on la reprend automatiquement !
+            if (!wasManualSkip && !isRadio && state.current && expectedDur >= 90 && playedSec >= 8 && playedSec < Math.floor(expectedDur * 0.75) && (state.trackRetryCount || 0) < 1) {
+                state.trackRetryCount = (state.trackRetryCount || 0) + 1;
+                const resumeFrom = Math.max(0, playedSec - 2);
+                const retryTrack = { ...state.current, _forceAlternativeEngine: false, _resumeAtSec: resumeFrom };
+                const tok = state.playToken;
+                console.warn(`[MUSIC] ⚠️ Coupure prématurée détectée (${guildId}) sur "${retryTrack.title}" à ${playedSec}s/${expectedDur}s → Reprise automatique à ${resumeFrom}s !`);
+                setTimeout(() => {
+                    if (state.switching || tok !== state.playToken) return;
+                    playTrackInternal(state, retryTrack, tok).then(() => {
+                        if (state.guild) syncVoicePanel(state.guild).catch(() => { });
+                    }).catch(() => { });
+                }, 400);
+                return;
+            }
+
             const playedMs = Date.now() - (state.lastPlayAt || 0);
-            if (playedMs < 4000) {
+            if (!wasManualSkip && playedMs < 4000) {
                 state.fastFails = (state.fastFails || 0) + 1;
-                if (state.fastFails >= 3) {
-                    console.warn(`[MUSIC] Arrêt anti-boucle (${guildId}) après 3 échecs rapides consécutifs.`);
+                if (state.fastFails >= 5) {
+                    console.warn(`[MUSIC] Arrêt anti-boucle (${guildId}) après 5 échecs rapides consécutifs.`);
                     state.current = null;
                     state.paused = false;
                     if (state.guild) syncVoicePanel(state.guild).catch(() => { });
@@ -195,14 +221,27 @@ function getOrCreateSession(guildId) {
             } else {
                 state.fastFails = 0;
             }
+
+            // Mode boucle titre unique
+            if (!wasManualSkip && state.loop && state.current) {
+                if (Date.now() - (state.lastPlayAt || 0) < 3000) return;
+                const sameTrack = { ...state.current };
+                delete sameTrack._resumeAtSec;
+                playTrackInternal(state, sameTrack, state.playToken).catch(() => { });
+                return;
+            }
+
             if (state.queue.length > 0) {
                 const prev = state.current;
-                if (state.queueLoop && prev && playedMs >= 4000) {
-                    state.queue.push({ ...prev });
+                if (state.queueLoop && prev && (playedMs >= 4000 || wasManualSkip)) {
+                    const recycled = { ...prev };
+                    delete recycled._resumeAtSec;
+                    delete recycled._forceAlternativeEngine;
+                    state.queue.push(recycled);
                 }
                 const next = state.queue.shift();
                 const tok = state.playToken;
-                const delay = playedMs < 4000 ? 600 : 0;
+                const delay = (!wasManualSkip && playedMs < 4000) ? 700 : 150;
                 setTimeout(() => {
                     if (state.switching || tok !== state.playToken) return;
                     playTrackInternal(state, next, tok).then(() => {
@@ -211,19 +250,15 @@ function getOrCreateSession(guildId) {
                 }, delay);
                 return;
             }
-            if (state.loop && state.current) {
-                // Cooldown 3s anti-spam si un flux radio coupe brutalement
-                if (Date.now() - (state.lastPlayAt || 0) < 3000) return;
-                playTrackInternal(state, state.current, state.playToken).catch(() => { });
-                return;
-            }
+
             // Auto-DJ IA (Premium / VIP) : enchaîne automatiquement un vrai hit si la file est vide
             try {
                 const { getConfig } = require('./guildConfig');
                 const subMgr = require('./subscriptionManager');
                 const gConf = getConfig(guildId) || {};
-                if (gConf.autoDjEnabled && subMgr.hasFeature(guildId, 'audio_dsp') && CURATED_MUSIC_PLAYLISTS.length && state.connection) {
-                    const allHits = CURATED_MUSIC_PLAYLISTS.flatMap(p => p.tracks || []);
+                const curatedLists = Object.values(AUTO_PLAYLISTS).filter(p => p.kind === 'music' && Array.isArray(p.tracks) && p.tracks.length > 0);
+                if (gConf.autoDjEnabled && subMgr.hasFeature(guildId, 'audio_dsp') && curatedLists.length && state.connection) {
+                    const allHits = curatedLists.flatMap(p => p.tracks || []);
                     const pick = allHits[Math.floor(Math.random() * allHits.length)];
                     if (pick) {
                         const djTrack = {
@@ -448,8 +483,28 @@ async function loadYtdlModule() {
 
 let _scClientId = null;
 let _scClientIdAt = 0;
+async function scrapeSoundCloudClientIdDirect() {
+    try {
+        const ua = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36';
+        const pageRes = await fetch('https://soundcloud.com/', { headers: { 'User-Agent': ua } });
+        if (!pageRes.ok) return null;
+        const html = await pageRes.text();
+        const scripts = [...html.matchAll(/src="(https:\/\/a-v2\.sndcdn\.com\/assets\/[^"]+\.js)"/g)].map(m => m[1]);
+        for (const scriptUrl of scripts.reverse().slice(0, 8)) {
+            try {
+                const jsRes = await fetch(scriptUrl, { headers: { 'User-Agent': ua } });
+                if (!jsRes.ok) continue;
+                const js = await jsRes.text();
+                const m = js.match(/client_id\s*[:=]\s*["']([a-zA-Z0-9]{20,40})["']/);
+                if (m?.[1]) return m[1];
+            } catch { }
+        }
+    } catch { }
+    return null;
+}
+
 async function getSoundCloudClientId() {
-    if (_scClientId && (Date.now() - _scClientIdAt) < 30 * 60 * 1000) return _scClientId;
+    if (_scClientId && (Date.now() - _scClientIdAt) < 45 * 60 * 1000) return _scClientId;
     try {
         if (playDl && typeof playDl.getFreeClientID === 'function') {
             const cid = await playDl.getFreeClientID();
@@ -460,12 +515,18 @@ async function getSoundCloudClientId() {
             }
         }
     } catch { }
+    const directCid = await scrapeSoundCloudClientIdDirect();
+    if (directCid) {
+        _scClientId = directCid;
+        _scClientIdAt = Date.now();
+        return directCid;
+    }
     return _scClientId;
 }
 
 /**
  * Résout une VRAIE chanson COMPLÈTE (3 à 5 min, 160kbps HLS/MP3) via SoundCloud API v2.
- * 100% compatible Node 18 & IP VPS Pterodactyl — ignore les extraits SNIP 30s !
+ * 100% compatible Node 18 & IP VPS Pterodactyl — ignore STRICTEMENT les extraits SNIP 30s !
  */
 async function resolveSoundCloudFullTrack(searchTerm, requestedBy = 'Playlist') {
     const clean = String(searchTerm || '').trim();
@@ -474,24 +535,26 @@ async function resolveSoundCloudFullTrack(searchTerm, requestedBy = 'Playlist') 
         const cid = await getSoundCloudClientId();
         if (!cid) return null;
         const q = clean.replace(' - ', ' ');
-        const res = await fetch(`https://api-v2.soundcloud.com/search/tracks?q=${encodeURIComponent(q)}&client_id=${encodeURIComponent(cid)}&limit=10`);
-        if (!res.ok) return null;
+        const res = await fetch(`https://api-v2.soundcloud.com/search/tracks?q=${encodeURIComponent(q)}&client_id=${encodeURIComponent(cid)}&limit=15`);
+        if (!res.ok) {
+            if (res.status === 401 || res.status === 403) { _scClientId = null; _scClientIdAt = 0; }
+            return null;
+        }
         const data = await res.json();
         const items = Array.isArray(data?.collection) ? data.collection : [];
 
-        // Filtre uniquement les chansons COMPLÈTES (>= 60s, pas de preview SNIP 30s) ayant un flux playable
+        // Filtre UNIQUEMENT les chansons COMPLÈTES (>= 75s, JAMAIS de preview SNIP 30s) ayant un flux playable
         const fullCandidates = items.filter(tr => {
-            if (!tr || tr.policy === 'SNIP') return false;
+            if (!tr || tr.policy === 'SNIP' || tr.monetization_model === 'SUB_HIGH_TIER') return false;
             const dur = Number(tr.duration || 0);
             const fullDur = Number(tr.full_duration || dur);
-            if (dur < 60000 && fullDur > 60000) return false;
-            if (dur < 50000) return false;
+            if (dur < 75000) return false;
+            if (fullDur > 0 && dur < fullDur * 0.85) return false;
             const trans = tr.media?.transcodings || [];
             return trans.some(t => t?.url && (t.format?.protocol === 'progressive' || t.format?.protocol === 'hls'));
         });
 
         if (!fullCandidates.length) return null;
-        // Rejette strictement TOUT remix, rmx, remake, funk, phonk, sped up, slowed, 8D, nightcore, karaoke, cover, DJ mix, bootleg
         const noiseRe = /\b(remix|rmx|remake|rework|funk|phonk|drill|techno|house|hardstyle|club|dj|mix|mashup|sped\s*up|slowed|slow|speed|reverb|nightcore|8d|8-d|karaoke|instrumental|cover|edit|bootleg|flip|tribute|parody|type\s*beat|lofi|lo-fi|acoustic|piano|reprise|snippet|demo)\b/i;
         const userAskedRemix = noiseRe.test(clean);
         const cleanCandidates = userAskedRemix
@@ -499,26 +562,36 @@ async function resolveSoundCloudFullTrack(searchTerm, requestedBy = 'Playlist') 
             : fullCandidates.filter(tr => !noiseRe.test(tr.title || '') && !/\b(remix|dj|beats|prod)\b/i.test(tr.user?.username || ''));
         if (!cleanCandidates.length) return null;
 
-        // Validation STRICTE : l'ARTISTE ET le TITRE doivent TOUS LES DEUX correspondre !
         const STOP = new Set(['the', 'les', 'des', 'une', 'and', 'feat', 'official', 'audio', 'video', 'clip', 'music']);
         const norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9\s]/g, ' ');
-        const toTokens = (s) => norm(s).split(/\s+/).filter(w => w.length >= 3 && !STOP.has(w));
+        const toTokens = (s) => norm(s).split(/\s+/).filter(w => w.length >= 2 && !STOP.has(w));
 
         const parts = clean.split(' - ');
         const artistTokens = parts.length >= 2 ? toTokens(parts[0]) : [];
         const titleTokens = parts.length >= 2 ? toTokens(parts.slice(1).join(' ')) : toTokens(clean);
 
-        const picked = cleanCandidates.find(tr => {
+        const scored = cleanCandidates.map(tr => {
             const hayAll = norm(`${tr.title || ''} ${tr.user?.username || ''}`);
             const hayTitle = norm(tr.title || '');
-            // Exige la présence de l'artiste si un artiste a été spécifié (évite "LES ÉTOILES FILANTES FUNK — Vilaxxs")
-            if (artistTokens.length > 0 && !artistTokens.some(t => hayAll.includes(t))) return false;
-            if (titleTokens.length > 0) {
-                const hits = titleTokens.filter(t => hayTitle.includes(t)).length;
-                if (hits < Math.max(1, Math.ceil(titleTokens.length * 0.65))) return false;
+            let score = 0;
+            if (artistTokens.length > 0) {
+                const aHits = artistTokens.filter(t => hayAll.includes(t)).length;
+                if (aHits === 0) return { tr, score: -100 };
+                score += aHits * 25;
             }
-            return true;
-        });
+            if (titleTokens.length > 0) {
+                const tHits = titleTokens.filter(t => hayTitle.includes(t)).length;
+                if (tHits < Math.max(1, Math.ceil(titleTokens.length * 0.5))) return { tr, score: -100 };
+                score += tHits * 30;
+            }
+            const durSec = Math.round((tr.duration || 0) / 1000);
+            if (durSec >= 120 && durSec <= 420) score += 20;
+            if (tr.user?.verified) score += 15;
+            if (tr.media?.transcodings?.some(t => t?.format?.protocol === 'progressive')) score += 10;
+            return { tr, score };
+        }).filter(x => x.score > 0).sort((a, b) => b.score - a.score);
+
+        const picked = scored[0]?.tr;
         if (!picked) return null;
         const trans = picked.media?.transcodings || [];
         const tc = trans.find(t => t?.url && t.format?.protocol === 'progressive')
@@ -538,7 +611,7 @@ async function resolveSoundCloudFullTrack(searchTerm, requestedBy = 'Playlist') 
         return {
             id: `sc_${picked.id}_${Date.now()}`,
             title: displayTitle.slice(0, 110),
-            source: 'SoundCloud HD',
+            source: 'SoundCloud HD (Complet)',
             streamUrl: mData.url,
             artwork: picked.artwork_url ? picked.artwork_url.replace('-large.', '-t500x500.') : null,
             durationSec: Math.round((picked.duration || 0) / 1000),
@@ -561,13 +634,16 @@ const AUDIO_FILTERS = {
     vaporwave: 'asetrate=48000*0.85,aresample=48000'
 };
 
-function buildFfmpegArgs(state) {
+function buildFfmpegArgs(state, seekSec = 0) {
     const args = [
         '-loglevel', 'error',
         '-fflags', '+discardcorrupt+genpts',
-        '-i', 'pipe:0',
-        '-vn'
+        '-i', 'pipe:0'
     ];
+    if (seekSec > 0) {
+        args.push('-ss', String(Math.floor(seekSec)));
+    }
+    args.push('-vn');
     const af = AUDIO_FILTERS[state?.audioFilter || 'normal'];
     // Resampling 48kHz synchrone garanti (anti-accélération, anti-pitch drift sur flux 44.1kHz/Opus/AAC/HLS)
     const filterChain = af ? `${af},aresample=48000:async=1:first_pts=0` : 'aresample=48000:async=1:first_pts=0';
@@ -758,24 +834,34 @@ function cleanupAudioPipeline(state) {
 
 /**
  * Diffuse la VRAIE musique officielle complète depuis YouTube via le binaire autonome yt-dlp -> ffmpeg PCM 48kHz Stéréo.
- * Attend la première trame PCM (3840 octets) avant de démarrer pour garantir un son réel (jamais de boucle vide).
+ * Utilise un tampon 512KB + retries infinis sur fragments pour garantir 0 coupure prématurée.
  */
-async function spawnYtDlpPcmResource(state, targetUrlOrSearch, expectedToken = null) {
+async function spawnYtDlpPcmResource(state, targetUrlOrSearch, expectedToken = null, opts = {}) {
     const bin = await ensureYtDlpBinary();
     if (!bin) throw new Error('yt-dlp indisponible');
     cleanupAudioPipeline(state);
 
+    const { useCookies = true, playerClients = null, seekSec = 0 } = opts;
     const ytArgs = [
         '--no-playlist',
         '--no-warnings',
         '--no-part',
         '--quiet',
-        '-f', 'ba[ext=webm]/ba/b',
+        '--geo-bypass',
+        '--retries', 'infinite',
+        '--fragment-retries', 'infinite',
+        '--extractor-retries', '5',
+        '--socket-timeout', '15',
+        '--buffer-size', '32K',
+        '-f', 'ba[ext=m4a]/ba[ext=webm]/ba/b',
         '-o', '-',
         targetUrlOrSearch
     ];
+    if (playerClients) {
+        ytArgs.unshift('--extractor-args', `youtube:player_client=${playerClients}`);
+    }
     const cookiesFile = path.join(process.cwd(), 'data', 'youtube_cookies.txt');
-    if (fs.existsSync(cookiesFile)) {
+    if (useCookies && fs.existsSync(cookiesFile)) {
         ytArgs.unshift('--cookies', cookiesFile);
     }
     // Dossier TMPDIR exécutable dans data/tmp (corrige les conteneurs Pterodactyl où /tmp est monté noexec)
@@ -785,7 +871,7 @@ async function spawnYtDlpPcmResource(state, targetUrlOrSearch, expectedToken = n
         stdio: ['ignore', 'pipe', 'pipe'],
         env: { ...process.env, TMPDIR: tmpDir, TEMP: tmpDir, TMP: tmpDir }
     });
-    const ffProc = spawn(ffmpegBin, buildFfmpegArgs(state), { stdio: ['pipe', 'pipe', 'pipe'] });
+    const ffProc = spawn(ffmpegBin, buildFfmpegArgs(state, seekSec), { stdio: ['pipe', 'pipe', 'pipe'] });
 
     state.ytdlpProc = ytdlpProc;
     state.ffmpegProc = ffProc;
@@ -802,10 +888,11 @@ async function spawnYtDlpPcmResource(state, targetUrlOrSearch, expectedToken = n
 
     ytdlpProc.stdout.pipe(ffProc.stdin);
 
-    const out = new PassThrough();
+    // Tampon PCM 512KB (~2.7s d'avance) : empêche Discord de couper prématurément lors d'un micro-lag réseau
+    const out = new PassThrough({ highWaterMark: 512 * 1024 });
     ffProc.stdout.pipe(out);
 
-    // Attend la première trame audio PCM réelle (max 12s) pour confirmer que YouTube diffuse bien la vraie musique
+    // Attend la première trame audio PCM réelle (max 22s) pour confirmer que YouTube diffuse bien la vraie musique
     await new Promise((resolve, reject) => {
         let settled = false;
         let received = 0;
@@ -831,7 +918,7 @@ async function spawnYtDlpPcmResource(state, targetUrlOrSearch, expectedToken = n
         const onExit = (code) => {
             if (received < 3840) finish(new Error(ytErr.trim().split('\n')[0] || `yt-dlp exit ${code}`));
         };
-        const timer = setTimeout(() => finish(new Error(ytErr.trim().split('\n')[0] || 'yt-dlp timeout (20s)')), 20000);
+        const timer = setTimeout(() => finish(new Error(ytErr.trim().split('\n')[0] || 'yt-dlp timeout (22s)')), 22000);
         ffProc.stdout.on('data', onData);
         ytdlpProc.once('exit', onExit);
         ffProc.once('exit', onExit);
@@ -849,14 +936,14 @@ async function spawnYtDlpPcmResource(state, targetUrlOrSearch, expectedToken = n
  * Décode n'importe quel flux (YouTube, SoundCloud HLS m3u8, MP3, Radio Icecast) en PCM 48kHz Stéréo EXACT (StreamType.Raw).
  * 100% du réseau HTTPS est géré par Node.js fetch() puis pipé dans ffmpeg pipe:0 -> ZERO erreur TLS/HLS sur Pterodactyl, ZERO accélération !
  */
-async function spawnPcmResource(state, audioUrl, isLiveRadio = false, expectedToken = null) {
+async function spawnPcmResource(state, audioUrl, isLiveRadio = false, expectedToken = null, seekSec = 0) {
     cleanupAudioPipeline(state);
     const ctrl = new AbortController();
     state.streamAbort = ctrl;
-    const ua = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36';
+    const ua = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36';
     const isHls = /\.m3u8(\?|$)/i.test(audioUrl) || /\/playlist(\?|$)/i.test(audioUrl);
 
-    const proc = spawn(ffmpegBin, buildFfmpegArgs(state), { stdio: ['pipe', 'pipe', 'pipe'] });
+    const proc = spawn(ffmpegBin, buildFfmpegArgs(state, isLiveRadio ? 0 : seekSec), { stdio: ['pipe', 'pipe', 'pipe'] });
 
     proc.stdin.on('error', () => { });
     proc.stdout.on('error', () => { });
@@ -882,7 +969,7 @@ async function spawnPcmResource(state, audioUrl, isLiveRadio = false, expectedTo
             throw new Error('HLS playlist vide');
         }
 
-        // Télécharge tous les segments HLS rapidement en lots de 6 AVANT expiration des URLs signées SoundCloud (~3.5 MB/titre)
+        // Télécharge tous les segments HLS rapidement en lots de 6 avec 3 essais par segment AVANT expiration des URLs signées SoundCloud
         // puis les pousse dans l'ordre exact vers ffmpeg pipe:0 -> ZERO coupure en milieu de chanson !
         (async () => {
             try {
@@ -914,17 +1001,24 @@ async function spawnPcmResource(state, audioUrl, isLiveRadio = false, expectedTo
                     }
                 };
 
+                const fetchSegmentWithRetry = async (segUrl) => {
+                    for (let attempt = 0; attempt < 3; attempt++) {
+                        if (ctrl.signal.aborted) return Buffer.alloc(0);
+                        try {
+                            const sRes = await fetch(segUrl, { headers: { 'User-Agent': ua }, signal: ctrl.signal });
+                            if (sRes.ok) return Buffer.from(await sRes.arrayBuffer());
+                        } catch { }
+                        if (attempt < 2) await new Promise(r => setTimeout(r, 250 * (attempt + 1)));
+                    }
+                    return Buffer.alloc(0);
+                };
+
                 const BATCH = 6;
                 for (let start = 0; start < segUrls.length; start += BATCH) {
                     if (ctrl.signal.aborted || proc.killed || (expectedToken !== null && expectedToken !== state.playToken)) break;
                     const slice = segUrls.slice(start, start + BATCH);
                     await Promise.all(slice.map(async (segUrl, offset) => {
-                        try {
-                            const sRes = await fetch(segUrl, { headers: { 'User-Agent': ua }, signal: ctrl.signal });
-                            downloaded[start + offset] = sRes.ok ? Buffer.from(await sRes.arrayBuffer()) : Buffer.alloc(0);
-                        } catch {
-                            downloaded[start + offset] = Buffer.alloc(0);
-                        }
+                        downloaded[start + offset] = await fetchSegmentWithRetry(segUrl);
                     }));
                     writeReady().catch(() => { });
                 }
@@ -944,7 +1038,10 @@ async function spawnPcmResource(state, audioUrl, isLiveRadio = false, expectedTo
         nodeStream.pipe(proc.stdin);
     }
 
-    const resource = createAudioResource(proc.stdout, {
+    const out = new PassThrough({ highWaterMark: 512 * 1024 });
+    proc.stdout.pipe(out);
+
+    const resource = createAudioResource(out, {
         inputType: StreamType.Raw,
         inlineVolume: true
     });
@@ -995,10 +1092,10 @@ async function playTrackInternal(state, track, expectedToken = null) {
     if (expectedToken !== null && expectedToken !== state.playToken) return;
     const token = expectedToken ?? state.playToken;
 
-    if (state.ffmpegProc) {
-        try { state.ffmpegProc.kill('SIGKILL'); } catch { }
-        state.ffmpegProc = null;
-    }
+    cleanupAudioPipeline(state);
+    const seekSec = Math.max(0, Number(track._resumeAtSec || 0));
+    if (!seekSec) state.trackRetryCount = 0;
+    state.seekOffsetSec = seekSec;
     state.current = track;
     state.paused = false;
     state.pausedAt = null;
@@ -1023,11 +1120,12 @@ async function playTrackInternal(state, track, expectedToken = null) {
     }
     if (token !== state.playToken) return;
 
-    // Moteur 1 (YouTube HD officiel via yt-dlp) — choisit TOUJOURS la vraie version officielle 1.0x (jamais sped-up / nightcore / short)
+    // Moteur 1A & 1B (YouTube HD officiel 100% complet via yt-dlp) :
+    // 1A = cookies YouTube si configurés, 1B = clients mobile/TV sans cookies (android_vr, tv_embedded, ios)
     const ytAllowed = hasYoutubeCookies() || Date.now() >= _ytBlockedUntil;
-    if ((track.ytUrl || track.ytSearch) && ytAllowed) {
+    if (track.ytUrl || track.ytSearch) {
         let target = track.ytUrl;
-        if (!target && track.ytSearch) {
+        if (!target && track.ytSearch && ytAllowed) {
             const meta = await resolveYouTubeOfficialMeta(track.lazyQuery || track.ytSearch.replace(/\s+official audio$/i, ''));
             if (token !== state.playToken) return;
             if (meta?.ytUrl) {
@@ -1039,33 +1137,50 @@ async function playTrackInternal(state, track, expectedToken = null) {
                 target = `ytsearch1:${track.ytSearch}`;
             }
         }
-        try {
-            const resource = await spawnYtDlpPcmResource(state, target, token);
-            if (token !== state.playToken) { cleanupAudioPipeline(state); return; }
-            track.source = track.source && /Spotify/i.test(track.source) ? 'Spotify → YouTube HD' : 'YouTube HD';
-            state.resource = resource;
-            state.switching = false;
-            state.lastPlayAt = Date.now();
-            state.lastAudioError = null;
-            state.player.play(resource);
-            if (state.guild) syncVoicePanel(state.guild).catch(() => {});
-            console.log(`[MUSIC] ▶️ VRAIE Musique Officielle YouTube (yt-dlp 48kHz 1.0x) (${state.guildId}): ${track.title}`);
-            return;
-        } catch (e) {
-            const errMsg = String(e.message || 'yt-dlp error');
-            state.lastAudioError = errMsg.slice(0, 140);
-            purgeYtDlpTmp();
-            if (/Sign in to confirm|not a bot|cookies/i.test(errMsg) && !hasYoutubeCookies()) {
-                _ytBlockedUntil = Date.now() + 10 * 60 * 1000;
-                console.warn('[MUSIC] ⚠️ YouTube demande des cookies sur cette IP VPS → Mode rapide SoundCloud/Deezer activé (10 min) jusqu\'à ajout des cookies.');
-            } else {
-                console.warn(`[MUSIC] yt-dlp indisponible (${state.guildId}) [${track.title}]: ${errMsg.slice(0, 120)} → Bascule SoundCloud/Deezer exact`);
-            }
+        if (!target && track.ytSearch) target = `ytsearch1:${track.ytSearch}`;
+
+        const ytAttempts = [];
+        if (hasYoutubeCookies()) {
+            ytAttempts.push({ label: 'YouTube HD (Cookies)', useCookies: true, playerClients: null });
+        }
+        ytAttempts.push({ label: 'YouTube HD (Mobile/TV)', useCookies: false, playerClients: 'android_vr,tv_embedded,ios' });
+        if (!hasYoutubeCookies() && ytAllowed) {
+            ytAttempts.push({ label: 'YouTube HD (Web)', useCookies: false, playerClients: null });
+        }
+
+        for (const attempt of ytAttempts) {
             if (token !== state.playToken) return;
+            try {
+                const resource = await spawnYtDlpPcmResource(state, target, token, {
+                    useCookies: attempt.useCookies,
+                    playerClients: attempt.playerClients,
+                    seekSec
+                });
+                if (token !== state.playToken) { cleanupAudioPipeline(state); return; }
+                track.source = track.source && /Spotify/i.test(track.source) ? 'Spotify → YouTube HD' : 'YouTube HD';
+                state.resource = resource;
+                state.switching = false;
+                state.lastPlayAt = Date.now();
+                state.lastAudioError = null;
+                state.player.play(resource);
+                if (state.guild) syncVoicePanel(state.guild).catch(() => {});
+                console.log(`[MUSIC] ▶️ Musique COMPLÈTE ${attempt.label} 48kHz 1.0x (${state.guildId}): ${track.title}${seekSec ? ` [reprise ${seekSec}s]` : ''}`);
+                return;
+            } catch (e) {
+                const errMsg = String(e.message || 'yt-dlp error');
+                state.lastAudioError = errMsg.slice(0, 140);
+                purgeYtDlpTmp();
+                console.warn(`[MUSIC] ${attempt.label} échoué (${state.guildId}) [${track.title}]: ${errMsg.slice(0, 110)}`);
+                if (token !== state.playToken) return;
+            }
+        }
+        if (!hasYoutubeCookies()) {
+            _ytBlockedUntil = Date.now() + 5 * 60 * 1000;
         }
     }
 
-    // Moteurs 2 & 3 : SoundCloud HD complet (strict Artiste+Titre) puis Deezer HD officiel exact
+    // Moteur 2 : SoundCloud HD COMPLET (3 à 5 min, zéro extrait 30s !)
+    // IMPORTANT : On ne joue JAMAIS les extraits 30s Deezer (source de coupures toutes les 30s).
     if ((track.ytUrl || track.ytSearch) && !track.streamUrl) {
         const searchQ = track.lazyQuery || track.ytSearch || track.title;
         const sc = await resolveSoundCloudFullTrack(searchQ, track.requestedBy);
@@ -1074,28 +1189,20 @@ async function playTrackInternal(state, track, expectedToken = null) {
             track.title = sc.title;
             track.source = sc.source;
             track.streamUrl = sc.streamUrl;
+            track.durationSec = sc.durationSec || track.durationSec;
             track.artwork = sc.artwork || track.artwork;
             track.ytUrl = null;
             track.ytSearch = null;
         } else {
-            const dz = await resolveDeezerTrack(searchQ, track.requestedBy);
-            if (token !== state.playToken) return;
-            if (dz?.streamUrl) {
-                track.title = dz.title;
-                track.source = dz.source;
-                track.streamUrl = dz.streamUrl;
-                track.artwork = dz.artwork || track.artwork;
-                track.ytUrl = null;
-                track.ytSearch = null;
-            } else {
-                if (state.queue.length > 0) {
-                    const next = state.queue.shift();
-                    return await playTrackInternal(state, next, token);
-                }
-                state.current = null;
-                state.switching = false;
-                return;
+            console.warn(`[MUSIC] ⚠️ Aucune source COMPLÈTE trouvée pour "${track.title}" (extrait 30s ignoré) → passage au titre suivant.`);
+            if (state.queue.length > 0 && token === state.playToken) {
+                const next = state.queue.shift();
+                return await playTrackInternal(state, next, token);
             }
+            state.current = null;
+            state.switching = false;
+            if (state.guild) syncVoicePanel(state.guild).catch(() => {});
+            return;
         }
     }
 
@@ -1112,10 +1219,12 @@ async function playTrackInternal(state, track, expectedToken = null) {
     }
     try {
         const isRadio = /Radio/i.test(track.source || '');
-        const resource = await spawnPcmResource(state, streamUrl, isRadio, token);
+        const resource = await spawnPcmResource(state, streamUrl, isRadio, token, seekSec);
         if (token !== state.playToken) { cleanupAudioPipeline(state); return; }
         state.resource = resource;
         state.switching = false;
+        state.lastPlayAt = Date.now();
+        state.lastAudioError = null;
         state.player.play(resource);
         console.log(`[MUSIC] ▶️ Lecture 48kHz ${track.source || 'Audio'} (${state.guildId}): ${track.title} | conn=${state.connection.state.status} | player=${state.player.state.status}`);
         // Récupère le vrai titre en cours de diffusion (ICY StreamTitle) pour les radios live
@@ -1509,6 +1618,9 @@ function skip(guildId) {
     const state = sessions.get(guildId);
     if (!state) return getState(guildId);
     cleanupAudioPipeline(state);
+    state.manualSkip = true;
+    state.trackRetryCount = 0;
+    state.seekOffsetSec = 0;
     state.fastFails = 0;
     state.paused = false;
     state.pausedAt = null;
@@ -1583,21 +1695,44 @@ function leave(guildId) {
     return getState(guildId);
 }
 
+function formatDurationSec(sec) {
+    const s = Math.max(0, Math.floor(Number(sec) || 0));
+    const m = Math.floor(s / 60);
+    const r = s % 60;
+    return `${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
+}
+
+function buildProgressBar(elapsedSec, totalSec, size = 12) {
+    if (!totalSec || totalSec <= 0) return '🔴 LIVE • 48kHz HD';
+    const pct = Math.min(1, Math.max(0, elapsedSec / totalSec));
+    const idx = Math.min(size - 1, Math.round(pct * (size - 1)));
+    const bar = '▬'.repeat(idx) + '🔘' + '▬'.repeat(Math.max(0, size - 1 - idx));
+    return `\`${formatDurationSec(elapsedSec)}\` ${bar} \`${formatDurationSec(totalSec)}\``;
+}
+
 function buildMusicPanelPayload(guild) {
     const st = getState(guild.id);
+    const rawState = sessions.get(guild.id);
+    const elapsedSec = st.current && st.startedAt
+        ? Math.floor(Math.max(0, (st.paused && rawState?.pausedAt ? rawState.pausedAt : Date.now()) - st.startedAt - (st.pausedTotalMs || 0)) / 1000) + (rawState?.seekOffsetSec || 0)
+        : 0;
+    const loopLabels = { off: 'Off', queue: '🔁 File', track: '🔂 Titre' };
+    const filterLabels = { normal: 'Normal', bassboost: 'BassBoost', studio: 'Studio EQ', warm: 'Warm', '8d': '8D', nightcore: 'Nightcore', vaporwave: 'Vaporwave' };
+
     const embed = new EmbedBuilder()
         .setColor(st.current && !st.paused ? 0x2ECC71 : 0xED4245)
         .setTitle(`🎵 ShieldGuard Music • ${st.channelName ? `🔊 ${st.channelName}` : guild.name}`)
         .setDescription(st.current
-            ? `**${st.paused ? '⏸️ En Pause' : '▶️ En Lecture'}** : **${st.current.title}**${st.current.nowPlaying ? `\n🎶 \`${st.current.nowPlaying}\`` : ''}\n📡 Source : \`${st.current.source || 'Live'}\` • Demandé par \`${st.current.requestedBy || 'Dashboard'}\``
+            ? `**${st.paused ? '⏸️ En Pause' : '▶️ En Lecture'}** : **${st.current.title}**${st.current.nowPlaying ? `\n🎶 \`${st.current.nowPlaying}\`` : ''}\n${buildProgressBar(elapsedSec, st.current.durationSec || 0)}\n📡 Source : \`${st.current.source || 'Live'}\` • Demandé par \`${st.current.requestedBy || 'Dashboard'}\``
             : 'Aucune musique en cours. Utilisez `/music playlist`, `/music play` ou le **Panel Web** !')
         .addFields(
             { name: '🔊 Volume', value: `\`${st.volume ?? 80}%\``, inline: true },
-            { name: '♾️ Mode 24/7', value: st.mode247 ? '🟢 ON' : '🔴 OFF', inline: true },
-            { name: '📜 File', value: `\`${st.queue.length}\` titre(s)`, inline: true }
+            { name: '🔁 Boucle', value: `\`${loopLabels[st.loopMode] || 'Off'}\``, inline: true },
+            { name: '🎚️ DSP / File', value: `\`${filterLabels[st.audioFilter] || 'Normal'}\` • \`${st.queue.length}\` en file`, inline: true }
         )
-        .setFooter({ text: 'ShieldGuard v6.0 • Panel Musique Temps Réel' })
+        .setFooter({ text: `ShieldGuard v7.0 • Audio 48kHz Complet • 24/7 ${st.mode247 ? 'ON' : 'OFF'}` })
         .setTimestamp();
+    if (st.current?.artwork) embed.setThumbnail(st.current.artwork);
 
     const row1 = new ActionRowBuilder().addComponents(
         new ButtonBuilder().setCustomId('music_btn:toggle').setLabel(st.paused ? 'Reprendre' : 'Pause').setEmoji(st.paused ? '▶️' : '⏸️').setStyle(ButtonStyle.Primary),
@@ -1607,9 +1742,11 @@ function buildMusicPanelPayload(guild) {
         new ButtonBuilder().setCustomId('music_btn:volup').setLabel('+15%').setEmoji('🔊').setStyle(ButtonStyle.Secondary)
     );
     const row2 = new ActionRowBuilder().addComponents(
+        new ButtonBuilder().setCustomId('music_btn:shuffle').setLabel('Mélanger').setEmoji('🔀').setStyle(ButtonStyle.Secondary),
+        new ButtonBuilder().setCustomId('music_btn:loop').setLabel(`Boucle: ${loopLabels[st.loopMode] || 'Off'}`).setEmoji('🔁').setStyle(st.loopMode !== 'off' ? ButtonStyle.Success : ButtonStyle.Secondary),
         new ButtonBuilder().setCustomId('music_btn:247').setLabel(`24/7: ${st.mode247 ? 'ON' : 'OFF'}`).setEmoji('♾️').setStyle(st.mode247 ? ButtonStyle.Success : ButtonStyle.Secondary),
         new ButtonBuilder().setCustomId('music_btn:leave').setLabel('Quitter').setEmoji('🚪').setStyle(ButtonStyle.Danger),
-        new ButtonBuilder().setLabel('Panel Web Musique').setEmoji('🌐').setStyle(ButtonStyle.Link).setURL(`https://shieldguard-wbsite.onrender.com/#dashboard/${guild.id}`)
+        new ButtonBuilder().setLabel('Panel Web').setEmoji('🌐').setStyle(ButtonStyle.Link).setURL(`https://shieldguard-wbsite.onrender.com/#dashboard/${guild.id}`)
     );
     return { embeds: [embed], components: [row1, row2] };
 }

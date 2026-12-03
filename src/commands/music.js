@@ -85,6 +85,52 @@ module.exports = {
                 .setDescriptionLocalizations({ 'en-US': 'Show current track and queue.', 'en-GB': 'Show current track and queue.' })
         )
         .addSubcommand(sub =>
+            sub.setName('nowplaying')
+                .setDescription('Afficher le lecteur interactif en direct (pochette, barre de progression, boutons).')
+                .setDescriptionLocalizations({ 'en-US': 'Show interactive now playing panel.', 'en-GB': 'Show interactive now playing panel.' })
+        )
+        .addSubcommand(sub =>
+            sub.setName('volume')
+                .setDescription('Régler le volume audio (0% à 150%).')
+                .setDescriptionLocalizations({ 'en-US': 'Set audio volume (0% to 150%).', 'en-GB': 'Set audio volume (0% to 150%).' })
+                .addIntegerOption(opt =>
+                    opt.setName('niveau')
+                        .setDescription('Volume entre 0 et 150')
+                        .setMinValue(0)
+                        .setMaxValue(150)
+                        .setRequired(true)
+                )
+        )
+        .addSubcommand(sub =>
+            sub.setName('shuffle')
+                .setDescription('Mélanger aléatoirement la file d\'attente.')
+                .setDescriptionLocalizations({ 'en-US': 'Shuffle the current queue.', 'en-GB': 'Shuffle the current queue.' })
+        )
+        .addSubcommand(sub =>
+            sub.setName('loop')
+                .setDescription('Changer le mode de répétition (Off → File → Titre).')
+                .setDescriptionLocalizations({ 'en-US': 'Cycle loop mode (Off → Queue → Track).', 'en-GB': 'Cycle loop mode (Off → Queue → Track).' })
+        )
+        .addSubcommand(sub =>
+            sub.setName('filter')
+                .setDescription('Appliquer un filtre DSP audio 48kHz en direct.')
+                .setDescriptionLocalizations({ 'en-US': 'Apply live 48kHz DSP audio filter.', 'en-GB': 'Apply live 48kHz DSP audio filter.' })
+                .addStringOption(opt =>
+                    opt.setName('preset')
+                        .setDescription('Préréglage DSP')
+                        .setRequired(true)
+                        .addChoices(
+                            { name: '🎵 Normal (Pur 48kHz)', value: 'normal' },
+                            { name: '🔊 BassBoost (+8dB)', value: 'bassboost' },
+                            { name: '🎚️ Studio EQ (Équilibré)', value: 'studio' },
+                            { name: '🔥 Warm (Chaleureux)', value: 'warm' },
+                            { name: '🎧 8D Audio Spatial', value: '8d' },
+                            { name: '⚡ Nightcore (1.2x)', value: 'nightcore' },
+                            { name: '🌊 Vaporwave (0.85x)', value: 'vaporwave' }
+                        )
+                )
+        )
+        .addSubcommand(sub =>
             sub.setName('247')
                 .setDescription('Activer ou désactiver le mode 24/7 permanent en vocal.')
                 .setDescriptionLocalizations({ 'en-US': 'Toggle permanent 24/7 voice channel mode.', 'en-GB': 'Toggle permanent 24/7 voice channel mode.' })
@@ -147,6 +193,28 @@ module.exports = {
         if (sub === 'stop') {
             musicManager.stop(interaction.guildId);
             return interaction.reply({ content: isEn ? '⏹️ Playback stopped.' : '⏹️ Lecture arrêtée.', ephemeral: true });
+        }
+        if (sub === 'nowplaying') {
+            return interaction.reply(musicManager.buildMusicPanelPayload(interaction.guild));
+        }
+        if (sub === 'volume') {
+            const level = interaction.options.getInteger('niveau', true);
+            const st = musicManager.setVolume(interaction.guildId, level);
+            return interaction.reply({ content: isEn ? `🔊 Volume set to **${st.volume}%**.` : `🔊 Volume réglé sur **${st.volume}%**.`, ephemeral: true });
+        }
+        if (sub === 'shuffle') {
+            const st = musicManager.shuffleQueue(interaction.guildId);
+            return interaction.reply({ content: isEn ? `🔀 Queue shuffled (**${st.queue.length}** tracks).` : `🔀 File mélangée (**${st.queue.length}** titres).`, ephemeral: true });
+        }
+        if (sub === 'loop') {
+            const st = musicManager.cycleLoopMode(interaction.guildId);
+            const labels = { off: '🔴 Off', queue: '🔁 File complète', track: '🔂 Titre actuel' };
+            return interaction.reply({ content: `🔁 Mode boucle : **${labels[st.loopMode] || st.loopMode}**`, ephemeral: true });
+        }
+        if (sub === 'filter') {
+            const preset = interaction.options.getString('preset', true);
+            musicManager.setAudioFilter(interaction.guildId, preset);
+            return interaction.reply({ content: isEn ? `🎚️ Audio DSP filter set to **${preset}**.` : `🎚️ Filtre audio DSP appliqué : **${preset}**.`, ephemeral: true });
         }
         if (sub === '247') {
             const st = musicManager.toggle247(interaction.guildId);

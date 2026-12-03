@@ -34,6 +34,8 @@ module.exports = {
                     else if (act === 'stop') musicManager.stop(gid);
                     else if (act === 'voldown') musicManager.setVolume(gid, Math.max(0, (cur.volume ?? 80) - 15));
                     else if (act === 'volup') musicManager.setVolume(gid, Math.min(150, (cur.volume ?? 80) + 15));
+                    else if (act === 'shuffle') musicManager.shuffleQueue(gid);
+                    else if (act === 'loop') musicManager.cycleLoopMode(gid);
                     else if (act === '247') musicManager.toggle247(gid);
                     else if (act === 'leave') musicManager.leave(gid);
                     const payload = musicManager.buildMusicPanelPayload(interaction.guild);
