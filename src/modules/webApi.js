@@ -286,7 +286,7 @@ function buildStatsPayload(client) {
 
     return {
         status: client?.isReady?.() ? 'online' : 'starting',
-        version: '6.0.0',
+        version: '7.0.0',
         botName: client?.user?.username || 'ShieldGuard',
         botTag: client?.user?.tag || 'ShieldGuard#0000',
         botId: client?.user?.id || process.env.DISCORD_CLIENT_ID || null,
