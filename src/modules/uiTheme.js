@@ -17,7 +17,7 @@ const COLORS = {
 };
 
 const DIVIDER = '━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━';
-const VERSION = 'ShieldGuard v6.0';
+const VERSION = 'ShieldGuard v7.0';
 
 function progressBar(current, max, size = 12) {
     const pct = max > 0 ? Math.min(100, Math.max(0, Math.round((current / max) * 100))) : 0;
@@ -34,11 +34,29 @@ function statusBadge(active, isEn = false) {
         : (isEn ? '🔴 `DISABLED`' : '🔴 `INACTIF`');
 }
 
-function styledEmbed(client, { title, description, color = COLORS.ACCENT, footer = null } = {}) {
+function tierBadge(tier) {
+    if (tier === 'vip') return '👑 `VIP ELITE`';
+    if (tier === 'premium') return '⚡ `PREMIUM`';
+    return '🛡️ `STARTER`';
+}
+
+function styledEmbed(client, { title, description, color = COLORS.ACCENT, footer = null, guildId = null } = {}) {
+    let resolvedColor = color;
+    let resolvedFooter = footer || `${VERSION} • Core Security & Community`;
+    if (guildId) {
+        try {
+            const { getConfig } = require('./guildConfig');
+            const cfg = getConfig(guildId) || {};
+            if (color === COLORS.ACCENT && cfg.customBotColor && /^#[0-9a-fA-F]{6}$/.test(cfg.customBotColor)) {
+                resolvedColor = parseInt(cfg.customBotColor.slice(1), 16);
+            }
+            if (!footer && cfg.customBotFooter) resolvedFooter = cfg.customBotFooter;
+        } catch {}
+    }
     const embed = new EmbedBuilder()
-        .setColor(color)
+        .setColor(resolvedColor)
         .setFooter({
-            text: footer || `${VERSION} • Core Security & Community`,
+            text: resolvedFooter,
             iconURL: client?.user?.displayAvatarURL?.() || undefined
         })
         .setTimestamp();
@@ -53,5 +71,6 @@ module.exports = {
     VERSION,
     progressBar,
     statusBadge,
+    tierBadge,
     styledEmbed
 };

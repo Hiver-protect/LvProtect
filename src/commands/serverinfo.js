@@ -5,6 +5,9 @@
 
 const { SlashCommandBuilder, EmbedBuilder, ChannelType } = require('discord.js');
 const { getLanguage } = require('../modules/i18n');
+const antiraid = require('../modules/antiraid');
+const subManager = require('../modules/subscriptionManager');
+const { progressBar, tierBadge } = require('../modules/uiTheme');
 
 module.exports = {
     data: new SlashCommandBuilder()
@@ -28,9 +31,14 @@ module.exports = {
         const humans = Math.max(0, guild.memberCount - bots);
         const createdTs = Math.floor(guild.createdTimestamp / 1000);
 
+        const secAudit = antiraid.calculateSecurityScore(guild);
+        const sub = subManager.getGuildSubscription(guild.id);
+        const { bar } = progressBar(secAudit.score || 0, 100, 10);
+
         const embed = new EmbedBuilder()
-            .setColor(0xED4245)
+            .setColor(secAudit.color || 0xED4245)
             .setTitle(`🏰 ${guild.name}`)
+            .setDescription(`🛡️ **${isEn ? 'Security Score' : 'Score de Sécurité'} :** \`${bar}\` **${secAudit.score}/100** (${secAudit.grade}) • ${tierBadge(sub.tier)}`)
             .setThumbnail(guild.iconURL({ dynamic: true, size: 256 }))
             .addFields(
                 { name: isEn ? '👑 Owner' : '👑 Propriétaire', value: owner ? `<@${owner.id}>` : '`N/A`', inline: true },
@@ -40,7 +48,7 @@ module.exports = {
                 { name: isEn ? '💬 Channels' : '💬 Salons', value: `💬 ${textCount} • 🔊 ${voiceCount} • 📁 ${catCount}`, inline: true },
                 { name: isEn ? '🏷️ Roles & Boosts' : '🏷️ Rôles & Boosts', value: `🏷️ ${guild.roles.cache.size} • 🚀 Niv. ${guild.premiumTier} (${guild.premiumSubscriptionCount || 0})`, inline: true }
             )
-            .setFooter({ text: `ShieldGuard v6.0 • ${isEn ? 'Server Overview' : 'Aperçu du Serveur'}` })
+            .setFooter({ text: `ShieldGuard v7.0 • ${isEn ? 'Server Overview' : 'Aperçu du Serveur'}` })
             .setTimestamp();
 
         if (guild.bannerURL()) {

@@ -15,20 +15,27 @@ module.exports = {
     async execute(interaction, client) {
         const isEn = getLanguage(interaction.guildId) === 'en';
         const wsPing = Math.max(1, Math.round(client.ws.ping || 0));
+        const apiPing = Math.max(1, Date.now() - interaction.createdTimestamp);
         const ram = Math.round(process.memoryUsage().heapUsed / 1024 / 1024);
         const upSec = Math.floor((client.uptime || 0) / 1000);
-        const h = Math.floor(upSec / 3600);
+        const d = Math.floor(upSec / 86400);
+        const h = Math.floor((upSec % 86400) / 3600);
         const m = Math.floor((upSec % 3600) / 60);
+        const uptimeStr = d > 0 ? `${d}j ${h}h ${m}m` : `${h}h ${m}m`;
+        const dot = wsPing < 80 ? '🟢' : (wsPing < 160 ? '🟡' : '🔴');
 
         const embed = new EmbedBuilder()
-            .setColor(wsPing < 120 ? 0x2ECC71 : 0xF39C12)
-            .setTitle('🏓 ShieldGuard — Pong!')
+            .setColor(wsPing < 120 ? 0x2ECC71 : (wsPing < 200 ? 0xF39C12 : 0xED4245))
+            .setTitle(`${dot} ShieldGuard v7.0 — Télémétrie Live`)
             .addFields(
                 { name: '📡 WebSocket', value: `\`${wsPing} ms\``, inline: true },
-                { name: '⏱️ Uptime', value: `\`${h}h ${m}m\``, inline: true },
-                { name: '💾 RAM', value: `\`${ram} MB\``, inline: true }
+                { name: '⚡ API Discord', value: `\`${apiPing} ms\``, inline: true },
+                { name: '⏱️ Uptime', value: `\`${uptimeStr}\``, inline: true },
+                { name: '💾 Mémoire RAM', value: `\`${ram} MB\``, inline: true },
+                { name: '🌐 Serveurs', value: `\`${client.guilds.cache.size}\``, inline: true },
+                { name: '📦 Commandes', value: `\`${client.commands?.size || 52}\``, inline: true }
             )
-            .setFooter({ text: isEn ? 'ShieldGuard v6.0 • 24/7 Live' : 'ShieldGuard v6.0 • En ligne 24/7' })
+            .setFooter({ text: isEn ? 'ShieldGuard v7.0 • 24/7 Live Engine' : 'ShieldGuard v7.0 • En ligne 24/7', iconURL: client.user.displayAvatarURL() })
             .setTimestamp();
         await interaction.reply({ embeds: [embed] });
     }
