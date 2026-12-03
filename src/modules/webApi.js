@@ -8,7 +8,14 @@ const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
+const zlib = require('zlib');
 const { ChannelType, PermissionsBitField, PermissionFlagsBits, EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle } = require('discord.js');
+
+const DEFAULT_PUBLIC_WEB_URL = 'https://hiver-protect.github.io/ShieldGuard-wbsite';
+function getWebBaseUrl() {
+    const raw = (process.env.WEB_URL || process.env.PUBLIC_WEB_URL || DEFAULT_PUBLIC_WEB_URL).trim().replace(/\/+$/, '');
+    return raw || DEFAULT_PUBLIC_WEB_URL;
+}
 
 const DANGEROUS_PERMISSIONS = [
     PermissionFlagsBits.Administrator,
@@ -1641,10 +1648,30 @@ function setCorsHeaders(req, res) {
     res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Discord-Token');
 }
 
+function acceptsGzip(req) {
+    return /\bgzip\b/i.test(String(req.headers['accept-encoding'] || ''));
+}
+
 function sendJson(req, res, statusCode, data) {
     setCorsHeaders(req, res);
+    const json = JSON.stringify(data);
+    if (json.length > 512 && acceptsGzip(req)) {
+        zlib.gzip(json, (err, gz) => {
+            if (err) {
+                res.writeHead(statusCode, { 'Content-Type': 'application/json; charset=utf-8' });
+                return res.end(json);
+            }
+            res.writeHead(statusCode, {
+                'Content-Type': 'application/json; charset=utf-8',
+                'Content-Encoding': 'gzip',
+                'Vary': 'Accept-Encoding'
+            });
+            res.end(gz);
+        });
+        return;
+    }
     res.writeHead(statusCode, { 'Content-Type': 'application/json; charset=utf-8' });
-    res.end(JSON.stringify(data));
+    res.end(json);
 }
 
 function readJsonBody(req) {
@@ -2190,7 +2217,7 @@ async function handleRequest(req, res, client) {
         }
     }
 
-    // 10. SERVIR LE FRONTEND STATIQUE SI PRÉSENT DANS /website
+    // 10. SERVIR LE FRONTEND STATIQUE SI PRÉSENT DANS /website (Gzip + ETag + Cache-Control)
     const webDir = path.join(process.cwd(), 'website');
     if (req.method === 'GET' && fs.existsSync(webDir)) {
         const rel = pathname === '/' ? 'index.html' : pathname.replace(/^\/+/, '');
@@ -2209,7 +2236,40 @@ async function handleRequest(req, res, client) {
                 '.webp': 'image/webp',
                 '.ico': 'image/x-icon'
             };
-            res.writeHead(200, { 'Content-Type': mimeTypes[ext] || 'application/octet-stream' });
+            const stat = fs.statSync(safePath);
+            const etag = `W/"${stat.size}-${Math.floor(stat.mtimeMs)}"`;
+            const isHtml = ext === '.html';
+            const isMedia = ['.png', '.jpg', '.jpeg', '.webp', '.ico', '.svg'].includes(ext);
+            const cacheControl = isHtml ? 'no-cache' : (isMedia ? 'public, max-age=604800' : 'public, max-age=86400');
+
+            if (req.headers['if-none-match'] === etag) {
+                res.writeHead(304, { 'ETag': etag, 'Cache-Control': cacheControl });
+                return res.end();
+            }
+
+            if (['.html', '.css', '.js', '.json', '.svg'].includes(ext) && stat.size > 512 && acceptsGzip(req)) {
+                const raw = fs.readFileSync(safePath);
+                return zlib.gzip(raw, (err, gz) => {
+                    if (err) {
+                        res.writeHead(200, { 'Content-Type': mimeTypes[ext] || 'application/octet-stream', 'ETag': etag, 'Cache-Control': cacheControl });
+                        return res.end(raw);
+                    }
+                    res.writeHead(200, {
+                        'Content-Type': mimeTypes[ext] || 'application/octet-stream',
+                        'Content-Encoding': 'gzip',
+                        'Vary': 'Accept-Encoding',
+                        'ETag': etag,
+                        'Cache-Control': cacheControl
+                    });
+                    res.end(gz);
+                });
+            }
+
+            res.writeHead(200, {
+                'Content-Type': mimeTypes[ext] || 'application/octet-stream',
+                'ETag': etag,
+                'Cache-Control': cacheControl
+            });
             return fs.createReadStream(safePath).pipe(res);
         }
     }
@@ -2244,8 +2304,8 @@ function startWebApi(client, portOverride = null) {
     if (typeof server.unref === 'function') server.unref();
 
     sseInterval = setInterval(() => {
-        broadcastStats(client);
-    }, 3000);
+        if (sseClients.size > 0) broadcastStats(client);
+    }, 5000);
     if (client?._intervals) client._intervals.add(sseInterval);
     if (typeof sseInterval.unref === 'function') sseInterval.unref();
 
@@ -2277,5 +2337,6 @@ module.exports = {
     applyGuildPatch,
     createSession,
     getUserProfilePrefs,
-    updateUserProfilePrefs
+    updateUserProfilePrefs,
+    getWebBaseUrl
 };

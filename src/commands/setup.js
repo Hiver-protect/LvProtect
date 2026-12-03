@@ -12,7 +12,8 @@ const welcomeConfig = require('../modules/welcomeConfig');
 const { getLanguage } = require('../modules/i18n');
 const { COLORS, DIVIDER, styledEmbed } = require('../modules/uiTheme');
 
-const WEB_URL = 'https://shieldguard-wbsite.onrender.com';
+const { getWebBaseUrl } = require('../modules/webApi');
+const WEB_URL = getWebBaseUrl();
 
 module.exports = {
     data: new SlashCommandBuilder()

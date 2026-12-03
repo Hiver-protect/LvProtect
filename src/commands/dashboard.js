@@ -10,7 +10,8 @@ const ticketConfig = require('../modules/ticketConfig');
 const { getLanguage } = require('../modules/i18n');
 const { COLORS, DIVIDER, progressBar, styledEmbed } = require('../modules/uiTheme');
 
-const WEB_BASE_URL = (process.env.WEB_URL || process.env.WEBSITE_SYNC_URL || 'https://shieldguard-wbsite.onrender.com').replace(/\/+$/, '');
+const { getWebBaseUrl } = require('../modules/webApi');
+const WEB_BASE_URL = getWebBaseUrl();
 const SUPPORT_URL = 'https://discord.gg/xzFhXQU9WR';
 
 module.exports = {

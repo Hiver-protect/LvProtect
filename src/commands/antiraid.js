@@ -122,12 +122,14 @@ module.exports = {
             )
             .setFooter({ text: 'ShieldGuard v7.0 • /antiraid max' })
             .setTimestamp();
-        const row = new ActionRowBuilder().addComponents(
+const { getWebBaseUrl } = require('../modules/webApi');
+const WEB_BASE = getWebBaseUrl();
+const row = new ActionRowBuilder().addComponents(
             new ButtonBuilder()
                 .setLabel(isEn ? 'Open Web Dashboard' : 'Configurer sur le Panel Web')
                 .setEmoji('🌐')
                 .setStyle(ButtonStyle.Link)
-                .setURL(`https://shieldguard-wbsite.onrender.com/#dashboard/${guild.id}`)
+                .setURL(`${WEB_BASE}/#dashboard/${guild.id}`)
         );
         return interaction.reply({ embeds: [embed], components: [row] });
     }

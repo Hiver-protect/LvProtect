@@ -14,6 +14,7 @@ const {
 const { getLanguage } = require('../modules/i18n');
 const { getConfig, updateConfig } = require('../modules/guildConfig');
 const subManager = require('../modules/subscriptionManager');
+const { getWebBaseUrl } = require('../modules/webApi');
 const aiModeration = require('../modules/aiModeration');
 const globalBanlist = require('../modules/globalBanlist');
 const backupManager = require('../modules/backupManager');
@@ -225,9 +226,10 @@ module.exports = {
                 .setFooter({ text: 'ShieldGuard v7.0 • /premium servers • /premium aimod • /premium scan' })
                 .setTimestamp();
 
+            const webUrl = getWebBaseUrl();
             const row = new ActionRowBuilder().addComponents(
-                new ButtonBuilder().setLabel('👑 Panel Premium & VIP').setStyle(ButtonStyle.Link).setURL(`https://shieldguard-wbsite.onrender.com/#dashboard/${interaction.guildId}`),
-                new ButtonBuilder().setLabel('⚡ Offres -25% (3 Mois)').setStyle(ButtonStyle.Link).setURL('https://shieldguard-wbsite.onrender.com/#pricing')
+                new ButtonBuilder().setLabel('👑 Panel Premium & VIP').setStyle(ButtonStyle.Link).setURL(`${webUrl}/#dashboard/${interaction.guildId}`),
+                new ButtonBuilder().setLabel('⚡ Offres -25% (3 Mois)').setStyle(ButtonStyle.Link).setURL(`${webUrl}/#premium`)
             );
             return interaction.reply({ embeds: [embed], components: [row] });
         }
@@ -237,7 +239,7 @@ module.exports = {
             const uSub = subManager.getUserSubscription(interaction.user.id);
             if (uSub.tier === 'starter') {
                 return interaction.reply({
-                    content: '🔒 Vous n\'avez pas encore d\'abonnement **Premium (3 serveurs)** ou **VIP Elite (10 serveurs)** lié à votre compte.\n⚡ Rendez-vous sur https://shieldguard-wbsite.onrender.com/#pricing (-25% pendant 3 mois) !',
+                    content: `🔒 Vous n'avez pas encore d'abonnement **Premium (3 serveurs)** ou **VIP Elite (10 serveurs)** lié à votre compte.\n⚡ Rendez-vous sur ${getWebBaseUrl()}/#premium (-25% pendant 3 mois) !`,
                     ephemeral: true
                 });
             }

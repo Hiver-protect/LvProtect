@@ -1746,7 +1746,7 @@ function buildMusicPanelPayload(guild) {
         new ButtonBuilder().setCustomId('music_btn:loop').setLabel(`Boucle: ${loopLabels[st.loopMode] || 'Off'}`).setEmoji('🔁').setStyle(st.loopMode !== 'off' ? ButtonStyle.Success : ButtonStyle.Secondary),
         new ButtonBuilder().setCustomId('music_btn:247').setLabel(`24/7: ${st.mode247 ? 'ON' : 'OFF'}`).setEmoji('♾️').setStyle(st.mode247 ? ButtonStyle.Success : ButtonStyle.Secondary),
         new ButtonBuilder().setCustomId('music_btn:leave').setLabel('Quitter').setEmoji('🚪').setStyle(ButtonStyle.Danger),
-        new ButtonBuilder().setLabel('Panel Web').setEmoji('🌐').setStyle(ButtonStyle.Link).setURL(`https://shieldguard-wbsite.onrender.com/#dashboard/${guild.id}`)
+        new ButtonBuilder().setLabel('Panel Web').setEmoji('🌐').setStyle(ButtonStyle.Link).setURL(`${require('./webApi').getWebBaseUrl()}/#dashboard/${guild.id}`)
     );
     return { embeds: [embed], components: [row1, row2] };
 }

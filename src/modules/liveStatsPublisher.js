@@ -5,6 +5,7 @@
  *  - Web -> Bot : récupère les modifications faites sur le Dashboard Web, les applique immédiatement sur Discord (guildConfig, tickets, automod, lockdown, quarantine, backups...) et renvoie l'état confirmé !
  */
 
+const crypto = require('crypto');
 const { buildStatsPayload, buildGuildDashboardPayload, applyGuildPatch } = require('./webApi');
 
 const TARGET_REPO = process.env.WEBSITE_REPO || 'Hiver-protect/ShieldGuard-wbsite';
@@ -12,13 +13,16 @@ const TARGET_BRANCH = 'live-data';
 const TARGET_FILE = 'live-stats.json';
 const DEFAULT_RENDER_URL = 'https://shieldguard-wbsite.onrender.com';
 const GITHUB_INTERVAL_MS = 60 * 1000;
-const RENDER_INTERVAL_MS = 1500;
+const RENDER_INTERVAL_MS = 4000;
 
 let githubTimer = null;
 let renderTimer = null;
 let isPublishingGithub = false;
 let isPublishingRender = false;
 let pendingAckIds = [];
+let lastCommandsHash = null;
+let lastCatalogHash = null;
+const lastGuildSyncState = new Map(); // guildId -> { hash, sentAt }
 
 const log = (m) => console.log(`\x1b[36m[SYNC-LIVE]\x1b[0m ${m}`);
 
@@ -33,25 +37,54 @@ function getRenderSyncUrl() {
     return raw.endsWith('/api/push-stats') ? raw : `${raw}/api/push-stats`;
 }
 
-async function pushToRender(client) {
+async function pushToRender(client, forceFull = false) {
     const url = getRenderSyncUrl();
     if (!url || isPublishingRender || !client?.isReady?.()) return false;
     isPublishingRender = true;
 
     try {
+        const now = Date.now();
         const stats = buildStatsPayload(client);
         const guildSummaries = [];
+        let musicCatalogToSend = null;
+
         for (const g of client.guilds.cache.values()) {
             try {
                 const overview = buildGuildDashboardPayload(g, client);
-                guildSummaries.push({
-                    id: g.id,
-                    name: g.name,
-                    icon: g.iconURL({ dynamic: true, size: 128 }),
-                    memberCount: g.memberCount,
-                    securityScore: overview.audit?.score ?? 0,
-                    overview
-                });
+                if (Array.isArray(overview?.music?.playlists) && overview.music.playlists.length > 0 && !musicCatalogToSend) {
+                    const catStr = JSON.stringify(overview.music.playlists);
+                    const catHash = crypto.createHash('md5').update(catStr).digest('hex');
+                    if (forceFull || catHash !== lastCatalogHash) {
+                        musicCatalogToSend = overview.music.playlists;
+                        lastCatalogHash = catHash;
+                    }
+                }
+                // Retire le catalogue statique de 300 titres de chaque serveur (déjà envoyé une fois au niveau global)
+                const compactOverview = overview?.music?.playlists
+                    ? { ...overview, music: { ...overview.music, playlists: undefined } }
+                    : overview;
+                const ovHash = crypto.createHash('md5').update(JSON.stringify(compactOverview)).digest('hex');
+                const prevSync = lastGuildSyncState.get(g.id);
+                const needsFull = forceFull || !prevSync || prevSync.hash !== ovHash || (now - prevSync.sentAt) > 120000;
+
+                if (needsFull) {
+                    guildSummaries.push({
+                        id: g.id,
+                        name: g.name,
+                        icon: g.iconURL({ dynamic: true, size: 128 }),
+                        memberCount: g.memberCount,
+                        securityScore: overview.audit?.score ?? 0,
+                        overview: compactOverview
+                    });
+                    lastGuildSyncState.set(g.id, { hash: ovHash, sentAt: now });
+                } else {
+                    guildSummaries.push({
+                        id: g.id,
+                        memberCount: g.memberCount,
+                        securityScore: overview.audit?.score ?? 0,
+                        unchanged: true
+                    });
+                }
             } catch {}
         }
 
@@ -74,7 +107,8 @@ async function pushToRender(client) {
             setup: 'config', setting: 'config', dashboard: 'config', language: 'config',
             autoroles: 'config', rolepanel: 'config', help: 'config', changelog: 'config',
             serverinfo: 'config', userinfo: 'config', roleinfo: 'config', channelinfo: 'config',
-            avatar: 'config', banner: 'config', ping: 'config', botstats: 'config', utility: 'config'
+            avatar: 'config', banner: 'config', ping: 'config', botstats: 'config', utility: 'config',
+            premium: 'config'
         };
 
         const commandsList = [];
@@ -102,13 +136,32 @@ async function pushToRender(client) {
             } catch {}
         }
 
+        const cmdHash = crypto.createHash('md5').update(JSON.stringify(commandsList)).digest('hex');
+        const sendCommands = forceFull || cmdHash !== lastCommandsHash;
+        if (sendCommands) lastCommandsHash = cmdHash;
+
         const acksToSend = [...pendingAckIds];
+        const bodyPayload = {
+            ...stats,
+            guildSummaries,
+            ...(sendCommands ? { commandsList } : {}),
+            ...(musicCatalogToSend ? { musicPlaylistsCatalog: musicCatalogToSend } : {}),
+            ackIds: acksToSend
+        };
         const res = await fetch(url, {
             method: 'POST',
             headers,
-            body: JSON.stringify({ ...stats, guildSummaries, commandsList, ackIds: acksToSend })
+            body: JSON.stringify(bodyPayload)
         });
-        if (!res.ok) return false;
+        if (!res.ok) {
+            // Si le relais a redémarré ou perdu son état, force un resync complet au prochain cycle
+            if (res.status >= 400) {
+                lastCommandsHash = null;
+                lastCatalogHash = null;
+                lastGuildSyncState.clear();
+            }
+            return false;
+        }
 
         // Nettoie les acks confirmés par Render
         if (acksToSend.length > 0) {
@@ -146,10 +199,17 @@ async function pushToRender(client) {
             }
         }
 
-        // Si des modifications Web viennent d'être appliquées, renvoie immédiatement le nouvel état confirmé !
+        // Si des modifications Web viennent d'être appliquées ou que le relais redemande une synchro complète
+        if (data.needsFullSync) {
+            lastCommandsHash = null;
+            lastCatalogHash = null;
+            lastGuildSyncState.clear();
+            isPublishingRender = false;
+            return await pushToRender(client, true);
+        }
         if (appliedAny) {
             isPublishingRender = false;
-            return await pushToRender(client);
+            return await pushToRender(client, false);
         }
 
         return true;
