@@ -160,43 +160,31 @@ async function getLatestCommitDetails(sinceFullHash = null) {
 
 const FEATURED_RELEASE = {
     version: '7.0.0',
-    headline: '🚀 ShieldGuard v7.0 — Mise à Jour Majeure Complète',
-    intro: 'Voici le détail complet de toutes les nouveautés déployées sur le Bot Discord, le Moteur Musique HD, le Dashboard Web et la suite Premium / VIP Elite :',
+    headline: '🚀 ShieldGuard v7.0',
+    intro: 'Nouvelle mise à jour majeure déployée sur le Bot & le Dashboard Web :',
     sections: [
         {
             icon: '🎵',
-            title: 'Studio Musique HD 48kHz (`1.0x` sans accélération) & 300 Vrais Hits',
+            title: 'Musique HD 48kHz (`1.0x`) & 300 Hits',
             bullets: [
-                '**Zéro accélération** : resampling synchrone `48kHz` + filtre automatique anti *sped-up / nightcore / shorts*.',
-                '**15 Playlists Master (300 vrais hits YouTube/Spotify)** + Top 10 Radios Live 24/7 + commande `/music playlist` corrigée.',
-                '**Import complet Spotify & YouTube** : collez un lien de playlist/album Spotify ou YouTube (jusqu\'à 50 titres en temps réel).',
-                '**Nouveaux filtres DSP** : `Studio EQ`, `Warm`, `BassBoost`, `8D` et **Auto-DJ IA**.'
+                '**Zéro accélération** (`48kHz` synchrone) + filtre anti *sped-up / nightcore*.',
+                '**15 Playlists Master (300 vrais hits)** + import complet playlists **Spotify & YouTube** + **Auto-DJ IA** & **Studio EQ**.'
             ]
         },
         {
             icon: '🛡️',
-            title: 'Sécurité 24/7, IA & Fiabilité du Bot',
+            title: 'Sécurité 24/7 & Auto-Mod IA',
             bullets: [
-                '**Auto-Modération IA Temps Réel** (FR/EN : toxicité, harcèlement, arnaques Nitro/crypto) + **Anti-Raid IA Prédictif** (score de risque 0–100) + **Global Banlist Inter-Serveurs**.',
-                '**Quarantaine & ServerGuard renforcés** : protection anti-double quarantaine, respect de la Whitelist en Anti-Nuke, zéro XP/coins sur messages sanctionnés.',
-                '**Économie, Niveaux, Tickets & Giveaways** : boutique anti double-achat, XP vocal anti-farm solo, rôles staff par catégorie de ticket et tirages/rerolls vérifiés.'
+                '**Auto-Modération IA FR/EN**, **Anti-Raid IA Prédictif** & **Global Banlist Inter-Serveurs**.',
+                'Quarantaine, ServerGuard, Économie, XP Vocal, Tickets & Giveaways renforcés.'
             ]
         },
         {
             icon: '👑',
-            title: 'Suite Abonnements Premium & VIP Elite + PayPal Live',
+            title: 'Premium / VIP Elite & Dashboard Web',
             bullets: [
-                '**Commande `/premium`** (`status`, `activate`, `recap`, `generate`, `grant`) + **Paiements PayPal Smart Buttons / Carte Bancaire** avec activation instantanée.',
-                '**Backups Cloud Auto** (`6h` Premium / `1h` VIP) + **Restauration Sélective** (rôles ou salons uniquement).',
-                '**Transcripts Tickets HTML Pro** consultables en 1 clic, **Cartes Bienvenue GIF animées**, **Bot Personnalisé**, **Résumé Réunion Staff** et **API Privée FiveM / Roblox / Tebex**.'
-            ]
-        },
-        {
-            icon: '🌐',
-            title: 'Site Web & Dashboard Temps Réel v7.0',
-            bullets: [
-                '**Nouveaux panneaux live** : Vérification Captcha, Whitelist ServerGuard, Tickets ouverts à distance, File de Suggestions Staff, Prochains Anniversaires, onglet `👑 Premium & VIP` & **Owner Studio**.',
-                '**Sécurité & UX** : CORS restreint, protection OAuth2 anti Open-Redirect, rate limiting, 52 commandes synchronisées, SEO OpenGraph & navigation mobile fluide.'
+                '**`/premium`** + paiement sécurisé **PayPal / Carte** avec reçu MP & activation instantanée.',
+                'Backups Auto (`6h`/`1h`), Transcripts HTML, Cartes GIF, Bot Personnalisé, API FiveM/Roblox & nouveaux panneaux Dashboard.'
             ]
         }
     ]
@@ -236,9 +224,7 @@ function buildChangelogText(commitInfo, client) {
 
     if (useFeatured) {
         const lines = [
-            `# ${FEATURED_RELEASE.headline}`,
-            `Bonjour à tous ! 👋 Une mise à jour majeure de ${botMention} (**v${pkgVer}**) vient d'être déployée.`,
-            '',
+            `## ${FEATURED_RELEASE.headline}`,
             FEATURED_RELEASE.intro
         ];
         for (const sec of FEATURED_RELEASE.sections) {
@@ -246,68 +232,43 @@ function buildChangelogText(commitInfo, client) {
             lines.push(`### ${sec.icon} ${sec.title}`);
             for (const b of (sec.bullets || [])) lines.push(`- ${b}`);
         }
-        lines.push('');
-        lines.push(`> 🌐 **Dashboard Temps Réel :** <${DASHBOARD_URL}>`);
-        lines.push(`> 💬 **Support & Nouveautés :** <${SUPPORT_URL}>`);
-        lines.push(`-# 📦 Version v${pkgVer} (\`${commitInfo.hash}\`) • 📅 ${commitInfo.date}`);
-        return lines.join('\n');
+        return lines.join('\n').slice(0, 1900);
     }
 
-    const commits = commitInfo.newCommits || [];
-    const feats = commits.filter(c => c.type === 'feat');
-    const perfs = commits.filter(c => c.type === 'perf' || c.type === 'refactor' || c.type === 'style');
+    const commits = (commitInfo.newCommits || []).slice(0, 5);
+    const feats = commits.filter(c => c.type === 'feat' || c.type === 'perf');
     const fixes = commits.filter(c => c.type === 'fix');
-    const others = commits.filter(c => !['feat', 'perf', 'refactor', 'style', 'fix'].includes(c.type));
+    const others = commits.filter(c => !['feat', 'perf', 'fix'].includes(c.type));
 
     const lines = [
-        `## 🚀 Mise à jour ${botMention} — v${pkgVer} (\`${commitInfo.hash}\`)`,
-        `Bonjour à tous ! 👋 **${commits.length} amélioration${commits.length > 1 ? 's' : ''}** ${commits.length > 1 ? 'viennent' : 'vient'} d'être déployée${commits.length > 1 ? 's' : ''} en temps réel :`
+        `## 🚀 Mise à jour ${botMention} — v${pkgVer}`
     ];
 
     if (feats.length) {
         lines.push('');
-        lines.push(`### ✨ Nouvelles Fonctionnalités`);
+        lines.push(`### ✨ Nouveautés`);
         for (const f of feats) {
             const [ico, label] = f.scopeInfo;
-            lines.push(`- ${ico} **${label}** — ${f.text} (\`${f.hash}\`)`);
-        }
-    }
-
-    if (perfs.length) {
-        lines.push('');
-        lines.push(`### ⚡ Améliorations & Optimisations`);
-        for (const p of perfs) {
-            const [ico, label] = p.scopeInfo;
-            lines.push(`- ${ico} **${label}** — ${p.text} (\`${p.hash}\`)`);
+            lines.push(`- ${ico} **${label}** : ${f.text}`);
         }
     }
 
     if (fixes.length) {
         lines.push('');
-        lines.push(`### 🔧 Corrections & Stabilité`);
+        lines.push(`### 🔧 Corrections`);
         for (const fx of fixes) {
             const [ico, label] = fx.scopeInfo;
-            lines.push(`- ${ico} **${label}** — ${fx.text} (\`${fx.hash}\`)`);
+            lines.push(`- ${ico} **${label}** : ${fx.text}`);
         }
     }
 
-    if (others.length) {
+    if (others.length && !feats.length && !fixes.length) {
         lines.push('');
-        lines.push(`### ⚙️ Maintenance & Divers`);
-        for (const o of others) {
-            lines.push(`- ${o.text} (\`${o.hash}\`)`);
-        }
+        lines.push(`### ⚙️ Améliorations`);
+        for (const o of others) lines.push(`- ${o.text}`);
     }
 
-    if (Array.isArray(commitInfo.changedModules) && commitInfo.changedModules.length > 0) {
-        lines.push('');
-        lines.push(`### 📦 Modules mis à jour`);
-        lines.push(commitInfo.changedModules.map(m => `\`${m}\``).join(' • '));
-    }
-
-    lines.push('');
-    lines.push(`-# 🌐 Dashboard : <${DASHBOARD_URL}> • 💬 Support : <${SUPPORT_URL}> • 📅 ${commitInfo.date}`);
-    return lines.join('\n');
+    return lines.join('\n').slice(0, 1900);
 }
 
 function getChangelogButtons() {
