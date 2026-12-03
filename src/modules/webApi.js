@@ -1341,8 +1341,14 @@ async function applyGuildPatch(guild, section, body, client, actor = null) {
             const res = subManager.redeemLicenseKey(guildId, body.key, actor || 'Web Dashboard');
             if (!res.ok) throw new Error(res.error);
         } else if (body.action === 'register_license_key' && body.key) {
+            if (!subManager.isBotOwner(body._actorId)) {
+                throw new Error('Action strictement réservée au fondateur.');
+            }
             subManager.registerExternalLicenseKey(body.key, body.tier || 'premium', body.days ?? 30, actor || 'Founder');
         } else if (body.action === 'owner_grant_plan' && ['starter', 'premium', 'vip'].includes(body.tier)) {
+            if (!subManager.isBotOwner(body._actorId)) {
+                throw new Error('Action strictement réservée au fondateur.');
+            }
             const days = Math.max(0, Math.min(3650, Math.round(Number(body.days ?? 30))));
             subManager.setGuildPlan(guildId, body.tier, days, { activatedBy: actor || 'Founder', source: 'owner_grant' });
         } else if (body.action === 'sync_user_plan' && body.userId && ['starter', 'premium', 'vip'].includes(body.tier)) {
@@ -1942,6 +1948,7 @@ async function handleRequest(req, res, client) {
             }
             try {
                 const body = await readJsonBody(req);
+                if (body && typeof body === 'object') body._actorId = sess.user?.id || null;
                 const fresh = await applyGuildPatch(guild, section, body, client, sess.user?.global_name || sess.user?.username);
                 return sendJson(req, res, 200, { ok: true, data: fresh });
             } catch (err) {

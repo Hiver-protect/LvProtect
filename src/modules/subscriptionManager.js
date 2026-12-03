@@ -83,16 +83,11 @@ function saveStore(data) {
     }
 }
 
-const DEFAULT_OWNER_IDS = ['741434579570655332'];
+const FOUNDER_USER_ID = '741434579570655332';
 
 function isBotOwner(userId) {
     if (!userId) return false;
-    const raw = process.env.OWNER_IDS || process.env.BOT_OWNER_ID || process.env.OWNER_ID || '';
-    const ids = new Set([
-        ...DEFAULT_OWNER_IDS,
-        ...raw.split(',').map(s => s.trim()).filter(Boolean)
-    ]);
-    return ids.has(String(userId));
+    return String(userId).trim() === FOUNDER_USER_ID;
 }
 
 function getUserSubscription(userId) {
