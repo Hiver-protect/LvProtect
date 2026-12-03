@@ -22,6 +22,8 @@ let isPublishingRender = false;
 let pendingAckIds = [];
 let lastCommandsHash = null;
 let lastCatalogHash = null;
+let renderBackoffUntil = 0;
+let renderBackoffLogged = false;
 const lastGuildSyncState = new Map(); // guildId -> { hash, sentAt }
 
 const log = (m) => console.log(`\x1b[36m[SYNC-LIVE]\x1b[0m ${m}`);
@@ -40,6 +42,7 @@ function getRenderSyncUrl() {
 async function pushToRender(client, forceFull = false) {
     const url = getRenderSyncUrl();
     if (!url || isPublishingRender || !client?.isReady?.()) return false;
+    if (!forceFull && Date.now() < renderBackoffUntil) return false;
     isPublishingRender = true;
 
     try {
@@ -154,6 +157,13 @@ async function pushToRender(client, forceFull = false) {
             body: JSON.stringify(bodyPayload)
         });
         if (!res.ok) {
+            if (res.status === 402 || res.status === 429 || res.status === 502 || res.status === 503) {
+                renderBackoffUntil = Date.now() + 60 * 1000;
+                if (!renderBackoffLogged) {
+                    renderBackoffLogged = true;
+                    log(`⚠️ Relais Web indisponible (HTTP ${res.status}, ex: quota Render 5 Go) → pause 60s. Le serveur web local du bot (WEB_PORT) reste actif !`);
+                }
+            }
             // Si le relais a redémarré ou perdu son état, force un resync complet au prochain cycle
             if (res.status >= 400) {
                 lastCommandsHash = null;
@@ -162,6 +172,8 @@ async function pushToRender(client, forceFull = false) {
             }
             return false;
         }
+        renderBackoffUntil = 0;
+        renderBackoffLogged = false;
 
         // Nettoie les acks confirmés par Render
         if (acksToSend.length > 0) {
