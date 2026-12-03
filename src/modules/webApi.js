@@ -1773,6 +1773,7 @@ async function handleRequest(req, res, client) {
                 id: sess.user.id,
                 username: sess.user.username,
                 globalName: sess.user.global_name || sess.user.username,
+                isOwner: subManager.isBotOwner(sess.user.id),
                 avatar: sess.user.avatar
                     ? `https://cdn.discordapp.com/avatars/${sess.user.id}/${sess.user.avatar}.png?size=256`
                     : `https://cdn.discordapp.com/embed/avatars/${Number(BigInt(sess.user.id) % 6n)}.png`,
@@ -1781,6 +1782,33 @@ async function handleRequest(req, res, client) {
             profile: getUserProfilePrefs(sess.user.id),
             guilds: manageable
         });
+    }
+
+    // 6B. PANEL OWNER (Génération de clés & suivi des abonnements actifs — Owner uniquement)
+    if (pathname === '/api/owner/keys' && req.method === 'GET') {
+        const sess = getSessionFromReq(req);
+        if (!sess || !subManager.isBotOwner(sess.user?.id)) {
+            return sendJson(req, res, 403, { error: 'OWNER_ONLY' });
+        }
+        return sendJson(req, res, 200, {
+            keys: subManager.listLicenseKeys(30),
+            activeSubscriptions: subManager.getAllActiveSubscriptions()
+        });
+    }
+    if (pathname === '/api/owner/generate-key' && req.method === 'POST') {
+        const sess = getSessionFromReq(req);
+        if (!sess || !subManager.isBotOwner(sess.user?.id)) {
+            return sendJson(req, res, 403, { error: 'OWNER_ONLY' });
+        }
+        try {
+            const body = await readJsonBody(req);
+            const tier = body.tier === 'vip' ? 'vip' : 'premium';
+            const days = Math.max(0, Math.min(3650, Math.round(Number(body.days ?? 30))));
+            const key = subManager.generateLicenseKey(tier, days, sess.user.username || 'Owner');
+            return sendJson(req, res, 200, { ok: true, key, keys: subManager.listLicenseKeys(30) });
+        } catch (err) {
+            return sendJson(req, res, 400, { error: err.message });
+        }
     }
 
     // 7. LOGOUT
@@ -1836,6 +1864,23 @@ async function handleRequest(req, res, client) {
                 return sendJson(req, res, 400, { error: err.message });
             }
         }
+    }
+
+    // 9A. LECTEUR DE TRANSCRIPTS TICKETS HTML (Authentifié + Permission Serveur)
+    const trMatch = pathname.match(/^\/api\/guilds\/(\d{17,20})\/transcripts\/([a-zA-Z0-9._-]+\.html)$/);
+    if (req.method === 'GET' && trMatch) {
+        const guildId = trMatch[1];
+        const fileName = trMatch[2];
+        const sess = getSessionFromReq(req);
+        if (!sess) return sendJson(req, res, 401, { error: 'UNAUTHORIZED' });
+        if (!userCanManageGuild(sess, guildId, client)) return sendJson(req, res, 403, { error: 'FORBIDDEN' });
+        const trDir = path.join(process.cwd(), 'data', 'transcripts', guildId);
+        const fullPath = path.normalize(path.join(trDir, fileName));
+        if (!fullPath.startsWith(trDir + path.sep) || !fs.existsSync(fullPath)) {
+            return sendJson(req, res, 404, { error: 'TRANSCRIPT_NOT_FOUND' });
+        }
+        res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+        return fs.createReadStream(fullPath).pipe(res);
     }
 
     // 9B. API REST PRIVÉE & WEBHOOKS (Tebex / FiveM / Roblox — VIP Elite)
