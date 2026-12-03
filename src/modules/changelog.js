@@ -212,6 +212,44 @@ function splitDiscordMessages(text, maxLen = 1950) {
 /**
  * Construit un changelog éditorial ultra-clean et complet en Markdown pur
  */
+function humanizeFrenchBullet(c) {
+    let s = String(c.text || '').trim();
+    const replacements = [
+        [/\badd(ed)?\b/gi, 'Ajout :'],
+        [/\bfix(ed)?\b/gi, 'Correction :'],
+        [/\bupdate(d)?\b/gi, 'Mise à jour :'],
+        [/\bimprove(d)?\b/gi, 'Amélioration :'],
+        [/\bremove(d)?\b/gi, 'Suppression :'],
+        [/\bdisable(d)?\b/gi, 'Désactivation :'],
+        [/\bapply\b/gi, 'Application :'],
+        [/\bstrictly lock\b/gi, 'Verrouillage strict :'],
+        [/\bsync\b/gi, 'Synchronisation'],
+        [/\blicense keys?\b/gi, 'clés de licence'],
+        [/\bplan grants?\b/gi, 'attribution de plans'],
+        [/\bfounder\b/gi, 'Fondateur'],
+        [/\blaunch discount\b/gi, 'rabais de lancement'],
+        [/\b3-month\b/gi, '3 mois'],
+        [/\bpricing\b/gi, 'tarifs'],
+        [/\baccount-level subscriptions?\b/gi, 'abonnements liés au compte'],
+        [/\bmulti-server slot assignment\b/gi, 'attribution multi-serveurs (3 ou 10 slots)'],
+        [/\bofficial Discord DM receipts?\b/gi, 'reçus officiels par MP Discord'],
+        [/\bguild billing history API\b/gi, 'historique des paiements dans le Dashboard'],
+        [/\bunified clean editorial format\b/gi, 'format éditorial propre et unifié'],
+        [/\bwith # title, intro & domain sections \(zero raw URLs\)\b/gi, 'avec sections par thème sans liens bruts']
+    ];
+    for (const [re, rep] of replacements) s = s.replace(re, rep);
+    s = s.replace(/\s+/g, ' ').replace(/:\s*:/g, ':').trim();
+    // Met en gras la première partie avant ":" ou "—" si présente, sinon le titre du domaine
+    const splitMatch = s.match(/^([^:—-]{3,42})\s*[:—-]\s*(.+)$/);
+    if (splitMatch) {
+        const head = splitMatch[1].trim().replace(/^\w/, ch => ch.toUpperCase());
+        const tail = splitMatch[2].trim().replace(/\.$/, '');
+        return `- **${head}** : ${tail}.`;
+    }
+    const clean = s.replace(/\.$/, '');
+    return `- **${c.scopeInfo[1]}** : ${clean}.`;
+}
+
 function buildChangelogText(commitInfo, client) {
     const botMention = client?.user?.id ? `<@${client.user.id}>` : '**ShieldGuard**';
     const pkgVer = (() => {
@@ -238,13 +276,12 @@ function buildChangelogText(commitInfo, client) {
     }
 
     const commits = (commitInfo.newCommits || []).slice(0, 8);
-    // Regroupe automatiquement les changements par grande catégorie propre (exactement comme la note majeure !)
     const grouped = new Map();
     for (const c of commits) {
         const [ico, label] = c.type === 'fix' ? ['🔧', 'Corrections & Stabilité'] : c.scopeInfo;
         const key = `${ico} ${label}`;
         if (!grouped.has(key)) grouped.set(key, []);
-        grouped.get(key).push(c.text);
+        grouped.get(key).push(humanizeFrenchBullet(c));
     }
 
     const lines = [
@@ -254,12 +291,10 @@ function buildChangelogText(commitInfo, client) {
         `Voici le détail des nouveautés et améliorations :`
     ];
 
-    for (const [catTitle, items] of grouped.entries()) {
+    for (const [catTitle, bullets] of grouped.entries()) {
         lines.push('');
         lines.push(`### ${catTitle}`);
-        for (const text of items) {
-            lines.push(`- **${text.replace(/\.$/, '')}.**`);
-        }
+        for (const b of bullets) lines.push(b);
     }
 
     return lines.join('\n').slice(0, 1900);
