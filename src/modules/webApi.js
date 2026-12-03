@@ -2057,8 +2057,8 @@ async function handleRequest(req, res, client) {
             }
 
             const expectedAmounts = {
-                premium: { weekly: 3.00, monthly: 4.99, yearly: 44.99 },
-                vip: { weekly: 5.99, monthly: 9.99, yearly: 89.99 }
+                premium: { weekly: 3.00, monthly: 3.74, yearly: 33.74 },
+                vip: { weekly: 4.49, monthly: 7.49, yearly: 67.49 }
             };
             const expectedAmount = expectedAmounts[tier][billingCycle];
             const days = billingCycle === 'yearly' ? 365 : (billingCycle === 'weekly' ? 7 : 30);
