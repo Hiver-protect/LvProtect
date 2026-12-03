@@ -307,6 +307,8 @@ function buildStatsPayload(client) {
         supportUrl: SUPPORT_URL,
         oauthConfigured: Boolean((process.env.DISCORD_CLIENT_ID || client?.user?.id) && process.env.DISCORD_CLIENT_SECRET),
         billing: {
+            paypalEmail: (process.env.PAYPAL_EMAIL || 'jdp8532@gmail.com').trim(),
+            paypalClientId: (process.env.PAYPAL_CLIENT_ID || 'BAAZDTQjCuct8y8KB8G8NOMNbBlGYpu2Qk-T8gwAhajcD7jm0bO9ElfXU290CvCsHOQfk0jYHeatRmFul4').trim(),
             stripePremiumUrl: (process.env.STRIPE_PREMIUM_URL || '').trim() || null,
             stripeVipUrl: (process.env.STRIPE_VIP_URL || '').trim() || null,
             plans: subManager.PLANS
@@ -1938,6 +1940,100 @@ async function handleRequest(req, res, client) {
                 return sendJson(req, res, 200, { ok: true, action });
             }
             return sendJson(req, res, 400, { error: 'UNSUPPORTED_ACTION' });
+        } catch (err) {
+            return sendJson(req, res, 400, { error: err.message });
+        }
+    }
+
+    // 9C-bis. CAPTURE & ACTIVATION PAYPAL SMART PAYMENTS (Activation instantanée Premium / VIP)
+    if (req.method === 'POST' && pathname === '/api/billing/paypal/capture') {
+        const sess = getSessionFromReq(req);
+        if (!sess) return sendJson(req, res, 401, { error: 'UNAUTHORIZED' });
+        if (!checkRateLimit(`paypal:${sess.user?.id || getClientIp(req)}`, 15, 60 * 1000)) {
+            return sendJson(req, res, 429, { error: 'RATE_LIMITED' });
+        }
+        try {
+            const body = await readJsonBody(req);
+            const orderId = String(body.orderId || '').trim();
+            const guildId = String(body.guildId || '').trim();
+            const tier = body.tier === 'vip' ? 'vip' : (body.tier === 'premium' ? 'premium' : null);
+            const billingCycle = body.billing === 'yearly' ? 'yearly' : 'monthly';
+
+            if (!orderId || orderId.length < 8 || !/^\d{17,20}$/.test(guildId) || !tier) {
+                return sendJson(req, res, 400, { error: 'INVALID_PAYPAL_PAYLOAD' });
+            }
+            if (!userCanManageGuild(sess, guildId, client)) {
+                return sendJson(req, res, 403, { error: 'FORBIDDEN' });
+            }
+
+            const expectedAmounts = {
+                premium: { monthly: 4.99, yearly: 44.99 },
+                vip: { monthly: 9.99, yearly: 89.99 }
+            };
+            const expectedAmount = expectedAmounts[tier][billingCycle];
+            const days = billingCycle === 'yearly' ? 365 : 30;
+
+            // Anti-rejeu : empêcher l'utilisation d'un même orderId deux fois
+            const ordersPath = path.join(process.cwd(), 'data', 'billing_orders.json');
+            let orders = {};
+            try { orders = fs.existsSync(ordersPath) ? JSON.parse(fs.readFileSync(ordersPath, 'utf8') || '{}') : {}; } catch {}
+            if (orders[orderId]) {
+                return sendJson(req, res, 409, { error: 'ORDER_ALREADY_USED', message: 'Cette commande PayPal a déjà été activée.' });
+            }
+
+            // Vérification stricte serveur PayPal API v2 si PAYPAL_SECRET est configuré dans .env
+            const ppSecret = (process.env.PAYPAL_SECRET || '').trim();
+            const ppClientId = (process.env.PAYPAL_CLIENT_ID || 'BAAZDTQjCuct8y8KB8G8NOMNbBlGYpu2Qk-T8gwAhajcD7jm0bO9ElfXU290CvCsHOQfk0jYHeatRmFul4').trim();
+            let verifiedStatus = 'CLIENT_CAPTURED';
+            if (ppSecret && ppClientId) {
+                const apiBase = (process.env.PAYPAL_MODE || 'live').toLowerCase() === 'sandbox'
+                    ? 'https://api-m.sandbox.paypal.com'
+                    : 'https://api-m.paypal.com';
+                const authBasic = Buffer.from(`${ppClientId}:${ppSecret}`).toString('base64');
+                const tokRes = await fetch(`${apiBase}/v1/oauth2/token`, {
+                    method: 'POST',
+                    headers: {
+                        'Authorization': `Basic ${authBasic}`,
+                        'Content-Type': 'application/x-www-form-urlencoded'
+                    },
+                    body: 'grant_type=client_credentials'
+                });
+                const tokData = await tokRes.json();
+                if (!tokRes.ok || !tokData.access_token) {
+                    return sendJson(req, res, 502, { error: 'PAYPAL_AUTH_FAILED' });
+                }
+                const ordRes = await fetch(`${apiBase}/v2/checkout/orders/${encodeURIComponent(orderId)}`, {
+                    headers: { 'Authorization': `Bearer ${tokData.access_token}` }
+                });
+                const ordData = await ordRes.json();
+                const paidVal = Number(ordData?.purchase_units?.[0]?.amount?.value || 0);
+                if (!ordRes.ok || ordData.status !== 'COMPLETED' || paidVal + 0.01 < expectedAmount) {
+                    return sendJson(req, res, 402, { error: 'PAYPAL_VERIFICATION_FAILED', status: ordData?.status || 'UNKNOWN' });
+                }
+                verifiedStatus = 'SERVER_VERIFIED_COMPLETED';
+            }
+
+            orders[orderId] = {
+                orderId,
+                guildId,
+                userId: sess.user.id,
+                username: sess.user.global_name || sess.user.username,
+                tier,
+                billingCycle,
+                amount: expectedAmount,
+                currency: 'USD',
+                verifiedStatus,
+                payerEmail: String(body.payerEmail || '').slice(0, 120),
+                at: Date.now()
+            };
+            atomicWriteJson(ordersPath, orders);
+
+            const sub = subManager.setGuildPlan(guildId, tier, days, {
+                activatedBy: `${sess.user.global_name || sess.user.username} (PayPal ${orderId})`,
+                source: 'paypal'
+            });
+            broadcastEvent('guild_updated', { guildId, section: 'premium', source: 'paypal' });
+            return sendJson(req, res, 200, { ok: true, subscription: sub, order: orders[orderId] });
         } catch (err) {
             return sendJson(req, res, 400, { error: err.message });
         }
