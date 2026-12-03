@@ -224,7 +224,9 @@ function buildChangelogText(commitInfo, client) {
 
     if (useFeatured) {
         const lines = [
-            `## ${FEATURED_RELEASE.headline}`,
+            `# ${FEATURED_RELEASE.headline} — Mise à Jour Complète`,
+            `Bonjour à tous ! 👋 Une mise à jour majeure de ${botMention} (**v${pkgVer}**) vient d'être déployée.`,
+            '',
             FEATURED_RELEASE.intro
         ];
         for (const sec of FEATURED_RELEASE.sections) {
@@ -235,37 +237,29 @@ function buildChangelogText(commitInfo, client) {
         return lines.join('\n').slice(0, 1900);
     }
 
-    const commits = (commitInfo.newCommits || []).slice(0, 5);
-    const feats = commits.filter(c => c.type === 'feat' || c.type === 'perf');
-    const fixes = commits.filter(c => c.type === 'fix');
-    const others = commits.filter(c => !['feat', 'perf', 'fix'].includes(c.type));
+    const commits = (commitInfo.newCommits || []).slice(0, 8);
+    // Regroupe automatiquement les changements par grande catégorie propre (exactement comme la note majeure !)
+    const grouped = new Map();
+    for (const c of commits) {
+        const [ico, label] = c.type === 'fix' ? ['🔧', 'Corrections & Stabilité'] : c.scopeInfo;
+        const key = `${ico} ${label}`;
+        if (!grouped.has(key)) grouped.set(key, []);
+        grouped.get(key).push(c.text);
+    }
 
     const lines = [
-        `## 🚀 Mise à jour ${botMention} — v${pkgVer}`
+        `# 🚀 ShieldGuard v${pkgVer} — Mise à Jour`,
+        `Bonjour à tous ! 👋 Une mise à jour de ${botMention} (**v${pkgVer}**) vient d'être déployée.`,
+        '',
+        `Voici le détail des nouveautés et améliorations :`
     ];
 
-    if (feats.length) {
+    for (const [catTitle, items] of grouped.entries()) {
         lines.push('');
-        lines.push(`### ✨ Nouveautés`);
-        for (const f of feats) {
-            const [ico, label] = f.scopeInfo;
-            lines.push(`- ${ico} **${label}** : ${f.text}`);
+        lines.push(`### ${catTitle}`);
+        for (const text of items) {
+            lines.push(`- **${text.replace(/\.$/, '')}.**`);
         }
-    }
-
-    if (fixes.length) {
-        lines.push('');
-        lines.push(`### 🔧 Corrections`);
-        for (const fx of fixes) {
-            const [ico, label] = fx.scopeInfo;
-            lines.push(`- ${ico} **${label}** : ${fx.text}`);
-        }
-    }
-
-    if (others.length && !feats.length && !fixes.length) {
-        lines.push('');
-        lines.push(`### ⚙️ Améliorations`);
-        for (const o of others) lines.push(`- ${o.text}`);
     }
 
     return lines.join('\n').slice(0, 1900);
