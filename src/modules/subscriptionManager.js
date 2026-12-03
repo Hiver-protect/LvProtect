@@ -56,7 +56,7 @@ function loadStore() {
     if (cache !== null) return cache;
     try {
         if (!fs.existsSync(STORAGE_PATH)) {
-            const init = { guilds: {}, keys: {} };
+            const init = { guilds: {}, users: {}, keys: {} };
             atomicWriteJson(STORAGE_PATH, init);
             cache = init;
             return cache;
@@ -64,11 +64,12 @@ function loadStore() {
         const parsed = JSON.parse(fs.readFileSync(STORAGE_PATH, 'utf8') || '{}');
         cache = {
             guilds: parsed.guilds && typeof parsed.guilds === 'object' ? parsed.guilds : {},
+            users: parsed.users && typeof parsed.users === 'object' ? parsed.users : {},
             keys: parsed.keys && typeof parsed.keys === 'object' ? parsed.keys : {}
         };
         return cache;
     } catch {
-        cache = { guilds: {}, keys: {} };
+        cache = { guilds: {}, users: {}, keys: {} };
         return cache;
     }
 }
@@ -94,28 +95,133 @@ function isBotOwner(userId) {
     return ids.has(String(userId));
 }
 
-function getGuildSubscription(guildId) {
-    if (!guildId) return { tier: 'starter', plan: PLANS.starter, active: true, expiresAt: null, source: 'default' };
+function getUserSubscription(userId) {
+    if (!userId) return { tier: 'starter', plan: PLANS.starter, active: true, expiresAt: null, maxServers: 1, assignedGuilds: [] };
     const store = loadStore();
-    const rec = store.guilds[guildId];
+    const rec = store.users[String(userId)];
     if (!rec || !PLANS[rec.tier] || rec.tier === 'starter') {
-        return { tier: 'starter', plan: PLANS.starter, active: true, expiresAt: null, source: 'default' };
+        return { tier: 'starter', plan: PLANS.starter, active: true, expiresAt: null, maxServers: 1, assignedGuilds: [] };
     }
     if (rec.expiresAt && Date.now() > rec.expiresAt) {
-        // Expiré automatiquement
-        delete store.guilds[guildId];
+        delete store.users[String(userId)];
         saveStore(store);
-        return { tier: 'starter', plan: PLANS.starter, active: true, expiresAt: null, expired: true, source: 'expired' };
+        return { tier: 'starter', plan: PLANS.starter, active: true, expiresAt: null, maxServers: 1, assignedGuilds: [], expired: true };
     }
+    const plan = PLANS[rec.tier];
     return {
         tier: rec.tier,
-        plan: PLANS[rec.tier],
+        plan,
         active: true,
         expiresAt: rec.expiresAt || null,
         activatedAt: rec.activatedAt || null,
-        activatedBy: rec.activatedBy || null,
-        source: rec.source || 'license'
+        maxServers: plan.maxServers,
+        assignedGuilds: Array.isArray(rec.assignedGuilds) ? rec.assignedGuilds.slice(0, plan.maxServers) : [],
+        source: rec.source || 'paypal'
     };
+}
+
+function setUserPlan(userId, tier, durationDays = 30, meta = {}) {
+    if (!userId || !PLANS[tier]) throw new Error('Plan invalide (starter, premium ou vip).');
+    const uid = String(userId);
+    const store = loadStore();
+    if (tier === 'starter') {
+        delete store.users[uid];
+        saveStore(store);
+        return getUserSubscription(uid);
+    }
+    const now = Date.now();
+    const existing = store.users[uid];
+    const baseExp = (existing && existing.tier === tier && existing.expiresAt && existing.expiresAt > now) ? existing.expiresAt : now;
+    const expiresAt = durationDays > 0 ? baseExp + durationDays * 24 * 60 * 60 * 1000 : null;
+    const prevAssigned = Array.isArray(existing?.assignedGuilds) ? existing.assignedGuilds : [];
+    const initialGuilds = meta.initialGuildId && /^\d{17,20}$/.test(meta.initialGuildId)
+        ? Array.from(new Set([...prevAssigned, meta.initialGuildId]))
+        : prevAssigned;
+
+    store.users[uid] = {
+        tier,
+        activatedAt: existing?.activatedAt || now,
+        expiresAt,
+        assignedGuilds: initialGuilds.slice(0, PLANS[tier].maxServers),
+        source: meta.source || 'paypal',
+        orderId: meta.orderId || null
+    };
+    saveStore(store);
+    return getUserSubscription(uid);
+}
+
+function assignGuildToUser(userId, guildId, active = true) {
+    const uid = String(userId || '');
+    const gid = String(guildId || '');
+    if (!/^\d{17,20}$/.test(gid)) throw new Error('ID serveur invalide.');
+    const sub = getUserSubscription(uid);
+    if (sub.tier === 'starter') {
+        throw new Error('Vous devez posséder un abonnement Premium ou VIP Elite sur votre compte.');
+    }
+    const store = loadStore();
+    const rec = store.users[uid];
+    let list = Array.isArray(rec.assignedGuilds) ? [...rec.assignedGuilds] : [];
+    if (active) {
+        if (!list.includes(gid)) {
+            if (list.length >= sub.maxServers) {
+                throw new Error(`Limite atteinte (${list.length}/${sub.maxServers} serveurs). Retirez d'abord un autre serveur.`);
+            }
+            list.push(gid);
+        }
+    } else {
+        list = list.filter(id => id !== gid);
+    }
+    rec.assignedGuilds = list;
+    saveStore(store);
+    return getUserSubscription(uid);
+}
+
+function getGuildSubscription(guildId) {
+    if (!guildId) return { tier: 'starter', plan: PLANS.starter, active: true, expiresAt: null, source: 'default' };
+    const store = loadStore();
+    const rank = { starter: 0, premium: 1, vip: 2 };
+    let best = { tier: 'starter', plan: PLANS.starter, active: true, expiresAt: null, source: 'default' };
+
+    // 1. Abonnement direct sur le serveur
+    const rec = store.guilds[guildId];
+    if (rec && PLANS[rec.tier] && rec.tier !== 'starter') {
+        if (rec.expiresAt && Date.now() > rec.expiresAt) {
+            delete store.guilds[guildId];
+            saveStore(store);
+        } else {
+            best = {
+                tier: rec.tier,
+                plan: PLANS[rec.tier],
+                active: true,
+                expiresAt: rec.expiresAt || null,
+                activatedAt: rec.activatedAt || null,
+                activatedBy: rec.activatedBy || null,
+                source: rec.source || 'license'
+            };
+        }
+    }
+
+    // 2. Abonnement Compte Utilisateur assigné à ce serveur (multi-serveurs 3 ou 10 slots)
+    const now = Date.now();
+    for (const [uid, uRec] of Object.entries(store.users || {})) {
+        if (!uRec || !PLANS[uRec.tier] || uRec.tier === 'starter') continue;
+        if (uRec.expiresAt && now > uRec.expiresAt) continue;
+        if (Array.isArray(uRec.assignedGuilds) && uRec.assignedGuilds.includes(guildId)) {
+            if (rank[uRec.tier] > rank[best.tier]) {
+                best = {
+                    tier: uRec.tier,
+                    plan: PLANS[uRec.tier],
+                    active: true,
+                    expiresAt: uRec.expiresAt || null,
+                    activatedAt: uRec.activatedAt || null,
+                    activatedBy: `Compte ${uid}`,
+                    ownerUserId: uid,
+                    source: 'account_slot'
+                };
+            }
+        }
+    }
+    return best;
 }
 
 function hasFeature(guildId, featureName) {
@@ -228,6 +334,9 @@ function getAllActiveSubscriptions() {
 module.exports = {
     PLANS,
     isBotOwner,
+    getUserSubscription,
+    setUserPlan,
+    assignGuildToUser,
     getGuildSubscription,
     hasFeature,
     setGuildPlan,

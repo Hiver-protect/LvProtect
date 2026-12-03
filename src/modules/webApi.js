@@ -1345,6 +1345,15 @@ async function applyGuildPatch(guild, section, body, client, actor = null) {
         } else if (body.action === 'owner_grant_plan' && ['starter', 'premium', 'vip'].includes(body.tier)) {
             const days = Math.max(0, Math.min(3650, Math.round(Number(body.days ?? 30))));
             subManager.setGuildPlan(guildId, body.tier, days, { activatedBy: actor || 'Founder', source: 'owner_grant' });
+        } else if (body.action === 'sync_user_plan' && body.userId && ['starter', 'premium', 'vip'].includes(body.tier)) {
+            const days = Math.max(0, Math.min(3650, Math.round(Number(body.days ?? 30))));
+            subManager.setUserPlan(body.userId, body.tier, days, {
+                source: body.source || 'paypal',
+                orderId: body.orderId || null,
+                initialGuildId: body.initialGuildId || null
+            });
+        } else if (body.action === 'assign_user_guild' && body.userId && body.targetGuildId) {
+            subManager.assignGuildToUser(body.userId, body.targetGuildId, Boolean(body.active));
         } else if (body.action === 'activate_paypal_plan' && ['premium', 'vip'].includes(body.tier)) {
             const days = Math.max(1, Math.min(3650, Math.round(Number(body.days) || 30)));
             subManager.setGuildPlan(guildId, body.tier, days, {
@@ -1834,8 +1843,29 @@ async function handleRequest(req, res, client) {
                 bannerColor: sess.user.banner_color || '#ED4245'
             },
             profile: getUserProfilePrefs(sess.user.id),
+            accountSubscription: subManager.getUserSubscription(sess.user.id),
             guilds: manageable
         });
+    }
+
+    // 6A. ATTRIBUTION / RETRAIT D'UN SLOT SERVEUR DEPUIS L'ABONNEMENT COMPTE
+    if (req.method === 'POST' && pathname === '/api/account/assign-guild') {
+        const sess = getSessionFromReq(req);
+        if (!sess) return sendJson(req, res, 401, { error: 'UNAUTHORIZED' });
+        try {
+            const body = await readJsonBody(req);
+            const guildId = String(body.guildId || '').trim();
+            const active = body.active !== false;
+            if (!/^\d{17,20}$/.test(guildId)) return sendJson(req, res, 400, { error: 'INVALID_GUILD_ID' });
+            if (active && !userCanManageGuild(sess, guildId, client)) {
+                return sendJson(req, res, 403, { error: 'FORBIDDEN' });
+            }
+            const accountSubscription = subManager.assignGuildToUser(sess.user.id, guildId, active);
+            broadcastEvent('guild_updated', { guildId, section: 'premium', source: 'account_slot' });
+            return sendJson(req, res, 200, { ok: true, accountSubscription });
+        } catch (err) {
+            return sendJson(req, res, 400, { error: err.message });
+        }
     }
 
     // 6B. PANEL OWNER (Génération de clés & suivi des abonnements actifs — Owner uniquement)
@@ -2081,44 +2111,36 @@ async function handleRequest(req, res, client) {
             };
             atomicWriteJson(ordersPath, orders);
 
-            let sub = null;
-            let generatedKey = null;
-            if (hasGuild && body.asKeyOnly !== true) {
-                sub = subManager.setGuildPlan(guildId, tier, days, {
-                    activatedBy: `${sess.user.global_name || sess.user.username} (PayPal ${orderId})`,
-                    source: 'paypal'
-                });
-                broadcastEvent('guild_updated', { guildId, section: 'premium', source: 'paypal' });
-            } else {
-                const keyRec = subManager.generateLicenseKey(tier, days, `PayPal ${sess.user.username || sess.user.id}`);
-                generatedKey = keyRec.key;
-            }
+            // Crédite l'abonnement sur le COMPTE Discord de l'acheteur (3 serveurs Premium / 10 serveurs VIP) + assigne le serveur initial si choisi
+            const accountSub = subManager.setUserPlan(sess.user.id, tier, days, {
+                source: 'paypal',
+                orderId,
+                initialGuildId: hasGuild ? guildId : null
+            });
+            if (hasGuild) broadcastEvent('guild_updated', { guildId, section: 'premium', source: 'paypal' });
 
             // Envoi d'un reçu officiel propre par MP Discord à l'acheteur
             try {
                 const buyer = await client?.users?.fetch(sess.user.id).catch(() => null);
-                const targetGuild = hasGuild ? client?.guilds?.cache?.get(guildId) : null;
                 if (buyer) {
                     const planName = tier === 'vip' ? '👑 VIP Elite' : '⚡ Premium';
                     const receiptEmbed = new EmbedBuilder()
                         .setColor(tier === 'vip' ? 0xF5C443 : 0x2ECC71)
                         .setTitle(`🧾 Reçu Officiel — ${planName}`)
-                        .setDescription(generatedKey
-                            ? `Merci pour votre achat ! Voici votre **clé de licence ${days} jours** :\n\`\`\`${generatedKey}\`\`\`\nUtilisez \`/premium activate key:${generatedKey}\` sur le serveur de votre choix.`
-                            : `Merci pour votre confiance ! Votre abonnement **${planName}** est maintenant **actif** sur **${targetGuild?.name || guildId}**.`)
+                        .setDescription(`Merci pour votre confiance ! Votre compte possède maintenant **${planName}** (jusqu'à **${accountSub.maxServers} serveurs**).\nChoisissez et gérez vos serveurs actifs à tout moment depuis **Mon Profil → Mes Serveurs**.`)
                         .addFields(
-                            { name: '💎 Plan', value: planName, inline: true },
+                            { name: '💎 Plan Compte', value: `${planName} (${accountSub.maxServers} slots)`, inline: true },
                             { name: '💵 Montant', value: `$${expectedAmount.toFixed(2)} USD`, inline: true },
                             { name: '⏳ Durée', value: `${days} jours`, inline: true },
                             { name: '🔖 Référence PayPal', value: `\`${orderId}\``, inline: false }
                         )
-                        .setFooter({ text: 'ShieldGuard Billing • Activation Instantanée' })
+                        .setFooter({ text: 'ShieldGuard Billing • Abonnement Multi-Serveurs' })
                         .setTimestamp();
                     await buyer.send({ embeds: [receiptEmbed] }).catch(() => {});
                 }
             } catch {}
 
-            return sendJson(req, res, 200, { ok: true, subscription: sub, generatedKey, order: orders[orderId] });
+            return sendJson(req, res, 200, { ok: true, accountSubscription: accountSub, order: orders[orderId] });
         } catch (err) {
             return sendJson(req, res, 400, { error: err.message });
         }
