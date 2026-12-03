@@ -68,6 +68,7 @@ async function setupQuarantine(guild, client) {
     let channelsUpdated = 0;
     for (const ch of guild.channels.cache.values()) {
         if (ch.id === qChannel.id || ch.type === ChannelType.GuildCategory) continue;
+        if (!ch.permissionOverwrites || typeof ch.permissionOverwrites.edit !== 'function') continue;
         const ok = await ch.permissionOverwrites.edit(qRole, {
             ViewChannel: false,
             SendMessages: false,
@@ -88,26 +89,39 @@ async function quarantineMember(guild, member, moderatorTag, reason) {
     if (!qRole) throw new Error('Quarantine not configured (/quarantine setup).');
 
     const botHighest = guild.members.me?.roles?.highest?.position || 0;
-    const savedRoles = member.roles.cache
+    const removableRoles = member.roles.cache
         .filter(r => r.id !== guild.id && !r.managed && r.id !== qRole.id && r.position < botHighest)
         .map(r => r.id);
 
     const all = loadAll();
     if (!all[guild.id]) all[guild.id] = {};
+    const existing = all[guild.id][member.id];
+    // Ne jamais écraser les rôles d'origine si le membre est déjà en quarantaine
+    const savedRoles = (existing && Array.isArray(existing.savedRoles) && existing.savedRoles.length > 0)
+        ? Array.from(new Set([...existing.savedRoles, ...removableRoles]))
+        : removableRoles;
+
     all[guild.id][member.id] = {
         userId: member.id,
         userTag: member.user.tag,
         savedRoles,
         reason,
         moderator: moderatorTag,
-        since: Date.now()
+        since: existing?.since || Date.now()
     };
     saveAll(all);
 
-    for (const rId of savedRoles) {
-        await member.roles.remove(rId, `[ShieldGuard Quarantine] Par ${moderatorTag}: ${reason}`).catch(() => {});
+    const auditReason = `[ShieldGuard Quarantine] Par ${moderatorTag}: ${reason}`;
+    if (removableRoles.length > 0) {
+        await member.roles.remove(removableRoles, auditReason).catch(async () => {
+            for (const rId of removableRoles) {
+                await member.roles.remove(rId, auditReason).catch(() => {});
+            }
+        });
     }
-    await member.roles.add(qRole, `[ShieldGuard Quarantine] Par ${moderatorTag}: ${reason}`);
+    if (!member.roles.cache.has(qRole.id)) {
+        await member.roles.add(qRole, auditReason);
+    }
 
     return { savedRoles, qRole, qChannelId: config.quarantineChannel };
 }
@@ -125,11 +139,20 @@ async function releaseMember(guild, member, moderatorTag) {
     let restoredCount = 0;
     if (record && Array.isArray(record.savedRoles)) {
         const botHighest = guild.members.me?.roles?.highest?.position || 0;
-        for (const rId of record.savedRoles) {
+        const validRoles = record.savedRoles.filter(rId => {
             const role = guild.roles.cache.get(rId);
-            if (role && !role.managed && role.position < botHighest) {
-                const ok = await member.roles.add(role, `[ShieldGuard Quarantine] Restauration rôles par ${moderatorTag}`).then(() => true).catch(() => false);
-                if (ok) restoredCount++;
+            return Boolean(role && !role.managed && role.position < botHighest);
+        });
+        const auditReason = `[ShieldGuard Quarantine] Restauration rôles par ${moderatorTag}`;
+        if (validRoles.length > 0) {
+            const batchOk = await member.roles.add(validRoles, auditReason).then(() => true).catch(() => false);
+            if (batchOk) {
+                restoredCount = validRoles.length;
+            } else {
+                for (const rId of validRoles) {
+                    const ok = await member.roles.add(rId, auditReason).then(() => true).catch(() => false);
+                    if (ok) restoredCount++;
+                }
             }
         }
         delete all[guild.id][member.id];

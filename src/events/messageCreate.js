@@ -11,7 +11,8 @@ module.exports = {
     async execute(message, client) {
         try {
             // 1. Sécurité & Auto-Mod en priorité (anti-token, honeypot, badwords, anti-pub, anti-spam)
-            await antiraid.handleMessageSecurity(message, client);
+            const blocked = await antiraid.handleMessageSecurity(message, client);
+            if (blocked) return;
 
             // 2. AFK, XP, Économie & Réponses Automatiques uniquement si message humain dans un serveur
             if (!message.guild || message.author?.bot) return;

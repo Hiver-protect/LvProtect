@@ -12,12 +12,24 @@ const { getConfig } = require('./guildConfig');
 const { getLanguage } = require('./i18n');
 const lockdownStore = require('./lockdownStore');
 const warnStore = require('./warnStore');
+const quarantineManager = require('./quarantineManager');
+const subManager = require('./subscriptionManager');
+const aiModeration = require('./aiModeration');
+const globalBanlist = require('./globalBanlist');
 
 // Mémoires de suivi en temps réel
 const recentJoins = new Map();          // guildId -> Array of timestamps
+const raidAlertCooldowns = new Map();   // guildId -> timestamp (anti-spam d'alertes raid)
 const messageTrackers = new Map();      // `${guildId}-${userId}` -> Array of { time, content }
 const spamCooldowns = new Map();        // `${guildId}-${userId}` -> timestamp
 const nukeTrackers = new Map();         // `${guildId}-${userId}` -> { channels: [], roles: [], bans: [] }
+
+function isAntiNukeWhitelisted(guild, executorId, client, config) {
+    if (!executorId) return false;
+    if (executorId === guild.ownerId || executorId === client.user.id) return true;
+    const wl = Array.isArray(config?.protectWhitelist) ? config.protectWhitelist : [];
+    return wl.includes(executorId);
+}
 
 // Nettoyage périodique anti-fuite mémoire (toutes les 10 minutes)
 const memoryPruner = setInterval(() => {
@@ -26,6 +38,9 @@ const memoryPruner = setInterval(() => {
         const fresh = arr.filter(t => now - t < 60000);
         if (fresh.length === 0) recentJoins.delete(k);
         else recentJoins.set(k, fresh);
+    }
+    for (const [k, ts] of raidAlertCooldowns.entries()) {
+        if (now - ts > 120000) raidAlertCooldowns.delete(k);
     }
     for (const [k, arr] of messageTrackers.entries()) {
         const fresh = arr.filter(m => now - m.time < 30000);
@@ -284,6 +299,28 @@ async function handleMemberJoin(member, client) {
     const isEn = getLanguage(guildId) === 'en';
     const night = isNightModeActive(config);
 
+    // 0. Global Banlist Inter-Serveurs (VIP Elite)
+    if (!member.user.bot && config.globalBanlistEnabled && subManager.hasFeature(guildId, 'global_banlist')) {
+        const gban = globalBanlist.isGloballyBanned(member.id);
+        if (gban) {
+            if (member.bannable) {
+                await member.ban({ reason: `[ShieldGuard Global Banlist] ${gban.reason}` }).catch(() => {});
+            } else if (member.kickable) {
+                await member.kick(`[ShieldGuard Global Banlist] ${gban.reason}`).catch(() => {});
+            }
+            const gbEmbed = new EmbedBuilder()
+                .setColor(0x990000)
+                .setTitle(isEn ? '👑 GLOBAL BANLIST: Known Raider Blocked!' : '👑 GLOBAL BANLIST : Raider Connu Bloqué !')
+                .setDescription(isEn
+                    ? `**${member.user.tag}** (\`${member.id}\`) was automatically intercepted on join via ShieldGuard VIP Global Banlist.`
+                    : `**${member.user.tag}** (\`${member.id}\`) a été automatiquement intercepté à son arrivée via la Global Banlist VIP ShieldGuard.`)
+                .addFields({ name: isEn ? '📌 Reason' : '📌 Motif', value: gban.reason || 'Global Banlist', inline: false })
+                .setTimestamp();
+            await sendSecurityLog(guild, gbEmbed, client);
+            return { blocked: true };
+        }
+    }
+
     // 1. Vérification Anti-Bot
     if (member.user.bot) {
         const kicked = await handleBotAdd(member, client);
@@ -299,10 +336,21 @@ async function handleMemberJoin(member, client) {
         const action = config.minAgeAction || 'quarantine';
         const ageHours = Math.floor(accountAgeMs / (1000 * 60 * 60));
         let kicked = false;
+        let appliedLabel = isEn ? '24h Timeout' : 'Mise en sourdine 24h';
 
         if (action === 'kick' && member.kickable) {
             await member.kick(`⏳ Account too young (${ageHours}h / required: ${minAgeDays}d)`).catch(() => { });
             kicked = true;
+            appliedLabel = isEn ? 'Immediate Kick' : 'Expulsion immédiate';
+        } else if (action === 'quarantine' && config.quarantineRole) {
+            try {
+                await quarantineManager.quarantineMember(guild, member, 'ShieldGuard Auto-Security', `Account too young (${ageHours}h / required: ${minAgeDays}d)`);
+                appliedLabel = isEn ? 'Automatic Quarantine' : 'Quarantaine automatique';
+            } catch {
+                if (member.moderatable) {
+                    await member.timeout(24 * 60 * 60 * 1000, `⏳ Account too young (${ageHours}h / required: ${minAgeDays}d)`).catch(() => { });
+                }
+            }
         } else if (member.moderatable) {
             await member.timeout(24 * 60 * 60 * 1000, `⏳ Account too young (${ageHours}h / required: ${minAgeDays}d)`).catch(() => { });
         }
@@ -322,13 +370,7 @@ async function handleMemberJoin(member, client) {
             .addFields(
                 { name: isEn ? "👤 Member" : "👤 Membre", value: `${member.user.tag} (\`${member.id}\`)`, inline: true },
                 { name: isEn ? "📅 Created" : "📅 Création", value: `<t:${Math.floor(member.user.createdTimestamp / 1000)}:R>`, inline: true },
-                {
-                    name: isEn ? "🛡️ Action" : "🛡️ Mesure",
-                    value: action === 'kick'
-                        ? (isEn ? 'Immediate Kick' : 'Expulsion immédiate')
-                        : (isEn ? '24h Timeout' : 'Mise en sourdine 24h'),
-                    inline: true
-                }
+                { name: isEn ? "🛡️ Action" : "🛡️ Mesure", value: appliedLabel, inline: true }
             )
             .setTimestamp();
 
@@ -353,10 +395,17 @@ async function handleMemberJoin(member, client) {
         const raidAction = config.raidAction || 'timeout';
 
         if (raidAction === 'lockdown') {
-            const res = await lockdownStore.lockGuild(guild);
-            actionTaken = res.alreadyLocked
-                ? (isEn ? "🔒 Lockdown already active" : "🔒 Confinement déjà actif")
-                : (isEn ? `🔒 Automatic emergency lockdown (${res.count} channels)` : `🔒 Confinement d'urgence automatique (${res.count} salons)`);
+            if (!lockdownStore.isLocked(guildId)) {
+                const res = await lockdownStore.lockGuild(guild);
+                actionTaken = res.alreadyLocked
+                    ? (isEn ? "🔒 Lockdown already active" : "🔒 Confinement déjà actif")
+                    : (isEn ? `🔒 Automatic emergency lockdown (${res.count} channels)` : `🔒 Confinement d'urgence automatique (${res.count} salons)`);
+            } else {
+                actionTaken = isEn ? "🔒 Lockdown already active" : "🔒 Confinement déjà actif";
+            }
+        } else if (raidAction === 'quarantine' && config.quarantineRole) {
+            await quarantineManager.quarantineMember(guild, member, 'ShieldGuard Anti-Raid', 'Mass join wave').catch(() => { });
+            actionTaken = isEn ? "Automatic Quarantine" : "Quarantaine automatique";
         } else if (raidAction === 'timeout' && member.moderatable) {
             await member.timeout(60 * 60 * 1000, "🚨 Anti-Raid: Mass join wave").catch(() => { });
             actionTaken = isEn ? "1h Timeout on incoming raiders" : "Timeout 1h des arrivants suspects";
@@ -366,28 +415,32 @@ async function handleMemberJoin(member, client) {
             blocked = true;
         }
 
-        const raidEmbed = new EmbedBuilder()
-            .setColor(0xe74c3c)
-            .setTitle(
-                night
-                    ? (isEn ? "🌙🚨 NIGHT RAID DETECTED!" : "🌙🚨 RAID NOCTURNE DÉTECTÉ !")
-                    : (isEn ? "🚨 ANTI-RAID ALERT IN PROGRESS!" : "🚨 ALERTE ANTI-RAID EN COURS !")
-            )
-            .setDescription(
-                isEn
-                    ? `**${joins.length} joins** detected in under 15 seconds on the server.`
-                    : `**${joins.length} arrivées** détectées en moins de 15 secondes sur le serveur.`
-            )
-            .addFields(
-                { name: isEn ? "👤 Latest Member" : "👤 Dernier membre", value: `${member.user.tag} (\`${member.id}\`)`, inline: true },
-                { name: isEn ? "📅 Account Created" : "📅 Création compte", value: `<t:${Math.floor(member.user.createdTimestamp / 1000)}:R>`, inline: true },
-                { name: isEn ? "🛡️ Action Taken" : "🛡️ Mesure prise", value: actionTaken, inline: true }
-            )
-            .setThumbnail(member.user.displayAvatarURL())
-            .setTimestamp()
-            .setFooter({ text: "ShieldGuard 24/7 • Anti-Raid System" });
+        const lastAlert = raidAlertCooldowns.get(guildId) || 0;
+        if (now - lastAlert >= 30000) {
+            raidAlertCooldowns.set(guildId, now);
+            const raidEmbed = new EmbedBuilder()
+                .setColor(0xe74c3c)
+                .setTitle(
+                    night
+                        ? (isEn ? "🌙🚨 NIGHT RAID DETECTED!" : "🌙🚨 RAID NOCTURNE DÉTECTÉ !")
+                        : (isEn ? "🚨 ANTI-RAID ALERT IN PROGRESS!" : "🚨 ALERTE ANTI-RAID EN COURS !")
+                )
+                .setDescription(
+                    isEn
+                        ? `**${joins.length} joins** detected in under 15 seconds on the server.`
+                        : `**${joins.length} arrivées** détectées en moins de 15 secondes sur le serveur.`
+                )
+                .addFields(
+                    { name: isEn ? "👤 Latest Member" : "👤 Dernier membre", value: `${member.user.tag} (\`${member.id}\`)`, inline: true },
+                    { name: isEn ? "📅 Account Created" : "📅 Création compte", value: `<t:${Math.floor(member.user.createdTimestamp / 1000)}:R>`, inline: true },
+                    { name: isEn ? "🛡️ Action Taken" : "🛡️ Mesure prise", value: actionTaken, inline: true }
+                )
+                .setThumbnail(member.user.displayAvatarURL())
+                .setTimestamp()
+                .setFooter({ text: "ShieldGuard 24/7 • Anti-Raid System" });
 
-        await sendSecurityLog(guild, raidEmbed, client);
+            await sendSecurityLog(guild, raidEmbed, client);
+        }
         return { blocked };
     }
 
@@ -398,10 +451,10 @@ async function handleMemberJoin(member, client) {
  * 3. ANTI-SPAM, ANTI-PUB, ANTI-PHISHING, ANTI-CAPS & AUTO-MODÉRATION
  */
 async function handleMessageSecurity(message, client) {
-    if (!message.guild || message.author.bot) return;
+    if (!message.guild || !message.author || message.author.bot) return false;
 
     const member = message.member;
-    if (!member) return;
+    if (!member) return false;
 
     const guildId = message.guild.id;
     const userId = message.author.id;
@@ -439,7 +492,7 @@ async function handleMessageSecurity(message, client) {
             .setTimestamp();
 
         await sendSecurityLog(message.guild, tokenEmbed, client);
-        return;
+        return true;
     }
 
     // ==========================================
@@ -494,11 +547,11 @@ async function handleMessageSecurity(message, client) {
                 }).catch(() => null);
                 if (alertMsg) setTimeout(() => alertMsg.delete().catch(() => { }), 6000);
             }
-            return;
+            return true;
         }
     }
 
-    if (isStaff(member)) return;
+    if (isStaff(member)) return false;
 
     // Vérification des exceptions Auto-Mod (salons / rôles autorisés)
     const bypassChannels = Array.isArray(config.automodBypassChannels) ? config.automodBypassChannels : [];
@@ -537,11 +590,39 @@ async function handleMessageSecurity(message, client) {
                     : `🚫 ${message.author}, surveille ton langage ! Les mots interdits sont automatiquement filtrés.`
             }).catch(() => null);
             if (warnMsg) setTimeout(() => warnMsg.delete().catch(() => { }), 5000);
-            return;
+            return true;
         }
     }
 
-    if (isBypassed) return;
+    if (isBypassed) return false;
+
+    // ==========================================
+    // 🧠 2.8 AUTO-MODÉRATION IA TEMPS RÉEL (PREMIUM / VIP)
+    // ==========================================
+    if (config.aiModEnabled && content && subManager.hasFeature(guildId, 'ai_mod')) {
+        const aiRes = await aiModeration.analyzeMessage(content, config.aiModSensitivity || 'medium');
+        if (aiRes.flagged) {
+            await message.delete().catch(() => {});
+            const aiAction = config.aiModAction || 'timeout';
+            if (aiAction === 'quarantine' && config.quarantineRole) {
+                await quarantineManager.quarantineMember(message.guild, member, 'ShieldGuard AI-Mod', `${aiRes.category} (${Math.round(aiRes.score * 100)}%)`).catch(() => {});
+            } else if (aiAction === 'timeout' && member.moderatable) {
+                await member.timeout(15 * 60 * 1000, `[ShieldGuard AI-Mod] ${aiRes.category}`).catch(() => {});
+            }
+            await applyAutoModSanction(
+                member,
+                isEn ? `AI Moderation: ${aiRes.category} (${Math.round(aiRes.score * 100)}%)` : `Auto-Mod IA : ${aiRes.category} (${Math.round(aiRes.score * 100)}%)`,
+                client
+            );
+            const aiWarn = await message.channel.send({
+                content: isEn
+                    ? `🧠 ${message.author}, your message was intercepted by **ShieldGuard AI Moderation** (\`${aiRes.category}\`).`
+                    : `🧠 ${message.author}, ton message a été intercepté par l'**Auto-Modération IA ShieldGuard** (\`${aiRes.category}\`).`
+            }).catch(() => null);
+            if (aiWarn) setTimeout(() => aiWarn.delete().catch(() => {}), 5000);
+            return true;
+        }
+    }
 
     // ==========================================
     // 🎣 3. ANTI-PHISHING, SCAMS & LIENS SUSPECTS
@@ -561,7 +642,7 @@ async function handleMessageSecurity(message, client) {
                 : `🚨 ${message.author}, les liens malveillants, réducteurs d'URL ou suspects sont strictement interdits.`
         }).catch(() => null);
         if (warnMsg) setTimeout(() => warnMsg.delete().catch(() => { }), 5000);
-        return;
+        return true;
     }
 
     // ==========================================
@@ -576,7 +657,7 @@ async function handleMessageSecurity(message, client) {
                 : `⚠️ ${message.author}, le texte glitché (Zalgo) est interdit sur le serveur.`
         }).catch(() => null);
         if (warnAlert) setTimeout(() => warnAlert.delete().catch(() => { }), 4000);
-        return;
+        return true;
     }
 
     // ==========================================
@@ -597,7 +678,7 @@ async function handleMessageSecurity(message, client) {
                 : `⚠️ ${message.author}, les invitations ne sont pas autorisées ici.`
         }).catch(() => null);
         if (warnMsg) setTimeout(() => warnMsg.delete().catch(() => { }), 5000);
-        return;
+        return true;
     }
 
     // ==========================================
@@ -620,7 +701,7 @@ async function handleMessageSecurity(message, client) {
                 : `🚨 ${message.author} a été sanctionné pour mention massive.`
         }).catch(() => null);
         if (alert) setTimeout(() => alert.delete().catch(() => { }), 5000);
-        return;
+        return true;
     }
 
     // ==========================================
@@ -639,7 +720,7 @@ async function handleMessageSecurity(message, client) {
                         : `⚠️ ${message.author}, évite d'écrire en MAJUSCULES abusives.`
                 }).catch(() => null);
                 if (warnAlert) setTimeout(() => warnAlert.delete().catch(() => { }), 4000);
-                return;
+                return true;
             }
         }
     }
@@ -647,11 +728,11 @@ async function handleMessageSecurity(message, client) {
     // ==========================================
     // 💬 8. ANTI-SPAM & FLOOD ADAPTATIF
     // ==========================================
-    if (config.antiSpam === false) return;
+    if (config.antiSpam === false) return false;
 
     if (spamCooldowns.has(key) && (now - spamCooldowns.get(key) < 15000)) {
         await message.delete().catch(() => { });
-        return;
+        return true;
     }
 
     if (!messageTrackers.has(key)) {
@@ -659,7 +740,7 @@ async function handleMessageSecurity(message, client) {
     }
 
     const tracker = messageTrackers.get(key);
-    if (!content) return;
+    if (!content) return false;
 
     tracker.push({ time: now, content });
     const recentMessages = tracker.filter(m => now - m.time < 7000);
@@ -686,7 +767,9 @@ async function handleMessageSecurity(message, client) {
 
         messageTrackers.delete(key);
         spamCooldowns.set(key, now);
+        return true;
     }
+    return false;
 }
 
 /**
@@ -707,7 +790,7 @@ async function handleChannelDelete(channel, client) {
         if (!entry || !entry.executor) return;
 
         const executor = entry.executor;
-        if (executor.id === guild.ownerId || executor.id === client.user.id) return;
+        if (isAntiNukeWhitelisted(guild, executor.id, client, config)) return;
 
         const key = `${guild.id}-${executor.id}`;
         const now = Date.now();
@@ -763,7 +846,7 @@ async function handleRoleDelete(role, client) {
         if (!entry || !entry.executor) return;
 
         const executor = entry.executor;
-        if (executor.id === guild.ownerId || executor.id === client.user.id) return;
+        if (isAntiNukeWhitelisted(guild, executor.id, client, config)) return;
 
         const key = `${guild.id}-${executor.id}`;
         const now = Date.now();
@@ -819,7 +902,7 @@ async function handleGuildBanAdd(ban, client) {
         if (!entry || !entry.executor) return;
 
         const executor = entry.executor;
-        if (executor.id === guild.ownerId || executor.id === client.user.id) return;
+        if (isAntiNukeWhitelisted(guild, executor.id, client, config)) return;
 
         const key = `${guild.id}-${executor.id}`;
         const now = Date.now();
@@ -861,7 +944,7 @@ async function handleGuildBanAdd(ban, client) {
  * 7. ANTI-GHOSTPING : DÉTECTION DES MENTIONS SUPPRIMÉES
  */
 async function handleMessageDelete(message, client) {
-    if (!message.guild || message.author?.bot) return;
+    if (!message.guild || !message.author || message.author.bot) return;
 
     const mentions = message.mentions?.users;
     if (!mentions || mentions.size === 0) return;
@@ -896,7 +979,7 @@ async function handleMessageDelete(message, client) {
  * 8. LOGS COMPLETS : MODIFICATIONS DE MESSAGES
  */
 async function handleMessageUpdate(oldMsg, newMsg, client) {
-    if (!newMsg.guild || newMsg.author?.bot) return;
+    if (!newMsg.guild || !newMsg.author || newMsg.author.bot) return;
     if (oldMsg.content === newMsg.content) return;
 
     // Rescanner le message modifié par mesure de sécurité

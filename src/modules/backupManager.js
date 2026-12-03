@@ -328,11 +328,44 @@ async function restoreBackup(guild, backupId, clearBefore = false) {
     return { backup, stats };
 }
 
+const lastAutoBackupAt = new Map();
+let autoBackupTimer = null;
+
+function startAutoBackupWatcher(client) {
+    if (autoBackupTimer) clearInterval(autoBackupTimer);
+    const { getConfig } = require('./guildConfig');
+    const subManager = require('./subscriptionManager');
+
+    autoBackupTimer = setInterval(async () => {
+        const now = Date.now();
+        for (const guild of client.guilds.cache.values()) {
+            try {
+                const cfg = getConfig(guild.id) || {};
+                if (!cfg.autoBackupEnabled) continue;
+                const sub = subManager.getGuildSubscription(guild.id);
+                if (!sub.plan.autoBackupMinHours || sub.plan.autoBackupMinHours <= 0) continue;
+
+                const reqHours = Math.max(sub.plan.autoBackupMinHours, Number(cfg.autoBackupHours) || sub.plan.autoBackupMinHours);
+                const intervalMs = reqHours * 60 * 60 * 1000;
+                const last = lastAutoBackupAt.get(guild.id) || 0;
+                if (now - last < intervalMs) continue;
+
+                lastAutoBackupAt.set(guild.id, now);
+                await createBackup(guild, `AutoCloud (${sub.plan.name})`, `Auto-Backup ${new Date().toISOString().slice(0, 16).replace('T', ' ')}`);
+            } catch { /* silent */ }
+        }
+    }, 15 * 60 * 1000);
+
+    if (client?._intervals) client._intervals.add(autoBackupTimer);
+    if (typeof autoBackupTimer.unref === 'function') autoBackupTimer.unref();
+}
+
 module.exports = {
     createBackup,
     listBackups,
     getBackup,
     deleteBackup,
     restoreBackup,
+    startAutoBackupWatcher,
     MAX_BACKUPS_PER_GUILD
 };

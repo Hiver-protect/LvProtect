@@ -113,7 +113,7 @@ async function guardChannelDelete(channel, client) {
 
     await new Promise(r => setTimeout(r, 700));
     const executor = await getRecentAuditExecutor(guild, AuditLogEvent.ChannelDelete, channel.id);
-    if (executor && isWhitelisted(guild, executor.id, client)) return;
+    if (!executor || isWhitelisted(guild, executor.id, client)) return;
 
     const isEn = getLanguage(guild.id) === 'en';
     const config = getConfig(guild.id) || {};
@@ -209,7 +209,7 @@ async function guardChannelUpdate(oldChannel, newChannel, client) {
             || await getRecentAuditExecutor(guild, AuditLogEvent.ChannelOverwriteDelete, newChannel.id)
             || await getRecentAuditExecutor(guild, AuditLogEvent.ChannelUpdate, newChannel.id);
     }
-    if (executor && isWhitelisted(guild, executor.id, client)) return;
+    if (!executor || isWhitelisted(guild, executor.id, client)) return;
 
     const isEn = getLanguage(guild.id) === 'en';
     markBotAction(newChannel.id);
@@ -265,7 +265,7 @@ async function guardChannelCreate(channel, client) {
     if (!guild || botGuardIds.has(channel.id) || isTempVoiceChannel(channel.id)) return;
 
     const config = getConfig(guild.id) || {};
-    if (!config.protectServer && config.antiNuke === false) return;
+    if (!config.protectServer && config.antiNuke !== true) return;
 
     await new Promise(r => setTimeout(r, 700));
     const executor = await getRecentAuditExecutor(guild, AuditLogEvent.ChannelCreate, channel.id);
@@ -332,7 +332,7 @@ async function guardRoleUpdate(oldRole, newRole, client) {
 
     await new Promise(r => setTimeout(r, 700));
     const executor = await getRecentAuditExecutor(guild, AuditLogEvent.RoleUpdate, newRole.id);
-    if (executor && isWhitelisted(guild, executor.id, client)) return;
+    if (!executor || isWhitelisted(guild, executor.id, client)) return;
 
     const isEn = getLanguage(guild.id) === 'en';
     markBotAction(newRole.id);
@@ -378,7 +378,7 @@ async function guardRoleDelete(role, client) {
 
     await new Promise(r => setTimeout(r, 700));
     const executor = await getRecentAuditExecutor(guild, AuditLogEvent.RoleDelete, role.id);
-    if (executor && isWhitelisted(guild, executor.id, client)) return;
+    if (!executor || isWhitelisted(guild, executor.id, client)) return;
 
     const isEn = getLanguage(guild.id) === 'en';
     try {
@@ -433,7 +433,7 @@ async function guardGuildUpdate(oldGuild, newGuild, client) {
 
     await new Promise(r => setTimeout(r, 700));
     const executor = await getRecentAuditExecutor(newGuild, AuditLogEvent.GuildUpdate, newGuild.id);
-    if (executor && isWhitelisted(newGuild, executor.id, client)) return;
+    if (!executor || isWhitelisted(newGuild, executor.id, client)) return;
 
     const isEn = getLanguage(newGuild.id) === 'en';
     markBotAction(newGuild.id);

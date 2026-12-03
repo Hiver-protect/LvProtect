@@ -40,9 +40,20 @@ function atomicWriteJson(filePath, data) {
     if (!fs.existsSync(dir)) {
         fs.mkdirSync(dir, { recursive: true });
     }
-    const tmpPath = `${filePath}.${process.pid}.tmp`;
-    fs.writeFileSync(tmpPath, JSON.stringify(data, null, 2), 'utf8');
-    fs.renameSync(tmpPath, filePath);
+    const serialized = JSON.stringify(data, null, 2);
+    const tmpPath = `${filePath}.${process.pid}.${Date.now()}.tmp`;
+    try {
+        fs.writeFileSync(tmpPath, serialized, 'utf8');
+        fs.renameSync(tmpPath, filePath);
+    } catch (err) {
+        // Fallback sécurisé sur Windows / OneDrive si le fichier cible est temporairement verrouillé (EPERM / EBUSY)
+        try { fs.unlinkSync(tmpPath); } catch {}
+        if (err && (err.code === 'EPERM' || err.code === 'EBUSY' || err.code === 'EACCES')) {
+            fs.writeFileSync(filePath, serialized, 'utf8');
+            return;
+        }
+        throw err;
+    }
 }
 
 function loadConfigs() {

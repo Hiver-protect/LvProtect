@@ -28,26 +28,34 @@ module.exports = {
         )
         .addSubcommand(sub =>
             sub.setName('playlist')
-                .setDescription('Lancer une playlist automatique 24/7 (Lo-Fi, Rap, Gaming, Electro, Pop, Night).')
-                .setDescriptionLocalizations({ 'en-US': 'Start an auto 24/7 playlist (Lo-Fi, Rap, Gaming, Electro, Pop, Night).', 'en-GB': 'Start an auto 24/7 playlist (Lo-Fi, Rap, Gaming, Electro, Pop, Night).' })
+                .setDescription('Lancer une playlist Master 100% vraies musiques YouTube/Spotify ou Radio 24/7.')
+                .setDescriptionLocalizations({ 'en-US': 'Start a 100% real YouTube/Spotify Master Playlist or 24/7 Radio.', 'en-GB': 'Start a 100% real YouTube/Spotify Master Playlist or 24/7 Radio.' })
                 .addStringOption(opt =>
                     opt.setName('style')
-                        .setDescription('Style de playlist 24/7')
-                        .setDescriptionLocalizations({ 'en-US': '24/7 playlist style', 'en-GB': '24/7 playlist style' })
+                        .setDescription('Playlist Master (300 vrais hits) ou Radio Live 24/7')
+                        .setDescriptionLocalizations({ 'en-US': 'Master Playlist (300 real hits) or 24/7 Live Radio', 'en-GB': 'Master Playlist (300 real hits) or 24/7 Live Radio' })
                         .setRequired(true)
                         .addChoices(
-                            { name: '🎧 Lo-Fi Chill 24/7', value: 'lofi' },
-                            { name: '🔥 Rap & Hip-Hop 24/7', value: 'rap' },
-                            { name: '🎮 Gaming & Bass 24/7', value: 'gaming' },
-                            { name: '⚡ Electro & Dance 24/7', value: 'synthwave' },
-                            { name: '🌟 Top Hits & Pop 24/7', value: 'pop' },
-                            { name: '🌙 Night & Relax 24/7', value: 'night' },
-                            { name: '🆕 Nouveautés & New Music', value: 'newmusic' },
-                            { name: '🤠 Country Hits 24/7', value: 'country' },
-                            { name: '🎸 Rock & Classics 24/7', value: 'rock' },
-                            { name: '📻 NRJ Hits Live', value: 'nrj' },
-                            { name: '📻 Skyrock Rap FR', value: 'skyrock' },
-                            { name: '📻 Fun Radio Electro', value: 'funradio' }
+                            { name: '🍁 Québec Hits & Classiques (20 titres)', value: 'pl_qc_hits' },
+                            { name: '🤠 Country Hits & Classiques (20 titres)', value: 'pl_country' },
+                            { name: '🔥 Rap US & Trap Bangers (20 titres)', value: 'pl_rap_us' },
+                            { name: '🇫🇷 Rap Français Top Hits (20 titres)', value: 'pl_rap_fr' },
+                            { name: '🎉 Pop & Spotify Top Global (20 titres)', value: 'pl_pop_hits' },
+                            { name: '⚡ Électro, EDM & Gaming (20 titres)', value: 'pl_electro_phonk' },
+                            { name: '🎸 Rock & Métal Légendes (20 titres)', value: 'pl_rock_metal' },
+                            { name: '🇫🇷 Variété & Classiques FR (20 titres)', value: 'pl_variete_fr' },
+                            { name: '💃 Latino, Reggaeton & Afro (20 titres)', value: 'pl_latino_afro' },
+                            { name: '🎧 Chill, R&B & Late Night (20 titres)', value: 'pl_chill_rnb' },
+                            { name: '📼 Rétro 80s / 90s / 2000s (20 titres)', value: 'pl_retro' },
+                            { name: '🏋️ Workout & Motivation (20 titres)', value: 'pl_workout' },
+                            { name: '🌴 Deep House & Summer Club (20 titres)', value: 'pl_house_summer' },
+                            { name: '🎮 Anime, Films & Gaming OST (20 titres)', value: 'pl_anime_gaming' },
+                            { name: '☕ Lo-Fi, Acoustique & Focus (20 titres)', value: 'pl_lofi_study' },
+                            { name: '📻 Lo-Fi & Jazz Live 24/7', value: 'lofi' },
+                            { name: '📻 NRJ Hits Live 24/7', value: 'radio_nrj' },
+                            { name: '📻 Skyrock Rap FR Live', value: 'radio_skyrock' },
+                            { name: '📻 CHOI 98.1 Radio X Québec', value: 'radio_qc_choi' },
+                            { name: '📻 181.fm Kickin\' Country Live', value: 'radio_country_kick' }
                         )
                 )
         )
@@ -93,26 +101,35 @@ module.exports = {
         const voiceChannel = interaction.member?.voice?.channel || null;
 
         if (sub === 'play') {
+            await interaction.deferReply();
             const query = interaction.options.getString('query', true);
-            const { track } = await musicManager.enqueueOrPlay(interaction.guild, voiceChannel, query, interaction.user.username);
+            const { track, importedCount } = await musicManager.enqueueOrPlay(interaction.guild, voiceChannel, query, interaction.user.username);
+            const extra = importedCount > 1
+                ? (isEn ? `\n📋 **${importedCount} tracks** imported from playlist!` : `\n📋 **${importedCount} titres** importés depuis la playlist !`)
+                : '';
             const embed = new EmbedBuilder()
                 .setColor(0xED4245)
                 .setTitle(`🎵 ${track.title}`)
-                .setDescription(isEn ? `Source: **${track.source}** • Synced live with Web Dashboard.` : `Source : **${track.source}** • Synchronisé en direct avec le Dashboard Web.`)
+                .setDescription((isEn ? `Source: **${track.source}** • 48kHz 1.0x • Synced live with Web Dashboard.` : `Source : **${track.source}** • 48kHz 1.0x • Synchronisé en direct avec le Dashboard Web.`) + extra)
                 .setFooter({ text: `Demandé par ${interaction.user.username}` })
                 .setTimestamp();
-            return interaction.reply({ embeds: [embed] });
+            if (track.artwork) embed.setThumbnail(track.artwork);
+            return interaction.editReply({ embeds: [embed] });
         }
 
         if (sub === 'playlist') {
+            await interaction.deferReply();
             const style = interaction.options.getString('style', true);
             const { playlist } = await musicManager.startAutoPlaylist(interaction.guild, voiceChannel, style, interaction.user.username);
+            const countTxt = Array.isArray(playlist.tracks) && playlist.tracks.length
+                ? (isEn ? ` (**${playlist.tracks.length} real hits**)` : ` (**${playlist.tracks.length} vrais hits**)`)
+                : '';
             const embed = new EmbedBuilder()
                 .setColor(0x2ECC71)
                 .setTitle(`${playlist.name}`)
-                .setDescription(isEn ? `Auto-Playlist **${playlist.genre}** playing in **24/7 mode**!` : `Playlist automatique **${playlist.genre}** lancée en **mode 24/7** !`)
+                .setDescription(isEn ? `Master Playlist **${playlist.genre}**${countTxt} playing in **24/7 mode** (48kHz 1.0x)!` : `Playlist Master **${playlist.genre}**${countTxt} lancée en **mode 24/7** (48kHz 1.0x) !`)
                 .setTimestamp();
-            return interaction.reply({ embeds: [embed] });
+            return interaction.editReply({ embeds: [embed] });
         }
 
         if (sub === 'pause') {

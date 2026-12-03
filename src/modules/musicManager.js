@@ -526,17 +526,191 @@ async function resolveSoundCloudFullTrack(searchTerm, requestedBy = 'Playlist') 
 const AUDIO_FILTERS = {
     normal: null,
     bassboost: 'bass=g=8,dynaudnorm=f=200',
+    studio: 'equalizer=f=60:t=h:w=100:g=4,equalizer=f=1000:t=h:w=200:g=2,equalizer=f=8000:t=h:w=2000:g=3,dynaudnorm=f=180',
+    warm: 'bass=g=4,treble=g=-2,dynaudnorm=f=220',
     '8d': 'apulsator=hz=0.125',
     nightcore: 'asetrate=48000*1.2,aresample=48000',
     vaporwave: 'asetrate=48000*0.85,aresample=48000'
 };
 
 function buildFfmpegArgs(state) {
-    const args = ['-loglevel', 'error', '-i', 'pipe:0', '-vn'];
+    const args = [
+        '-loglevel', 'error',
+        '-fflags', '+discardcorrupt+genpts',
+        '-i', 'pipe:0',
+        '-vn'
+    ];
     const af = AUDIO_FILTERS[state?.audioFilter || 'normal'];
-    if (af) args.push('-af', af);
+    // Resampling 48kHz synchrone garanti (anti-accélération, anti-pitch drift sur flux 44.1kHz/Opus/AAC/HLS)
+    const filterChain = af ? `${af},aresample=48000:async=1:first_pts=0` : 'aresample=48000:async=1:first_pts=0';
+    args.push('-af', filterChain);
     args.push('-f', 's16le', '-ar', '48000', '-ac', '2', 'pipe:1');
     return args;
+}
+
+const BAD_VERSION_RE = /\b(sped\s*up|speed\s*up|nightcore|slowed|reverb|8d\s*audio|remix|bootleg|cover|karaoke|instrumental|chipmunk|bass\s*boost|1\s*hour|10\s*hours|looped|tiktok\s*version)\b/i;
+
+function runYtDlpJson(args, timeoutMs = 15000) {
+    return new Promise(async (resolve) => {
+        const bin = await ensureYtDlpBinary();
+        if (!bin) return resolve([]);
+        const cookiesFile = path.join(process.cwd(), 'data', 'youtube_cookies.txt');
+        const fullArgs = fs.existsSync(cookiesFile) ? ['--cookies', cookiesFile, ...args] : [...args];
+        const tmpDir = path.join(process.cwd(), 'data', 'tmp');
+        if (!fs.existsSync(tmpDir)) fs.mkdirSync(tmpDir, { recursive: true });
+        const proc = spawn(bin, fullArgs, {
+            stdio: ['ignore', 'pipe', 'pipe'],
+            env: { ...process.env, TMPDIR: tmpDir, TEMP: tmpDir, TMP: tmpDir }
+        });
+        let out = '';
+        proc.stdout.on('data', d => { out += d.toString(); });
+        const timer = setTimeout(() => {
+            try { proc.kill('SIGKILL'); } catch {}
+            resolve([]);
+        }, timeoutMs);
+        proc.on('close', () => {
+            clearTimeout(timer);
+            const items = [];
+            for (const line of out.split(/\r?\n/)) {
+                const t = line.trim();
+                if (!t || !t.startsWith('{')) continue;
+                try { items.push(JSON.parse(t)); } catch {}
+            }
+            resolve(items);
+        });
+        proc.on('error', () => {
+            clearTimeout(timer);
+            resolve([]);
+        });
+    });
+}
+
+/**
+ * Résout la VRAIE piste officielle YouTube (complète, vitesse normale 1.0x, zéro sped-up / nightcore / remix / short)
+ */
+async function resolveYouTubeOfficialMeta(searchTerm) {
+    const clean = String(searchTerm || '').trim();
+    if (!clean) return null;
+    const userAskedSpecial = BAD_VERSION_RE.test(clean);
+    const items = await runYtDlpJson([
+        '--flat-playlist',
+        '--dump-json',
+        '--no-warnings',
+        '--quiet',
+        `ytsearch5:${clean} official audio`
+    ], 14000);
+    if (!items.length) return null;
+
+    const scored = items
+        .filter(it => it && (it.id || it.url))
+        .map(it => {
+            const title = String(it.title || '');
+            const channel = String(it.channel || it.uploader || '');
+            const dur = Number(it.duration) || 0;
+            let score = 0;
+            if (!userAskedSpecial && BAD_VERSION_RE.test(title)) score -= 100;
+            if (dur > 0 && dur < 50) score -= 80; // évite les Shorts / extraits
+            if (dur > 720) score -= 40; // évite les compilations 1h
+            if (dur >= 90 && dur <= 480) score += 20;
+            if (/-\s*topic$/i.test(channel) || /vevo/i.test(channel)) score += 35;
+            if (/official\s*(audio|video|music)/i.test(title)) score += 20;
+            if (/lyric/i.test(title)) score += 5;
+            return { it, score };
+        })
+        .sort((a, b) => b.score - a.score);
+
+    const best = scored[0]?.it;
+    if (!best) return null;
+    const ytId = best.id;
+    const ytUrl = best.webpage_url || (ytId ? `https://www.youtube.com/watch?v=${ytId}` : best.url);
+    const thumb = best.thumbnail || (Array.isArray(best.thumbnails) && best.thumbnails.length ? best.thumbnails[best.thumbnails.length - 1].url : (ytId ? `https://i.ytimg.com/vi/${ytId}/hqdefault.jpg` : null));
+    return {
+        title: String(best.title || clean).slice(0, 110),
+        ytUrl,
+        durationSec: Number(best.duration) || 0,
+        artwork: thumb
+    };
+}
+
+/**
+ * Extrait les vraies pistes d'une URL Spotify (track, playlist ou album) via la page embed officielle Spotify
+ */
+async function resolveSpotifyTracksFromUrl(url) {
+    try {
+        const m = String(url).match(/open\.spotify\.com\/(?:intl-[a-z-]+\/)?(track|playlist|album)\/([a-zA-Z0-9]+)/i);
+        if (!m) return null;
+        const kind = m[1].toLowerCase();
+        const id = m[2];
+        const embedUrl = `https://open.spotify.com/embed/${kind}/${id}`;
+        const res = await fetch(embedUrl, {
+            headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36' }
+        });
+        if (!res.ok) return null;
+        const html = await res.text();
+        const nextMatch = html.match(/<script id="__NEXT_DATA__" type="application\/json">([\s\S]*?)<\/script>/);
+        if (!nextMatch) return null;
+        const nextData = JSON.parse(nextMatch[1]);
+        const entity = nextData?.props?.pageProps?.state?.data?.entity;
+        if (!entity) return null;
+
+        if (kind === 'track') {
+            const artists = Array.isArray(entity.artists) ? entity.artists.map(a => a.name).filter(Boolean).join(', ') : '';
+            const q = artists ? `${artists} - ${entity.name || entity.title}` : (entity.name || entity.title);
+            const cover = entity.visualIdentity?.image?.[0]?.url || entity.coverArt?.sources?.[0]?.url || null;
+            return {
+                kind: 'track',
+                name: q,
+                tracks: [{ query: q, title: q, durationSec: Math.round((entity.duration || 0) / 1000), artwork: cover }]
+            };
+        }
+
+        const list = Array.isArray(entity.trackList) ? entity.trackList : [];
+        const tracks = list.slice(0, 50).map(tr => {
+            const artist = String(tr.subtitle || '').replace(/\u00A0/g, ' ').trim();
+            const title = String(tr.title || '').trim();
+            const q = artist ? `${artist} - ${title}` : title;
+            return {
+                query: q,
+                title: q,
+                durationSec: Math.round((tr.duration || 0) / 1000),
+                artwork: null
+            };
+        }).filter(t => t.title);
+
+        return {
+            kind,
+            name: entity.name || entity.title || 'Spotify Playlist',
+            tracks
+        };
+    } catch {
+        return null;
+    }
+}
+
+/**
+ * Extrait toutes les pistes d'une playlist YouTube complète (jusqu'à 50 titres)
+ */
+async function resolveYouTubePlaylist(url) {
+    const items = await runYtDlpJson([
+        '--flat-playlist',
+        '--dump-json',
+        '--no-warnings',
+        '--quiet',
+        '--playlist-end', '50',
+        url
+    ], 18000);
+    if (!items.length) return [];
+    return items
+        .filter(it => it && (it.id || it.url) && it.title && !/^\[(?:Private|Deleted) video\]$/i.test(it.title))
+        .map(it => ({
+            id: `ytpl_${it.id}_${Date.now()}`,
+            title: String(it.title).slice(0, 110),
+            source: 'YouTube Playlist HD',
+            ytUrl: it.webpage_url || `https://www.youtube.com/watch?v=${it.id}`,
+            lazyQuery: it.title,
+            durationSec: Number(it.duration) || 0,
+            artwork: it.thumbnail || (it.id ? `https://i.ytimg.com/vi/${it.id}/hqdefault.jpg` : null)
+        }));
 }
 
 function cleanupAudioPipeline(state) {
@@ -799,6 +973,8 @@ async function playTrackInternal(state, track, expectedToken = null) {
     }
     state.current = track;
     state.paused = false;
+    state.pausedAt = null;
+    state.pausedTotalMs = 0;
     state.lastPlayAt = Date.now();
 
     // Résolution paresseuse (pour les playlists YouTube/Spotify & Playlists Custom)
@@ -811,6 +987,7 @@ async function playTrackInternal(state, track, expectedToken = null) {
             track.ytUrl = resolved.ytUrl || null;
             track.ytSearch = resolved.ytSearch || null;
             track.streamUrl = resolved.streamUrl || null;
+            if (resolved.durationSec) track.durationSec = resolved.durationSec;
             if (resolved.artwork) track.artwork = resolved.artwork;
         } catch (e) {
             console.warn(`[MUSIC] Résolution impossible pour "${track.lazyQuery}":`, e.message);
@@ -818,10 +995,22 @@ async function playTrackInternal(state, track, expectedToken = null) {
     }
     if (token !== state.playToken) return;
 
-    // Moteur 1 (YouTube HD via yt-dlp) — sauté instantanément si l'IP VPS est limitée sans cookies (zéro lag & zéro spam disque)
+    // Moteur 1 (YouTube HD officiel via yt-dlp) — choisit TOUJOURS la vraie version officielle 1.0x (jamais sped-up / nightcore / short)
     const ytAllowed = hasYoutubeCookies() || Date.now() >= _ytBlockedUntil;
     if ((track.ytUrl || track.ytSearch) && ytAllowed) {
-        const target = track.ytUrl || `ytsearch1:${track.ytSearch}`;
+        let target = track.ytUrl;
+        if (!target && track.ytSearch) {
+            const meta = await resolveYouTubeOfficialMeta(track.lazyQuery || track.ytSearch.replace(/\s+official audio$/i, ''));
+            if (token !== state.playToken) return;
+            if (meta?.ytUrl) {
+                target = meta.ytUrl;
+                track.ytUrl = meta.ytUrl;
+                if (meta.durationSec) track.durationSec = meta.durationSec;
+                if (meta.artwork && !track.artwork) track.artwork = meta.artwork;
+            } else {
+                target = `ytsearch1:${track.ytSearch}`;
+            }
+        }
         try {
             const resource = await spawnYtDlpPcmResource(state, target, token);
             if (token !== state.playToken) { cleanupAudioPipeline(state); return; }
@@ -831,7 +1020,8 @@ async function playTrackInternal(state, track, expectedToken = null) {
             state.lastPlayAt = Date.now();
             state.lastAudioError = null;
             state.player.play(resource);
-            console.log(`[MUSIC] ▶️ VRAIE Musique Officielle YouTube (yt-dlp 48kHz) (${state.guildId}): ${track.title}`);
+            if (state.guild) syncVoicePanel(state.guild).catch(() => {});
+            console.log(`[MUSIC] ▶️ VRAIE Musique Officielle YouTube (yt-dlp 48kHz 1.0x) (${state.guildId}): ${track.title}`);
             return;
         } catch (e) {
             const errMsg = String(e.message || 'yt-dlp error');
@@ -952,39 +1142,64 @@ async function resolvePlayableTrack(query, requestedBy) {
 
     let searchTerm = cleanQ;
     let sourceLabel = src;
+    let spArtwork = null;
+    let spDuration = 0;
     if (/spotify\.com/i.test(cleanQ)) {
-        const spTitle = await resolveSpotifyTitle(cleanQ);
-        if (spTitle) searchTerm = spTitle;
+        const spResolved = await resolveSpotifyTracksFromUrl(cleanQ);
+        if (spResolved?.tracks?.[0]) {
+            searchTerm = spResolved.tracks[0].query;
+            spArtwork = spResolved.tracks[0].artwork || null;
+            spDuration = spResolved.tracks[0].durationSec || 0;
+        } else {
+            const spTitle = await resolveSpotifyTitle(cleanQ);
+            if (spTitle) searchTerm = spTitle;
+        }
         sourceLabel = 'Spotify → YouTube HD';
     }
 
     if (/^(https?:\/\/)?(www\.|m\.)?(youtube\.com\/watch\?v=|youtu\.be\/)/i.test(searchTerm)) {
+        const ytIdMatch = searchTerm.match(/(?:v=|youtu\.be\/)([a-zA-Z0-9_-]{11})/);
+        const ytId = ytIdMatch ? ytIdMatch[1] : null;
         return {
             id: `yt_${Date.now()}`,
             title: searchTerm.slice(0, 100),
             source: 'YouTube HD',
             ytUrl: searchTerm,
             lazyQuery: searchTerm,
+            artwork: ytId ? `https://i.ytimg.com/vi/${ytId}/hqdefault.jpg` : null,
             requestedBy: String(requestedBy || 'Admin').slice(0, 32),
             addedAt: Date.now()
         };
     }
 
-    // Retourne directement une recherche YouTube officielle pour yt-dlp (100% vraie chanson complète, 0 bootleg)
-    // Enrichit aussi avec la pochette d'album Deezer en non-bloquant si disponible !
-    let artwork = null;
-    try {
-        const dzMeta = await resolveDeezerTrack(searchTerm, requestedBy);
-        if (dzMeta?.artwork) artwork = dzMeta.artwork;
-    } catch { }
+    // Résout la vraie piste officielle YouTube + pochette & durée exacte (zéro sped-up / nightcore)
+    let artwork = spArtwork;
+    let durationSec = spDuration;
+    let ytUrl = null;
+    if (hasYoutubeCookies() || Date.now() >= _ytBlockedUntil) {
+        const ytMeta = await resolveYouTubeOfficialMeta(searchTerm);
+        if (ytMeta?.ytUrl) {
+            ytUrl = ytMeta.ytUrl;
+            if (!artwork && ytMeta.artwork) artwork = ytMeta.artwork;
+            if (!durationSec && ytMeta.durationSec) durationSec = ytMeta.durationSec;
+        }
+    }
+    if (!artwork) {
+        try {
+            const dzMeta = await resolveDeezerTrack(searchTerm, requestedBy);
+            if (dzMeta?.artwork) artwork = dzMeta.artwork;
+        } catch { }
+    }
 
     return {
         id: `yt_${Date.now()}`,
         title: searchTerm.slice(0, 110),
         source: sourceLabel === 'Auto-Search' ? 'YouTube HD' : sourceLabel,
+        ytUrl,
         ytSearch: `${searchTerm} official audio`,
         lazyQuery: searchTerm,
         artwork,
+        durationSec,
         requestedBy: String(requestedBy || 'Admin').slice(0, 32),
         addedAt: Date.now()
     };
@@ -998,7 +1213,55 @@ async function enqueueOrPlay(guild, voiceChannel, query, requestedBy = 'Admin') 
     }
     if (!state.connection) throw new Error('Rejoignez un salon vocal ou utilisez /join d\'abord.');
 
-    const track = await resolvePlayableTrack(query, requestedBy);
+    const cleanQ = String(query || '').trim();
+    const isSpotifyList = /open\.spotify\.com\/(?:intl-[a-z-]+\/)?(playlist|album)\//i.test(cleanQ);
+    const isYoutubeList = /(?:youtube\.com\/playlist\?list=|[?&]list=)/i.test(cleanQ) && /youtube\.com|youtu\.be/i.test(cleanQ);
+
+    // Import complet d'une Playlist / Album Spotify OU Playlist YouTube en temps réel (jusqu'à 50 titres)
+    if (isSpotifyList || isYoutubeList) {
+        let imported = [];
+        if (isSpotifyList) {
+            const sp = await resolveSpotifyTracksFromUrl(cleanQ);
+            if (sp?.tracks?.length) {
+                imported = sp.tracks.map((t, idx) => ({
+                    id: `sppl_${idx}_${Date.now()}`,
+                    title: t.title,
+                    source: 'Spotify → YouTube HD',
+                    lazyQuery: t.query,
+                    durationSec: t.durationSec || 0,
+                    artwork: t.artwork || null,
+                    requestedBy: `${requestedBy} • ${sp.name}`.slice(0, 48),
+                    addedAt: Date.now()
+                }));
+            }
+        } else if (isYoutubeList) {
+            const ytList = await resolveYouTubePlaylist(cleanQ);
+            imported = ytList.map(t => ({
+                ...t,
+                requestedBy: String(requestedBy || 'Admin').slice(0, 32),
+                addedAt: Date.now()
+            }));
+        }
+
+        if (imported.length > 0) {
+            const first = imported[0];
+            const rest = imported.slice(1);
+            if (!state.current) {
+                state.playToken = (state.playToken || 0) + 1;
+                state.queueLoop = false;
+                state.loop = false;
+                state.activePlaylistId = null;
+                state.queue.push(...rest);
+                await playTrackInternal(state, first, state.playToken);
+            } else {
+                state.queue.push(...imported);
+            }
+            syncVoicePanel(guild).catch(() => {});
+            return { track: first, importedCount: imported.length, state: getState(guild.id) };
+        }
+    }
+
+    const track = await resolvePlayableTrack(cleanQ, requestedBy);
 
     if (!state.current) {
         state.playToken = (state.playToken || 0) + 1;
@@ -1219,7 +1482,10 @@ function skip(guildId) {
     if (!state) return getState(guildId);
     cleanupAudioPipeline(state);
     state.fastFails = 0;
-    state.loop = false;
+    state.paused = false;
+    state.pausedAt = null;
+    state.pausedTotalMs = 0;
+    state.lastPlayAt = 0;
     state.switching = false;
     state.player.stop(true);
     return getState(guildId);
@@ -1236,17 +1502,20 @@ function stop(guildId) {
     state.current = null;
     state.activePlaylistId = null;
     state.paused = false;
+    state.pausedAt = null;
+    state.pausedTotalMs = 0;
     state.loop = false;
     state.queueLoop = false;
     state.player.stop(true);
-    state.switching = false;
+    setTimeout(() => { state.switching = false; }, 150);
     if (state.guild) syncVoicePanel(state.guild).catch(() => {});
     return getState(guildId);
 }
 
 function setVolume(guildId, percent) {
     const state = getOrCreateSession(guildId);
-    const v = Math.min(150, Math.max(0, Number(percent) || 80));
+    const parsed = Number(percent);
+    const v = Number.isFinite(parsed) ? Math.min(150, Math.max(0, Math.round(parsed))) : 80;
     state.volume = v;
     if (state.resource?.volume) {
         try { state.resource.volume.setVolume(v / 100); } catch { }
@@ -1258,6 +1527,7 @@ function setVolume(guildId, percent) {
 function toggle247(guildId) {
     const state = getOrCreateSession(guildId);
     state.mode247 = !state.mode247;
+    save247Entry(guildId, state.mode247 && state.channelId ? { channelId: state.channelId, track: state.current || null } : null);
     if (state.guild) syncVoicePanel(state.guild).catch(() => {});
     return getState(guildId);
 }
@@ -1272,6 +1542,7 @@ function leave(guildId) {
     state.queue = [];
     state.current = null;
     state.paused = false;
+    state.panelMsg = null;
     try { state.player.stop(true); } catch { }
     if (state.connection) {
         try { state.connection.destroy(); } catch { }
@@ -1280,6 +1551,7 @@ function leave(guildId) {
     state.channelId = null;
     state.channelName = null;
     save247Entry(guildId, null);
+    sessions.delete(guildId);
     return getState(guildId);
 }
 

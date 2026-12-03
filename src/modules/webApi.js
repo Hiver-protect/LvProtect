@@ -8,7 +8,7 @@ const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
-const { ChannelType, PermissionsBitField, PermissionFlagsBits, EmbedBuilder } = require('discord.js');
+const { ChannelType, PermissionsBitField, PermissionFlagsBits, EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle } = require('discord.js');
 
 const DANGEROUS_PERMISSIONS = [
     PermissionFlagsBits.Administrator,
@@ -44,6 +44,13 @@ const lockdownStore = require('./lockdownStore');
 const musicManager = require('./musicManager');
 const warnStore = require('./warnStore');
 const giveawayManager = require('./giveawayManager');
+const verificationEngine = require('./verificationEngine');
+const suggestManager = require('./suggestManager');
+const birthdayManager = require('./birthdayManager');
+const ticketManager = require('./ticketManager');
+const pollManager = require('./pollManager');
+const subManager = require('./subscriptionManager');
+const globalBanlist = require('./globalBanlist');
 const { getLanguage, setLanguage } = require('./i18n');
 
 const PROFILES_PATH = path.join(process.cwd(), 'data', 'web_profiles.json');
@@ -55,10 +62,76 @@ let sseInterval = null;
 const sseClients = new Set();
 const sessions = new Map();
 const oauthStates = new Map();
+const rateLimitBuckets = new Map();
 let profilesCache = null;
 
 const SESSION_SECRET = process.env.SESSION_SECRET
     || crypto.createHash('sha256').update(process.env.DISCORD_TOKEN || 'shieldguard-web-secret').digest('hex');
+
+function safeCompare(a, b) {
+    if (typeof a !== 'string' || typeof b !== 'string') return false;
+    const bufA = Buffer.from(a, 'utf8');
+    const bufB = Buffer.from(b, 'utf8');
+    if (bufA.length !== bufB.length) return false;
+    return crypto.timingSafeEqual(bufA, bufB);
+}
+
+function checkRateLimit(key, maxRequests = 60, windowMs = 60 * 1000) {
+    const now = Date.now();
+    let bucket = rateLimitBuckets.get(key);
+    if (!bucket || now - bucket.start >= windowMs) {
+        bucket = { start: now, count: 0 };
+        rateLimitBuckets.set(key, bucket);
+    }
+    bucket.count += 1;
+    return bucket.count <= maxRequests;
+}
+
+function getClientIp(req) {
+    const fwd = req.headers['x-forwarded-for'];
+    if (typeof fwd === 'string' && fwd.trim()) return fwd.split(',')[0].trim();
+    return req.socket?.remoteAddress || 'unknown';
+}
+
+function isAllowedOrigin(origin, req) {
+    if (!origin) return false;
+    try {
+        const parsed = new URL(origin);
+        if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return false;
+        const host = (req?.headers?.host || '').toLowerCase();
+        if (host && parsed.host.toLowerCase() === host) return true;
+        const h = parsed.hostname.toLowerCase();
+        if (h === 'localhost' || h === '127.0.0.1' || h === '::1') return true;
+        if (h.endsWith('.github.io') || h.endsWith('.onrender.com')) return true;
+        const extra = (process.env.ALLOWED_ORIGINS || process.env.WEB_URL || '')
+            .split(',')
+            .map(s => s.trim())
+            .filter(Boolean);
+        for (const item of extra) {
+            try {
+                if (new URL(item).origin === parsed.origin) return true;
+            } catch {}
+        }
+        return false;
+    } catch {
+        return false;
+    }
+}
+
+// Nettoyage périodique des sessions, états OAuth et buckets rate-limit
+const webCleanupTimer = setInterval(() => {
+    const now = Date.now();
+    for (const [sid, s] of sessions.entries()) {
+        if (now > s.expiresAt) sessions.delete(sid);
+    }
+    for (const [st, v] of oauthStates.entries()) {
+        if (now - v.createdAt > 10 * 60 * 1000) oauthStates.delete(st);
+    }
+    for (const [k, b] of rateLimitBuckets.entries()) {
+        if (now - b.start > 120 * 1000) rateLimitBuckets.delete(k);
+    }
+}, 10 * 60 * 1000);
+if (typeof webCleanupTimer.unref === 'function') webCleanupTimer.unref();
 
 const log = (m) => console.log(`\x1b[36m[WEB-API]\x1b[0m ${m}`);
 
@@ -153,7 +226,7 @@ function getSessionFromReq(req) {
 
     const [sid, sig] = token.split('.');
     const expected = crypto.createHmac('sha256', SESSION_SECRET).update(sid).digest('hex').slice(0, 24);
-    if (sig !== expected) return null;
+    if (!safeCompare(sig, expected)) return null;
 
     const sess = sessions.get(sid);
     if (!sess) return null;
@@ -233,6 +306,11 @@ function buildStatsPayload(client) {
         inviteUrl: getInviteUrl(client),
         supportUrl: SUPPORT_URL,
         oauthConfigured: Boolean((process.env.DISCORD_CLIENT_ID || client?.user?.id) && process.env.DISCORD_CLIENT_SECRET),
+        billing: {
+            stripePremiumUrl: (process.env.STRIPE_PREMIUM_URL || '').trim() || null,
+            stripeVipUrl: (process.env.STRIPE_VIP_URL || '').trim() || null,
+            plans: subManager.PLANS
+        },
         timestamp: Date.now()
     };
 }
@@ -472,6 +550,55 @@ function buildGuildDashboardPayload(guild, client) {
         quarantine: quarantined,
         backups: backups.slice(0, 10),
         giveaways: typeof giveawayManager.listGuildGiveaways === 'function' ? giveawayManager.listGuildGiveaways(guild.id).slice(0, 12) : [],
+        verification: verificationEngine.getConfigSync(guild.id),
+        suggestions: typeof suggestManager.listGuildSuggestions === 'function' ? suggestManager.listGuildSuggestions(guild.id).slice(0, 20) : [],
+        birthdays: typeof birthdayManager.getUpcomingBirthdays === 'function'
+            ? birthdayManager.getUpcomingBirthdays(guild.id, 10).map(b => {
+                const m = guild.members.cache.get(b.userId);
+                return { ...b, username: m?.user?.globalName || m?.user?.username || `Membre ${b.userId.slice(-4)}` };
+            })
+            : [],
+        openTickets: Array.from(guild.channels.cache.values())
+            .filter(ch => ticketManager.isTicketChannel(ch))
+            .map(ch => ({
+                id: ch.id,
+                name: ch.name,
+                ownerId: ticketManager.extractOwnerId(ch),
+                claimedBy: (ch.topic?.match(/Claimed:(\d{17,20})/) || [])[1] || null,
+                locked: Boolean(ch.topic?.includes('Locked:true')),
+                createdAt: ch.createdTimestamp
+            }))
+            .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0))
+            .slice(0, 25),
+        serverGuard: {
+            enabled: Boolean(gConf.protectServer),
+            whitelist: Array.isArray(gConf.protectWhitelist) ? gConf.protectWhitelist : [],
+            protectedChannels: Array.isArray(gConf.protectedChannels) ? gConf.protectedChannels : [],
+            protectedCategories: Array.isArray(gConf.protectedCategories) ? gConf.protectedCategories : []
+        },
+        subscription: subManager.getGuildSubscription(guild.id),
+        premiumConfig: {
+            aiModEnabled: Boolean(gConf.aiModEnabled),
+            aiModSensitivity: gConf.aiModSensitivity || 'medium',
+            aiModAction: gConf.aiModAction || 'timeout',
+            autoBackupEnabled: Boolean(gConf.autoBackupEnabled),
+            autoBackupHours: Number(gConf.autoBackupHours) || 6,
+            htmlTranscripts: tConf.htmlTranscripts !== false,
+            globalBanlistEnabled: Boolean(gConf.globalBanlistEnabled),
+            globalBanlist: globalBanlist.listGlobalBans(20),
+            customBotName: gConf.customBotName || '',
+            customBotColor: gConf.customBotColor || '#ED4245',
+            customBotFooter: gConf.customBotFooter || '',
+            privateApiEnabled: Boolean(gConf.privateApiEnabled),
+            privateApiKey: gConf.privateApiKey || '',
+            savedTranscripts: (() => {
+                try {
+                    const dir = path.join(process.cwd(), 'data', 'transcripts', guild.id);
+                    if (!fs.existsSync(dir)) return [];
+                    return fs.readdirSync(dir).filter(f => f.endsWith('.html')).sort().reverse().slice(0, 15);
+                } catch { return []; }
+            })()
+        },
         topInvites,
         topLevels,
         resources: {
@@ -514,7 +641,7 @@ function logActivity(guildId, entry) {
 }
 
 const SECTION_LABELS = {
-    security: 'Sécurité', automod: 'Auto-Mod', tickets: 'Tickets Pro', 'voice-logs': 'Vocaux & Logs',
+    security: 'Sécurité', automod: 'Auto-Mod', verification: 'Vérification Captcha', premium: 'Premium & VIP Elite', tickets: 'Tickets Pro', 'voice-logs': 'Vocaux & Logs',
     welcome: 'Bienvenue & Rôles', community: 'Communauté', economy: 'Économie & Boutique',
     levels: 'Niveaux & XP Vocal', actions: 'Action rapide'
 };
@@ -546,18 +673,16 @@ async function applyGuildPatch(guild, section, body, client, actor = null) {
         if (channel && channel.isTextBased() && channel.guildId === guildId) {
             const question = String(body.question || '').trim().slice(0, 250);
             const options = (Array.isArray(body.options) ? body.options : []).map(o => String(o || '').trim().slice(0, 100)).filter(Boolean).slice(0, 4);
+            const durationMins = Number(body.minutes) > 0 ? Math.min(10080, Number(body.minutes)) : null;
             if (question && options.length >= 2) {
-                const nums = ['1️⃣', '2️⃣', '3️⃣', '4️⃣'];
-                const embed = new EmbedBuilder()
-                    .setColor(0xED4245)
-                    .setTitle(`📊 ${question}`)
-                    .setDescription(options.map((o, i) => `${nums[i]}  **${o}**`).join('\n\n'))
-                    .setFooter({ text: `Sondage Web Dashboard • ${actor || 'Admin'}` })
-                    .setTimestamp();
-                const msg = await channel.send({ embeds: [embed] }).catch(() => null);
-                if (msg) {
-                    for (let i = 0; i < options.length; i++) await msg.react(nums[i]).catch(() => {});
-                }
+                await pollManager.createPoll({
+                    guild,
+                    channel,
+                    authorId: body.actorId || client.user.id,
+                    question,
+                    options,
+                    durationMs: durationMins ? durationMins * 60 * 1000 : null
+                });
             }
         }
     } else if (section === 'actions' && body.action === 'create_giveaway') {
@@ -567,15 +692,50 @@ async function applyGuildPatch(guild, section, body, client, actor = null) {
             const mins = Math.min(10080, Math.max(1, Number(body.minutes) || 60));
             const winners = Math.min(10, Math.max(1, Number(body.winners) || 1));
             if (prize) {
-                const endTs = Math.floor((Date.now() + mins * 60 * 1000) / 1000);
-                const embed = new EmbedBuilder()
-                    .setColor(0xED4245)
-                    .setTitle(`🎉 GIVEAWAY — ${prize}`)
-                    .setDescription(`Réagissez avec 🎉 pour participer !\n\n🏆 **Gagnant(s)** : \`${winners}\`\n⏰ **Fin** : <t:${endTs}:R> (<t:${endTs}:F>)`)
-                    .setFooter({ text: `Lancé depuis le Dashboard • ${actor || 'Admin'}` })
-                    .setTimestamp();
-                const msg = await channel.send({ embeds: [embed] }).catch(() => null);
-                if (msg) await msg.react('🎉').catch(() => {});
+                await giveawayManager.startGiveaway({
+                    guild,
+                    channel,
+                    hostId: body.actorId || client.user.id,
+                    prize,
+                    winnerCount: winners,
+                    durationMs: mins * 60 * 1000,
+                    requiredRoleId: body.requiredRoleId || null
+                });
+            }
+        }
+    } else if (section === 'verification') {
+        const current = verificationEngine.getConfigSync(guildId);
+        let roleId = Object.prototype.hasOwnProperty.call(body, 'roleId') ? (body.roleId || null) : current.roleId;
+        if (roleId) {
+            const r = guild.roles.cache.get(roleId);
+            if (!r || isDangerousRole(r)) roleId = current.roleId;
+        }
+        const patch = {
+            enabled: typeof body.enabled === 'boolean' ? body.enabled : current.enabled,
+            roleId,
+            mode: ['CHANNEL', 'DM'].includes(body.mode) ? body.mode : current.mode,
+            logChannelId: Object.prototype.hasOwnProperty.call(body, 'logChannelId') ? (body.logChannelId || null) : current.logChannelId
+        };
+        await verificationEngine.saveConfig(guildId, patch);
+        if (roleId) updateConfig(guildId, 'verifiedRole', roleId);
+    } else if (section === 'premium') {
+        if (typeof body.aiModEnabled === 'boolean') updateConfig(guildId, 'aiModEnabled', body.aiModEnabled);
+        if (['low', 'medium', 'strict'].includes(body.aiModSensitivity)) updateConfig(guildId, 'aiModSensitivity', body.aiModSensitivity);
+        if (['delete', 'timeout', 'quarantine'].includes(body.aiModAction)) updateConfig(guildId, 'aiModAction', body.aiModAction);
+        if (typeof body.autoBackupEnabled === 'boolean') updateConfig(guildId, 'autoBackupEnabled', body.autoBackupEnabled);
+        if (Number(body.autoBackupHours) >= 1) updateConfig(guildId, 'autoBackupHours', Math.min(168, Math.max(1, Math.round(Number(body.autoBackupHours)))));
+        if (typeof body.htmlTranscripts === 'boolean') ticketConfig.updateTicketConfig(guildId, { htmlTranscripts: body.htmlTranscripts });
+        if (typeof body.globalBanlistEnabled === 'boolean') updateConfig(guildId, 'globalBanlistEnabled', body.globalBanlistEnabled);
+        if (typeof body.privateApiEnabled === 'boolean') updateConfig(guildId, 'privateApiEnabled', body.privateApiEnabled);
+        if (typeof body.customBotColor === 'string' && /^#[0-9a-fA-F]{6}$/.test(body.customBotColor.trim())) {
+            updateConfig(guildId, 'customBotColor', body.customBotColor.trim());
+        }
+        if (typeof body.customBotFooter === 'string') updateConfig(guildId, 'customBotFooter', body.customBotFooter.trim().slice(0, 80));
+        if (typeof body.customBotName === 'string') {
+            const nick = body.customBotName.trim().slice(0, 32);
+            updateConfig(guildId, 'customBotName', nick);
+            if (subManager.hasFeature(guildId, 'custom_branding') && guild.members?.me) {
+                await guild.members.me.setNickname(nick || null, `ShieldGuard VIP Branding (${actor || 'Admin'})`).catch(() => {});
             }
         }
     }
@@ -1091,11 +1251,74 @@ async function applyGuildPatch(guild, section, body, client, actor = null) {
             })) {
                 updateConfig(guildId, k, v);
             }
-            const everyone = guild.roles.everyone;
-            const textChannels = guild.channels.cache.filter(ch => ch.type === ChannelType.GuildText);
-            for (const ch of textChannels.values()) {
-                await ch.permissionOverwrites.edit(everyone, { SendMessages: false }, { reason: `ShieldGuard Web Panic (${actor || 'Admin'})` }).catch(() => {});
+            await lockdownStore.lockGuild(guild);
+        } else if (body.action === 'quarantine_setup') {
+            await quarantineManager.setupQuarantine(guild, client);
+        } else if (body.action === 'deploy_verification_panel' && body.channelId) {
+            const targetCh = guild.channels.cache.get(body.channelId);
+            if (targetCh && targetCh.isTextBased()) {
+                const isEn = getLanguage(guildId) === 'en';
+                const embed = new EmbedBuilder()
+                    .setColor(0x2ECC71)
+                    .setTitle(isEn ? '🛡️ Server Security Verification' : '🛡️ Vérification de Sécurité du Serveur')
+                    .setDescription(isEn
+                        ? 'Click the button below to complete a quick visual captcha and unlock access to the server.'
+                        : 'Cliquez sur le bouton ci-dessous pour valider un captcha visuel rapide et débloquer l\'accès au serveur.')
+                    .setFooter({ text: `ShieldGuard Captcha • ${guild.name}` })
+                    .setTimestamp();
+                const row = new ActionRowBuilder().addComponents(
+                    new ButtonBuilder()
+                        .setCustomId('start_verify')
+                        .setLabel(isEn ? 'Verify Me' : 'Se Vérifier')
+                        .setEmoji('🛡️')
+                        .setStyle(ButtonStyle.Success)
+                );
+                await targetCh.send({ embeds: [embed], components: [row] }).catch(() => {});
             }
+        } else if (body.action === 'suggestion_review' && body.suggestionId && ['approved', 'rejected'].includes(body.decision)) {
+            await suggestManager.reviewSuggestion({
+                client,
+                guild,
+                sugId: String(body.suggestionId),
+                decision: body.decision,
+                comment: String(body.comment || '').trim().slice(0, 500) || null,
+                reviewerTag: actor || 'Web Dashboard'
+            });
+        } else if (body.action === 'ticket_close_web' && body.channelId) {
+            const ch = guild.channels.cache.get(body.channelId);
+            if (ch && ticketManager.isTicketChannel(ch)) {
+                await ch.send(`🔒 Ticket fermé à distance depuis le Dashboard Web par **${actor || 'Staff'}**.`).catch(() => {});
+                await ch.delete(`Fermé depuis le Dashboard Web par ${actor || 'Staff'}`).catch(() => {});
+            }
+        } else if (body.action === 'serverguard_whitelist_add' && body.userId) {
+            const uid = String(body.userId).trim();
+            if (/^\d{17,20}$/.test(uid)) {
+                const c = getConfig(guildId) || {};
+                const wl = Array.from(new Set([...(Array.isArray(c.protectWhitelist) ? c.protectWhitelist : []), uid]));
+                updateConfig(guildId, 'protectWhitelist', wl.slice(0, 30));
+            }
+        } else if (body.action === 'serverguard_whitelist_remove' && body.userId) {
+            const uid = String(body.userId).trim();
+            const c = getConfig(guildId) || {};
+            const wl = (Array.isArray(c.protectWhitelist) ? c.protectWhitelist : []).filter(id => id !== uid);
+            updateConfig(guildId, 'protectWhitelist', wl);
+        } else if (body.action === 'redeem_license_key' && body.key) {
+            const res = subManager.redeemLicenseKey(guildId, body.key, actor || 'Web Dashboard');
+            if (!res.ok) throw new Error(res.error);
+        } else if (body.action === 'generate_api_key') {
+            if (!subManager.hasFeature(guildId, 'private_api')) {
+                throw new Error('Plan VIP Elite requis pour l\'API Privée & Webhooks.');
+            }
+            const newKey = `sg_live_${crypto.randomBytes(18).toString('hex')}`;
+            updateConfig(guildId, 'privateApiKey', newKey);
+            updateConfig(guildId, 'privateApiEnabled', true);
+        } else if (body.action === 'global_ban_add' && body.userId) {
+            if (!subManager.hasFeature(guildId, 'global_banlist')) {
+                throw new Error('Plan VIP Elite requis pour la Global Banlist.');
+            }
+            globalBanlist.addGlobalBan(body.userId, body.reason || 'Raider signalé', actor || 'VIP Admin');
+        } else if (body.action === 'global_ban_remove' && body.userId) {
+            globalBanlist.removeGlobalBan(body.userId);
         } else if (body.action === 'fetch_channel_messages' && body.channelId) {
             const targetCh = guild.channels.cache.get(body.channelId);
             if (targetCh && targetCh.isTextBased?.()) {
@@ -1187,18 +1410,6 @@ async function applyGuildPatch(guild, section, body, client, actor = null) {
                     { SendMessages: locked ? false : null },
                     { reason: `Web Dashboard (${actor || 'Admin'})` }
                 ).catch(() => {});
-            }
-        } else if (body.action === 'channel_slowmode' && body.channelId) {
-            const targetCh = guild.channels.cache.get(body.channelId);
-            if (targetCh && targetCh.type === ChannelType.GuildText) {
-                const secs = Math.min(21600, Math.max(0, Number(body.seconds) || 0));
-                await targetCh.setRateLimitPerUser(secs, `Web Dashboard (${actor || 'Admin'})`).catch(() => {});
-            }
-        } else if (body.action === 'channel_purge' && body.channelId) {
-            const targetCh = guild.channels.cache.get(body.channelId);
-            if (targetCh && targetCh.type === ChannelType.GuildText) {
-                const count = Math.min(50, Math.max(1, Number(body.amount) || 10));
-                await targetCh.bulkDelete(count, true).catch(() => {});
             }
         } else if (body.action === 'deploy_role_menu' && body.channelId && Array.isArray(body.roleIds)) {
             const targetCh = guild.channels.cache.get(body.channelId);
@@ -1337,15 +1548,15 @@ function broadcastStats(client) {
 // ==========================================
 function setCorsHeaders(req, res) {
     const origin = req.headers.origin;
-    if (origin) {
+    if (origin && isAllowedOrigin(origin, req)) {
         res.setHeader('Access-Control-Allow-Origin', origin);
         res.setHeader('Vary', 'Origin');
         res.setHeader('Access-Control-Allow-Credentials', 'true');
-    } else {
+    } else if (!origin) {
         res.setHeader('Access-Control-Allow-Origin', '*');
     }
     res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PATCH, DELETE, OPTIONS');
-    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Discord-Token');
 }
 
 function sendJson(req, res, statusCode, data) {
@@ -1437,10 +1648,21 @@ async function handleRequest(req, res, client) {
 
     // 4. DISCORD OAUTH2 LOGIN
     if (req.method === 'GET' && pathname === '/api/auth/discord') {
+        if (!checkRateLimit(`oauth:${getClientIp(req)}`, 20, 60 * 1000)) {
+            return sendJson(req, res, 429, { error: 'RATE_LIMITED' });
+        }
         const clientId = process.env.DISCORD_CLIENT_ID || client?.user?.id;
         const clientSecret = process.env.DISCORD_CLIENT_SECRET;
         const redirectUri = process.env.DISCORD_REDIRECT_URI || `${url.protocol}//${host}/api/auth/callback`;
-        const returnTo = url.searchParams.get('returnTo') || process.env.WEB_URL || 'https://hiver-protect.github.io/ShieldGuard-wbsite/';
+        const defaultReturn = process.env.WEB_URL || 'https://hiver-protect.github.io/ShieldGuard-wbsite/';
+        const rawReturnTo = url.searchParams.get('returnTo') || defaultReturn;
+        let returnTo = defaultReturn;
+        try {
+            const parsedReturn = new URL(rawReturnTo);
+            if (isAllowedOrigin(parsedReturn.origin, req)) {
+                returnTo = parsedReturn.toString();
+            }
+        } catch {}
 
         if (!clientId || !clientSecret) {
             return sendJson(req, res, 503, {
@@ -1509,8 +1731,9 @@ async function handleRequest(req, res, client) {
             const target = new URL(savedState.returnTo);
             target.hash = `sg_token=${encodeURIComponent(sessionToken)}`;
 
+            const isHttps = req.headers['x-forwarded-proto'] === 'https' || url.protocol === 'https:';
             res.writeHead(302, {
-                'Set-Cookie': `sg_session=${encodeURIComponent(sessionToken)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=604800`,
+                'Set-Cookie': `sg_session=${encodeURIComponent(sessionToken)}; Path=/; HttpOnly; SameSite=Lax${isHttps ? '; Secure' : ''}; Max-Age=604800`,
                 Location: target.toString()
             });
             return res.end();
@@ -1602,6 +1825,9 @@ async function handleRequest(req, res, client) {
         }
 
         if (req.method === 'PATCH' || req.method === 'POST') {
+            if (!checkRateLimit(`write:${sess.user?.id || getClientIp(req)}`, 60, 60 * 1000)) {
+                return sendJson(req, res, 429, { error: 'RATE_LIMITED', message: 'Trop de requêtes, patientez quelques secondes.' });
+            }
             try {
                 const body = await readJsonBody(req);
                 const fresh = await applyGuildPatch(guild, section, body, client, sess.user?.global_name || sess.user?.username);
@@ -1612,12 +1838,96 @@ async function handleRequest(req, res, client) {
         }
     }
 
+    // 9B. API REST PRIVÉE & WEBHOOKS (Tebex / FiveM / Roblox — VIP Elite)
+    const privMatch = pathname.match(/^\/api\/v1\/guilds\/(\d{17,20})\/webhook$/);
+    if (req.method === 'POST' && privMatch) {
+        if (!checkRateLimit(`privapi:${getClientIp(req)}`, 60, 60 * 1000)) {
+            return sendJson(req, res, 429, { error: 'RATE_LIMITED' });
+        }
+        const guildId = privMatch[1];
+        const guild = client?.guilds?.cache?.get(guildId);
+        if (!guild) return sendJson(req, res, 404, { error: 'GUILD_NOT_FOUND' });
+        if (!subManager.hasFeature(guildId, 'private_api')) {
+            return sendJson(req, res, 403, { error: 'VIP_REQUIRED', message: 'Plan VIP Elite requis.' });
+        }
+        const gConf = getConfig(guildId) || {};
+        const providedKey = String(req.headers['x-api-key'] || '').trim();
+        if (!gConf.privateApiEnabled || !gConf.privateApiKey || !safeCompare(providedKey, gConf.privateApiKey)) {
+            return sendJson(req, res, 401, { error: 'INVALID_API_KEY' });
+        }
+        try {
+            const body = await readJsonBody(req);
+            const action = String(body.action || '').trim();
+            if (action === 'give_coins' && body.userId && Number(body.amount) > 0) {
+                economyManager.addCoins(guildId, String(body.userId), Math.round(Number(body.amount)));
+                return sendJson(req, res, 200, { ok: true, action, userId: body.userId, amount: Math.round(Number(body.amount)) });
+            }
+            if (action === 'remove_coins' && body.userId && Number(body.amount) > 0) {
+                economyManager.removeCoins(guildId, String(body.userId), Math.round(Number(body.amount)));
+                return sendJson(req, res, 200, { ok: true, action });
+            }
+            if (action === 'add_role' && body.userId && body.roleId) {
+                const member = await guild.members.fetch(String(body.userId)).catch(() => null);
+                const role = guild.roles.cache.get(String(body.roleId));
+                if (!member || !role || isDangerousRole(role)) return sendJson(req, res, 400, { error: 'INVALID_MEMBER_OR_ROLE' });
+                await member.roles.add(role, 'ShieldGuard Private API (FiveM/Roblox/Tebex)');
+                return sendJson(req, res, 200, { ok: true, action, userId: member.id, roleId: role.id });
+            }
+            if (action === 'remove_role' && body.userId && body.roleId) {
+                const member = await guild.members.fetch(String(body.userId)).catch(() => null);
+                const role = guild.roles.cache.get(String(body.roleId));
+                if (!member || !role || isDangerousRole(role)) return sendJson(req, res, 400, { error: 'INVALID_MEMBER_OR_ROLE' });
+                await member.roles.remove(role, 'ShieldGuard Private API');
+                return sendJson(req, res, 200, { ok: true, action });
+            }
+            if (action === 'send_embed' && body.channelId) {
+                const ch = guild.channels.cache.get(String(body.channelId));
+                if (!ch || !ch.isTextBased()) return sendJson(req, res, 400, { error: 'INVALID_CHANNEL' });
+                const emb = new EmbedBuilder()
+                    .setColor(ticketConfig.parseHexColor(body.color || gConf.customBotColor, 0xED4245))
+                    .setTitle(String(body.title || 'Notification').slice(0, 250))
+                    .setDescription(String(body.description || '').slice(0, 3500))
+                    .setFooter({ text: gConf.customBotFooter || 'ShieldGuard Private API' })
+                    .setTimestamp();
+                await ch.send({ embeds: [emb], allowedMentions: { parse: [] } });
+                return sendJson(req, res, 200, { ok: true, action });
+            }
+            return sendJson(req, res, 400, { error: 'UNSUPPORTED_ACTION' });
+        } catch (err) {
+            return sendJson(req, res, 400, { error: err.message });
+        }
+    }
+
+    // 9C. WEBHOOK BILLING STRIPE (Activation automatique Premium / VIP Elite après paiement)
+    if (req.method === 'POST' && pathname === '/api/billing/webhook') {
+        const expectedSecret = (process.env.STRIPE_WEBHOOK_SECRET || '').trim();
+        const providedSecret = String(req.headers['x-webhook-secret'] || req.headers['stripe-signature'] || '').trim();
+        if (expectedSecret && !providedSecret) {
+            return sendJson(req, res, 401, { error: 'MISSING_WEBHOOK_SIGNATURE' });
+        }
+        try {
+            const body = await readJsonBody(req);
+            const obj = body?.data?.object || body;
+            const guildId = String(obj?.metadata?.guildId || obj?.client_reference_id || body.guildId || '').trim();
+            const tier = String(obj?.metadata?.tier || body.tier || 'premium').toLowerCase();
+            const days = Number(obj?.metadata?.days || body.days || 30);
+            if (!/^\d{17,20}$/.test(guildId) || !['premium', 'vip'].includes(tier)) {
+                return sendJson(req, res, 400, { error: 'INVALID_BILLING_PAYLOAD' });
+            }
+            const sub = subManager.setGuildPlan(guildId, tier, days, { activatedBy: 'Stripe Checkout', source: 'stripe' });
+            broadcastEvent('guild_updated', { guildId, section: 'premium', source: 'billing' });
+            return sendJson(req, res, 200, { ok: true, subscription: sub });
+        } catch (err) {
+            return sendJson(req, res, 400, { error: err.message });
+        }
+    }
+
     // 10. SERVIR LE FRONTEND STATIQUE SI PRÉSENT DANS /website
     const webDir = path.join(process.cwd(), 'website');
     if (req.method === 'GET' && fs.existsSync(webDir)) {
         const rel = pathname === '/' ? 'index.html' : pathname.replace(/^\/+/, '');
         const safePath = path.normalize(path.join(webDir, rel));
-        if (safePath.startsWith(webDir) && fs.existsSync(safePath) && fs.statSync(safePath).isFile()) {
+        if (safePath.startsWith(webDir + path.sep) && fs.existsSync(safePath) && fs.statSync(safePath).isFile()) {
             const ext = path.extname(safePath).toLowerCase();
             const mimeTypes = {
                 '.html': 'text/html; charset=utf-8',

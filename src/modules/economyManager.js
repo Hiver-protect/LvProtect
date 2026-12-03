@@ -342,7 +342,7 @@ async function buyShopItem(guild, member, itemQuery) {
     const w = ensureWallet(all, guild.id, member.id);
     if ((w.balance || 0) < item.price) return { ok: false, error: 'insufficient', item, balance: w.balance || 0 };
 
-    let grantedRole = null;
+    let roleToGrant = null;
     if (item.roleId) {
         const role = guild.roles.cache.get(item.roleId);
         if (!role) return { ok: false, error: 'role_missing', item };
@@ -356,19 +356,38 @@ async function buyShopItem(guild, member, itemQuery) {
         if (member.roles.cache.has(role.id)) {
             return { ok: false, error: 'already_owned', item };
         }
-        await member.roles.add(role, `[ShieldGuard Shop] Achat: ${item.name}`);
-        grantedRole = role;
+        roleToGrant = role;
     }
 
+    // Déduction atomique AVANT l'appel réseau Discord (anti race-condition / double-achat)
     w.balance -= item.price;
     if (!Array.isArray(w.inventory)) w.inventory = [];
     w.inventory.push({ id: item.id, name: item.name, emoji: item.emoji, boughtAt: Date.now() });
     if (w.inventory.length > 50) w.inventory = w.inventory.slice(-50);
     saveAll(all);
 
-    if (item.stock > 0) {
+    const hadLimitedStock = item.stock > 0;
+    if (hadLimitedStock) {
         shop[idx] = { ...item, stock: item.stock - 1 };
         updateEcoConfig(guild.id, { shop });
+    }
+
+    let grantedRole = null;
+    if (roleToGrant) {
+        try {
+            await member.roles.add(roleToGrant, `[ShieldGuard Shop] Achat: ${item.name}`);
+            grantedRole = roleToGrant;
+        } catch (err) {
+            // Remboursement automatique si l'attribution du rôle échoue
+            w.balance += item.price;
+            w.inventory.pop();
+            saveAll(all);
+            if (hadLimitedStock) {
+                shop[idx] = { ...item, stock: item.stock };
+                updateEcoConfig(guild.id, { shop });
+            }
+            return { ok: false, error: 'role_grant_failed', item };
+        }
     }
 
     return { ok: true, item, grantedRole, wallet: { ...w } };

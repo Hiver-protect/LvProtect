@@ -1,6 +1,6 @@
 /**
  * @file musicPlaylists.js
- * @description Catalogue Studio Musique V5 : 12 Playlists Master 100% vérifiées (144 vrais titres exacts) + Top 10 Radios Live 24/7 vérifiées.
+ * @description Catalogue Studio Musique V6 : 15 Playlists Master 100% vraies musiques officielles YouTube / Spotify HD (300 titres exacts) + Top 10 Radios Live 24/7.
  */
 
 const STREAM_POOL = {
@@ -13,12 +13,12 @@ const STREAM_POOL = {
     rfm: 'https://stream.rfm.fr/rfm.mp3',
     qcChoi: 'http://icecast-choi.rncm.ca/choi.aac',
     usCtryKick: 'https://listen.181fm.com/181-kickincountry_128k.mp3',
-    usCtryHwy: 'https://listen.181fm.com/181-highway_128k.mp3',
+    usCtryHwy: 'https://listen.181fm.com/181-highway-181_128k.mp3',
     ilr1: 'https://streams.ilovemusic.de/iloveradio1.mp3'
 };
 
 // ==========================================
-// 🎵 12 PLAYLISTS MASTER (144 VRAIS TITRES VÉRIFIÉS)
+// 🎵 15 PLAYLISTS MASTER (300 VRAIES MUSIQUES OFFICIELLES)
 // ==========================================
 const CURATED_MUSIC_PLAYLISTS = [
     {
@@ -39,7 +39,15 @@ const CURATED_MUSIC_PLAYLISTS = [
             'Roxane Bruneau - Des p\'tits bouts de toi',
             'Jay Scøtt - Copilote',
             'Koriass - Cinq à sept',
-            'Souldia - Survivant'
+            'Souldia - Survivant',
+            'Les Cowboys Fringants - Toune d\'automne',
+            'Charlotte Cardin - Meaningless',
+            'Loud - 56K',
+            '2Frères - Nous autres',
+            'Coeur de Pirate - Comme des enfants',
+            'Jean Leloup - Paradis City',
+            'Enima - Enima',
+            'Les Colocs - La rue principale'
         ]
     },
     {
@@ -60,7 +68,15 @@ const CURATED_MUSIC_PLAYLISTS = [
             'Dolly Parton - Jolene',
             'Darius Rucker - Wagon Wheel',
             'Luke Bryan - Country Girl (Shake It For Me)',
-            'Kane Brown - Heaven'
+            'Kane Brown - Heaven',
+            'Morgan Wallen - Whiskey Glasses',
+            'Luke Combs - Beautiful Crazy',
+            'Zach Bryan - I Remember Everything',
+            'Bailey Zimmerman - Rock and a Hard Place',
+            'Garth Brooks - Friends in Low Places',
+            'Shania Twain - Man! I Feel Like a Woman!',
+            'Tim McGraw - Live Like You Were Dying',
+            'Florida Georgia Line - Cruise'
         ]
     },
     {
@@ -81,7 +97,15 @@ const CURATED_MUSIC_PLAYLISTS = [
             'Dr. Dre - Still D.R.E.',
             'Pop Smoke - Dior',
             'Playboi Carti - Magnolia',
-            'Kanye West - Stronger'
+            'Kanye West - Stronger',
+            'Future - Mask Off',
+            'Metro Boomin - Superhero (Heroes & Villains)',
+            'Lil Baby - Drip Too Hard',
+            'Kendrick Lamar - DNA.',
+            'J. Cole - No Role Modelz',
+            'Post Malone - rockstar',
+            'Juice WRLD - Lucid Dreams',
+            '2Pac - California Love'
         ]
     },
     {
@@ -102,12 +126,20 @@ const CURATED_MUSIC_PLAYLISTS = [
             'Nekfeu - On verra',
             'Orelsan - Basique',
             'Hamza - Fade Up',
-            'Booba - DKR'
+            'Booba - DKR',
+            'Ninho - Lettre à une femme',
+            'PLK - Petrouchka',
+            'SCH - Otto',
+            'Freeze Corleone - Freeze Raël',
+            'Gazo - Céline 3x',
+            'Niska - Réseaux',
+            'Koba LaD - Train de vie',
+            'PNL - 91\'s'
         ]
     },
     {
         id: 'pl_pop_hits',
-        name: '🎉 Pop & Top Hits 2026',
+        name: '🎉 Pop & Spotify Top Global',
         genre: 'Top 40 & Global Hits',
         cat: 'pop',
         lang: 'en',
@@ -123,13 +155,21 @@ const CURATED_MUSIC_PLAYLISTS = [
             'Post Malone - Circles',
             'Benson Boone - Beautiful Things',
             'Teddy Swims - Lose Control',
-            'Taylor Swift - Cruel Summer'
+            'Taylor Swift - Cruel Summer',
+            'The Weeknd - Save Your Tears',
+            'Miley Cyrus - Flowers',
+            'Olivia Rodrigo - good 4 u',
+            'Coldplay - Viva La Vida',
+            'Adele - Rolling in the Deep',
+            'Bruno Mars - Locked Out of Heaven',
+            'Katy Perry - Firework',
+            'Justin Bieber - Stay'
         ]
     },
     {
         id: 'pl_electro_phonk',
-        name: '⚡ Électro, Phonk & Gaming',
-        genre: 'EDM, Drift Phonk & Bass',
+        name: '⚡ Électro, EDM & Gaming',
+        genre: 'EDM, Phonk & Bass',
         cat: 'electro',
         lang: 'en',
         tracks: [
@@ -144,7 +184,15 @@ const CURATED_MUSIC_PLAYLISTS = [
             'Marshmello - Alone',
             'Martin Garrix - Animals',
             'Kavinsky - Nightcall',
-            'Darude - Sandstorm'
+            'Darude - Sandstorm',
+            'Avicii - Levels',
+            'Swedish House Mafia - Don\'t You Worry Child',
+            'Skrillex - Bangarang',
+            'Calvin Harris - Feel So Close',
+            'Daft Punk - Harder, Better, Faster, Stronger',
+            'David Guetta - I\'m Good (Blue)',
+            'Tiësto - The Business',
+            'Kygo - Firestone'
         ]
     },
     {
@@ -165,12 +213,20 @@ const CURATED_MUSIC_PLAYLISTS = [
             'Red Hot Chili Peppers - Californication',
             'System Of A Down - Chop Suey!',
             'Foo Fighters - Everlong',
-            'Imagine Dragons - Believer'
+            'Imagine Dragons - Believer',
+            'AC/DC - Highway to Hell',
+            'Queen - Don\'t Stop Me Now',
+            'Metallica - Master of Puppets',
+            'Led Zeppelin - Stairway to Heaven',
+            'The White Stripes - Seven Nation Army',
+            'Arctic Monkeys - Do I Wanna Know?',
+            'Blink-182 - All The Small Things',
+            'Muse - Uprising'
         ]
     },
     {
         id: 'pl_variete_fr',
-        name: '🇫🇷 Variété & Hits Français',
+        name: '🇫🇷 Variété & Classiques Français',
         genre: 'Pop FR & Grands Classiques',
         cat: 'fr',
         lang: 'fr',
@@ -186,12 +242,20 @@ const CURATED_MUSIC_PLAYLISTS = [
             'Johnny Hallyday - Allumer le feu',
             'Mylène Farmer - Désenchantée',
             'Zaz - Je veux',
-            'Stromae - Papaoutai'
+            'Stromae - Papaoutai',
+            'Louane - Avenir',
+            'Vianney - Je m\'en vais',
+            'Soprano - En feu',
+            'Kendji Girac - Color Gitano',
+            'Calogero - En apesanteur',
+            'Téléphone - Ça (c\'est vraiment toi)',
+            'Renaud - Mistral gagnant',
+            'GIMS - Bella'
         ]
     },
     {
         id: 'pl_latino_afro',
-        name: '💃 Latino, Reggaeton & Afro',
+        name: '💃 Latino, Reggaeton & Afrobeats',
         genre: 'Reggaeton & Afrobeats',
         cat: 'latino',
         lang: 'en',
@@ -207,7 +271,15 @@ const CURATED_MUSIC_PLAYLISTS = [
             'Wizkid - Essence',
             'Aya Nakamura - Pookie',
             'ROSALÍA - DESPECHÁ',
-            'Feid - Classy 101'
+            'Feid - Classy 101',
+            'Bad Bunny - Dakiti',
+            'Maluma - Hawái',
+            'Ozuna - Taki Taki',
+            'Don Omar - Danza Kuduro',
+            'CKay - Love Nwantiti',
+            'Tyla - Water',
+            'Ayra Starr - Rush',
+            'Camila Cabello - Havana'
         ]
     },
     {
@@ -228,7 +300,15 @@ const CURATED_MUSIC_PLAYLISTS = [
             'Mac Miller - Self Care',
             'Tyler, The Creator - See You Again',
             'Drake - Passionfruit',
-            'Chris Brown - Under The Influence'
+            'Chris Brown - Under The Influence',
+            'SZA - Snooze',
+            'Frank Ocean - Thinkin Bout You',
+            'The Weeknd - Die For You',
+            'Brent Faiyaz - Dead Man Walking',
+            'Summer Walker - Girls Need Love',
+            'Bruno Mars - Leave The Door Open',
+            'Kali Uchis - Telepatía',
+            'Lana Del Rey - Summertime Sadness'
         ]
     },
     {
@@ -249,7 +329,15 @@ const CURATED_MUSIC_PLAYLISTS = [
             'Beyoncé - Crazy In Love',
             'Outkast - Hey Ya!',
             'Eminem - Without Me',
-            'Earth, Wind & Fire - September'
+            'Earth, Wind & Fire - September',
+            'Michael Jackson - Thriller',
+            'Cyndi Lauper - Girls Just Want to Have Fun',
+            'Eurythmics - Sweet Dreams (Are Made of This)',
+            'Backstreet Boys - I Want It That Way',
+            'Britney Spears - Toxic',
+            '50 Cent - Candy Shop',
+            'Flo Rida - Low',
+            'Pitbull - Give Me Everything'
         ]
     },
     {
@@ -270,7 +358,102 @@ const CURATED_MUSIC_PLAYLISTS = [
             'Travis Scott - goosebumps',
             'Linkin Park - Numb',
             'Fort Minor - Remember the Name',
-            'Imagine Dragons - Thunder'
+            'Imagine Dragons - Thunder',
+            'Macklemore - Can\'t Hold Us',
+            'Kanye West - Black Skinhead',
+            'Drake - Nonstop',
+            'Meek Mill - Dreams and Nightmares',
+            'Roy Jones Jr. - Can\'t Be Touched',
+            'Fall Out Boy - Centuries',
+            'The Score - Unstoppable',
+            'Neffex - Fight Back'
+        ]
+    },
+    {
+        id: 'pl_house_summer',
+        name: '🌴 Deep House & Summer Club',
+        genre: 'House, Tropical & Club',
+        cat: 'electro',
+        lang: 'en',
+        tracks: [
+            'Robin Schulz - Sugar',
+            'Lost Frequencies - Are You With Me',
+            'Duke Dumont - Ocean Drive',
+            'Disclosure - Latch',
+            'Fred again.. - Delilah (pull me out of this)',
+            'Peggy Gou - (It Goes Like) Nanana',
+            'Fisher - Losing It',
+            'MEDUZA - Piece Of Your Heart',
+            'Joel Corry - Head & Heart',
+            'Kungs - This Girl',
+            'Ofenbach - Be Mine',
+            'Clean Bandit - Rather Be',
+            'Calvin Harris - One Kiss',
+            'Purple Disco Machine - Hypnotized',
+            'Regard - Ride It',
+            'Topic - Breaking Me',
+            'Riton - Friday',
+            'Acraze - Do It To It',
+            'James Hype - Ferrari',
+            'Alok - Hear Me Now'
+        ]
+    },
+    {
+        id: 'pl_anime_gaming',
+        name: '🎮 Anime, Films & Gaming OST',
+        genre: 'Anime OP, Cinéma & Gaming',
+        cat: 'pop',
+        lang: 'en',
+        tracks: [
+            'YOASOBI - Idol',
+            'LiSA - Gurenge',
+            'Kenshi Yonezu - KICK BACK',
+            'Creepy Nuts - Bling-Bang-Bang-Born',
+            'Ado - New Genesis',
+            'SiM - The Rumbling',
+            'Linked Horizon - Guren no Yumiya',
+            'KANA-BOON - Silhouette',
+            'TK from Ling tosite sigure - Unravel',
+            'Eve - Kaikai Kitan',
+            'Imagine Dragons - Enemy',
+            'League of Legends - Legends Never Die',
+            'K/DA - POP/STARS',
+            'Hans Zimmer - Time',
+            'Hans Zimmer - Cornfield Chase',
+            'Toby Fox - Megalovania',
+            'Mick Gordon - The Only Thing They Fear Is You',
+            'C418 - Sweden',
+            'Post Malone - Sunflower',
+            'Daft Punk - Derezzed'
+        ]
+    },
+    {
+        id: 'pl_lofi_study',
+        name: '☕ Lo-Fi, Acoustique & Focus',
+        genre: 'Study, Relax & Acoustic',
+        cat: 'chill',
+        lang: 'en',
+        tracks: [
+            'Nujabes - Feather',
+            'Nujabes - Aruarian Dance',
+            'Jinsang - Affection',
+            'Idealism - Controlla',
+            'Shiloh Dynasty - Losing Interest',
+            'Potsu - Just Friends',
+            'eevee - Viola',
+            'Kupla - Kingdom in Blue',
+            'SwuM - Rick & Morty',
+            'Cigarettes After Sex - Apocalypse',
+            'Tame Impala - The Less I Know The Better',
+            'Mac DeMarco - Chamber Of Reflection',
+            'Men I Trust - Show Me How',
+            'Beach House - Space Song',
+            'Khruangbin - White Gloves',
+            'Bon Iver - Skinny Love',
+            'Vance Joy - Riptide',
+            'Passenger - Let Her Go',
+            'Ed Sheeran - Photograph',
+            'Coldplay - Sparks'
         ]
     }
 ];
@@ -296,7 +479,7 @@ for (const pl of CURATED_MUSIC_PLAYLISTS) {
     AUTO_PLAYLISTS[pl.id] = {
         ...pl,
         kind: 'music',
-        source: 'YouTube / Deezer HD'
+        source: 'YouTube / Spotify HD'
     };
 }
 for (const r of CURATED_RADIO_STATIONS) {

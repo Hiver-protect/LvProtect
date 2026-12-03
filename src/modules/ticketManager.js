@@ -15,9 +15,27 @@ const {
     TextInputBuilder,
     TextInputStyle
 } = require('discord.js');
+const fs = require('fs');
+const path = require('path');
 const ticketConfig = require('./ticketConfig');
+const subManager = require('./subscriptionManager');
 const { getLanguage } = require('./i18n');
 const { COLORS, DIVIDER } = require('./uiTheme');
+
+function escHtml(s) {
+    return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+async function generateHtmlTranscript(channel, isEn = false) {
+    const fetched = await channel.messages.fetch({ limit: 100 }).catch(() => null);
+    const msgs = fetched ? Array.from(fetched.values()).sort((a, b) => a.createdTimestamp - b.createdTimestamp) : [];
+    const rows = msgs.map(m => {
+        const dt = new Date(m.createdTimestamp).toLocaleString(isEn ? 'en-US' : 'fr-FR');
+        const att = m.attachments?.size ? `<div class="att">${Array.from(m.attachments.values()).map(a => `<a href="${escHtml(a.url)}" target="_blank">📎 ${escHtml(a.name || 'file')}</a>`).join(' ')}</div>` : '';
+        return `<div class="msg"><div class="meta"><strong>${escHtml(m.author?.tag || 'Unknown')}</strong> <span>${escHtml(dt)}</span></div><div class="body">${escHtml(m.content || (m.embeds?.length ? '[Embed]' : ''))}${att}</div></div>`;
+    }).join('');
+    return `<!DOCTYPE html><html lang="${isEn ? 'en' : 'fr'}"><head><meta charset="utf-8"><title>Transcript #${escHtml(channel.name)}</title><style>body{background:#0b0e14;color:#e5e7eb;font-family:Inter,Segoe UI,sans-serif;max-width:860px;margin:24px auto;padding:0 16px}h1{font-size:1.3rem;border-bottom:1px solid #1f2937;padding-bottom:10px}.msg{background:#111827;border:1px solid #1f2937;border-radius:10px;padding:10px 14px;margin-bottom:10px}.meta{font-size:.82rem;color:#9ca3af;margin-bottom:4px}.meta strong{color:#f9fafb;margin-right:8px}.body{white-space:pre-wrap;line-height:1.45;font-size:.93rem}.att a{color:#60a5fa;text-decoration:none;font-size:.82rem}</style></head><body><h1>🎫 ShieldGuard Transcript — #${escHtml(channel.name)} (${escHtml(channel.guild?.name || '')})</h1>${rows}</body></html>`;
+}
 
 function isTicketChannel(channel) {
     if (!channel || channel.type !== ChannelType.GuildText) return false;
@@ -33,17 +51,30 @@ function extractOwnerId(channel) {
     return legacyMatch ? legacyMatch[1] : null;
 }
 
-function isStaffMember(member, tConf, categoryRoleId = null) {
+const closingChannels = new Set();
+
+function extractCategoryRoleId(channel, tConf) {
+    if (!channel?.topic || !tConf) return null;
+    const match = channel.topic.match(/Cat:([^\s|]+)/);
+    if (!match) return null;
+    const catId = match[1];
+    const cats = Array.isArray(tConf.categories) ? tConf.categories : [];
+    const cat = cats.find(c => c.id === catId || c.label === catId);
+    return cat?.roleId || null;
+}
+
+function isStaffMember(member, tConf, categoryRoleId = null, channel = null) {
     if (!member) return false;
     if (member.permissions.has(PermissionsBitField.Flags.Administrator)) return true;
     if (member.permissions.has(PermissionsBitField.Flags.ManageChannels)) return true;
     if (tConf.supportRoleId && member.roles.cache.has(tConf.supportRoleId)) return true;
-    if (categoryRoleId && member.roles.cache.has(categoryRoleId)) return true;
+    const resolvedCatRole = categoryRoleId || extractCategoryRoleId(channel, tConf);
+    if (resolvedCatRole && member.roles.cache.has(resolvedCatRole)) return true;
     return false;
 }
 
 function canManageTicket(interaction, tConf) {
-    if (isStaffMember(interaction.member, tConf)) return true;
+    if (isStaffMember(interaction.member, tConf, null, interaction.channel)) return true;
     const ownerId = extractOwnerId(interaction.channel);
     return ownerId === interaction.user.id;
 }
@@ -492,7 +523,7 @@ module.exports = {
         const tConf = ticketConfig.getTicketConfig(interaction.guild.id);
         const isEn = getLanguage(interaction.guild.id) === 'en';
 
-        if (!isStaffMember(interaction.member, tConf)) {
+        if (!isStaffMember(interaction.member, tConf, null, interaction.channel)) {
             return interaction.reply({
                 content: isEn ? '❌ Only staff members can claim a ticket.' : '❌ Seuls les membres du staff peuvent prendre en charge un ticket.',
                 ephemeral: true
@@ -540,7 +571,7 @@ module.exports = {
         const tConf = ticketConfig.getTicketConfig(interaction.guild.id);
         const isEn = getLanguage(interaction.guild.id) === 'en';
 
-        if (!isStaffMember(interaction.member, tConf)) {
+        if (!isStaffMember(interaction.member, tConf, null, interaction.channel)) {
             return interaction.reply({
                 content: isEn ? '❌ Only staff members can unclaim a ticket.' : '❌ Seuls les membres du staff peuvent libérer un ticket.',
                 ephemeral: true
@@ -571,7 +602,7 @@ module.exports = {
         const tConf = ticketConfig.getTicketConfig(interaction.guild.id);
         const isEn = getLanguage(interaction.guild.id) === 'en';
 
-        if (!isStaffMember(interaction.member, tConf)) {
+        if (!isStaffMember(interaction.member, tConf, null, interaction.channel)) {
             return interaction.reply({
                 content: isEn ? '❌ Only staff members can lock/unlock a ticket.' : '❌ Seuls les membres du staff peuvent verrouiller/déverrouiller un ticket.',
                 ephemeral: true
@@ -610,7 +641,7 @@ module.exports = {
         const tConf = ticketConfig.getTicketConfig(interaction.guild.id);
         const isEn = getLanguage(interaction.guild.id) === 'en';
 
-        if (!isStaffMember(interaction.member, tConf)) {
+        if (!isStaffMember(interaction.member, tConf, null, interaction.channel)) {
             return interaction.reply({
                 content: isEn ? '❌ Only staff members can rename a ticket.' : '❌ Seuls les membres du staff peuvent renommer un ticket.',
                 ephemeral: true
@@ -755,6 +786,15 @@ module.exports = {
             });
         }
 
+        if (closingChannels.has(channel.id)) {
+            return interaction.reply({
+                content: isEn ? '⏳ This ticket is already closing.' : '⏳ Ce ticket est déjà en cours de fermeture.',
+                ephemeral: true
+            });
+        }
+        closingChannels.add(channel.id);
+        setTimeout(() => closingChannels.delete(channel.id), 15000);
+
         await interaction.reply({
             content: isEn
                 ? '🔒 **Closing ticket...** Archiving transcript and deleting channel in 5 seconds.'
@@ -763,9 +803,19 @@ module.exports = {
 
         let transcriptAttachment = null;
         try {
-            const transcript = await this.generateTranscriptString(channel, isEn);
-            const buffer = Buffer.from(transcript, 'utf-8');
-            transcriptAttachment = new AttachmentBuilder(buffer, { name: `transcript-${channel.name}.txt` });
+            const useHtml = subManager.hasFeature(guild.id, 'html_transcripts') && tConf.htmlTranscripts !== false;
+            if (useHtml) {
+                const html = await generateHtmlTranscript(channel, isEn);
+                const dir = path.join(process.cwd(), 'data', 'transcripts', guild.id);
+                if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+                const fileName = `${channel.name}-${Date.now()}.html`;
+                fs.writeFileSync(path.join(dir, fileName), html, 'utf8');
+                transcriptAttachment = new AttachmentBuilder(Buffer.from(html, 'utf-8'), { name: `transcript-${channel.name}.html` });
+            } else {
+                const transcript = await this.generateTranscriptString(channel, isEn);
+                const buffer = Buffer.from(transcript, 'utf-8');
+                transcriptAttachment = new AttachmentBuilder(buffer, { name: `transcript-${channel.name}.txt` });
+            }
         } catch (e) {
             console.error('Échec génération transcript:', e.message);
         }

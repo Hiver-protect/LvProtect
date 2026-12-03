@@ -210,13 +210,33 @@ async function handleJoinButton(interaction) {
     });
 }
 
+async function filterEligibleParticipants(client, gw, excludeIds = []) {
+    const excluded = new Set(excludeIds);
+    const candidates = (gw.participants || []).filter(id => !excluded.has(id));
+    if (candidates.length === 0) return [];
+
+    const guild = client.guilds.cache.get(gw.guildId) || await client.guilds.fetch(gw.guildId).catch(() => null);
+    if (!guild) return candidates;
+
+    const eligible = [];
+    for (const userId of candidates) {
+        const member = guild.members.cache.get(userId) || await guild.members.fetch(userId).catch(() => null);
+        if (!member) continue;
+        if (gw.requiredRoleId && !member.roles.cache.has(gw.requiredRoleId)) continue;
+        eligible.push(userId);
+    }
+    return eligible;
+}
+
 async function endGiveaway(client, gwId) {
     const all = loadAll();
     const gw = all[gwId];
     if (!gw || gw.ended) return null;
 
     gw.ended = true;
-    gw.winners = pickRandomWinners(gw.participants, gw.winnerCount);
+    const eligible = await filterEligibleParticipants(client, gw);
+    gw.winners = pickRandomWinners(eligible, gw.winnerCount);
+    gw.endedAt = Date.now();
     saveAll(all);
 
     const isEn = getLanguage(gw.guildId) === 'en';
@@ -257,10 +277,19 @@ async function rerollGiveaway(client, gwId) {
     const gw = all[gwId];
     if (!gw || !gw.ended) return null;
 
-    const newWinners = pickRandomWinners(gw.participants, 1);
+    const priorWinners = Array.isArray(gw.winners) ? gw.winners : [];
+    let eligible = await filterEligibleParticipants(client, gw, priorWinners);
+    if (!eligible.length) {
+        // Si tous les participants ont déjà gagné, autoriser un retirage parmi les membres encore présents
+        eligible = await filterEligibleParticipants(client, gw, []);
+    }
+    const newWinners = pickRandomWinners(eligible, 1);
     if (!newWinners.length) return { gw, winner: null };
 
     const winner = newWinners[0];
+    gw.winners = Array.from(new Set([...priorWinners, winner]));
+    saveAll(all);
+
     const isEn = getLanguage(gw.guildId) === 'en';
     const channel = await client.channels.fetch(gw.channelId).catch(() => null);
     if (channel && channel.isTextBased()) {
@@ -282,14 +311,28 @@ function listGuildGiveaways(guildId) {
         .sort((a, b) => b.endsAt - a.endsAt);
 }
 
+let watcherRunning = false;
 function startGiveawayWatcher(client) {
     const timer = setInterval(async () => {
-        const all = loadAll();
-        const now = Date.now();
-        for (const gw of Object.values(all)) {
-            if (!gw.ended && now >= gw.endsAt) {
-                await endGiveaway(client, gw.id).catch(() => {});
+        if (watcherRunning) return;
+        watcherRunning = true;
+        try {
+            const all = loadAll();
+            const now = Date.now();
+            let pruned = false;
+            const MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
+
+            for (const [id, gw] of Object.entries(all)) {
+                if (!gw.ended && now >= gw.endsAt) {
+                    await endGiveaway(client, gw.id).catch(() => {});
+                } else if (gw.ended && now - (gw.endedAt || gw.endsAt || 0) > MAX_AGE_MS) {
+                    delete all[id];
+                    pruned = true;
+                }
             }
+            if (pruned) saveAll(all);
+        } finally {
+            watcherRunning = false;
         }
     }, 10000);
     if (client?._intervals) client._intervals.add(timer);

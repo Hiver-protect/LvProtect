@@ -19,6 +19,7 @@ status_storage.json
 deployCache.json
 welcome.json
 data/
+*-base.js
 website/
 
 

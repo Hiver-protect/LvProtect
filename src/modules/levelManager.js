@@ -147,6 +147,7 @@ async function awardXp(guild, member, gained, client, { source = 'message', fall
     if (source === 'message') profile.messages = (profile.messages || 0) + 1;
     if (voiceMinutesDelta > 0) profile.voiceMinutes = (profile.voiceMinutes || 0) + voiceMinutesDelta;
 
+    const prevLevel = profile.level || 0;
     let leveledUp = false;
     while (profile.xp >= xpNeededForLevel(profile.level)) {
         profile.xp -= xpNeededForLevel(profile.level);
@@ -160,24 +161,30 @@ async function awardXp(guild, member, gained, client, { source = 'message', fall
         const isEn = getLanguage(guildId) === 'en';
         let rewardText = '';
 
-        // Attribution automatique du rôle récompense si configuré pour ce niveau (sécurisé anti-rôle dangereux)
+        // Attribution automatique de TOUS les rôles récompenses débloqués entre prevLevel+1 et profile.level
         const rewards = config.levelRewards || {};
-        const rewardRoleId = rewards[String(profile.level)];
-        if (rewardRoleId && member) {
-            const role = guild.roles.cache.get(rewardRoleId);
+        const unlockedRoles = [];
+        if (member) {
             const me = guild.members.me;
-            if (
-                role && me &&
-                me.roles.highest.position > role.position &&
-                !role.managed &&
-                !role.permissions.any(DANGEROUS_PERMISSIONS)
-            ) {
-                const granted = await member.roles.add(role, `[ShieldGuard Level] Récompense Niveau ${profile.level}`).then(() => true).catch(() => false);
-                if (granted) {
-                    rewardText = isEn
-                        ? `\n🎁 **Unlocked Role :** ${role}`
-                        : `\n🎁 **Rôle débloqué :** ${role}`;
+            for (let lvl = prevLevel + 1; lvl <= profile.level; lvl++) {
+                const rewardRoleId = rewards[String(lvl)];
+                if (!rewardRoleId) continue;
+                const role = guild.roles.cache.get(rewardRoleId);
+                if (
+                    role && me &&
+                    me.roles.highest.position > role.position &&
+                    !role.managed &&
+                    !role.permissions.any(DANGEROUS_PERMISSIONS) &&
+                    !member.roles.cache.has(role.id)
+                ) {
+                    const granted = await member.roles.add(role, `[ShieldGuard Level] Récompense Niveau ${lvl}`).then(() => true).catch(() => false);
+                    if (granted) unlockedRoles.push(role);
                 }
+            }
+            if (unlockedRoles.length > 0) {
+                rewardText = isEn
+                    ? `\n🎁 **Unlocked Role${unlockedRoles.length > 1 ? 's' : ''} :** ${unlockedRoles.join(', ')}`
+                    : `\n🎁 **Rôle${unlockedRoles.length > 1 ? 's' : ''} débloqué${unlockedRoles.length > 1 ? 's' : ''} :** ${unlockedRoles.join(', ')}`;
             }
         }
 
@@ -260,6 +267,15 @@ function startVoiceXpWatcher(client) {
                 const afkChannelId = config.afkVoiceChannelId || guild.afkChannelId || null;
                 const voiceXpPerMin = Math.max(1, Math.min(200, Number(config.voiceXpPerMin) || 12));
 
+                // Compter les humains actifs par salon vocal (anti-farming vocal en solo)
+                const activeCountByChannel = new Map();
+                for (const vs of guild.voiceStates.cache.values()) {
+                    if (!vs.channelId || !vs.member || vs.member.user?.bot) continue;
+                    if (afkChannelId && vs.channelId === afkChannelId) continue;
+                    if (vs.selfDeaf || vs.serverDeaf) continue;
+                    activeCountByChannel.set(vs.channelId, (activeCountByChannel.get(vs.channelId) || 0) + 1);
+                }
+
                 for (const vs of guild.voiceStates.cache.values()) {
                     const member = vs.member;
                     if (!member || member.user?.bot) continue;
@@ -268,6 +284,8 @@ function startVoiceXpWatcher(client) {
                     if (afkChannelId && vs.channelId === afkChannelId) continue;
                     // Ignore si sourd (AFK)
                     if (vs.selfDeaf || vs.serverDeaf) continue;
+                    // Anti-farm : au moins 2 humains actifs dans le salon vocal (sauf si voiceSoloXp === true)
+                    if (config.voiceSoloXp !== true && (activeCountByChannel.get(vs.channelId) || 0) < 2) continue;
 
                     if (levelsOn) {
                         await awardXp(guild, member, voiceXpPerMin, client, {
