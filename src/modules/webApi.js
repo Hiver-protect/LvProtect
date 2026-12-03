@@ -1340,6 +1340,11 @@ async function applyGuildPatch(guild, section, body, client, actor = null) {
         } else if (body.action === 'redeem_license_key' && body.key) {
             const res = subManager.redeemLicenseKey(guildId, body.key, actor || 'Web Dashboard');
             if (!res.ok) throw new Error(res.error);
+        } else if (body.action === 'register_license_key' && body.key) {
+            subManager.registerExternalLicenseKey(body.key, body.tier || 'premium', body.days ?? 30, actor || 'Founder');
+        } else if (body.action === 'owner_grant_plan' && ['starter', 'premium', 'vip'].includes(body.tier)) {
+            const days = Math.max(0, Math.min(3650, Math.round(Number(body.days ?? 30))));
+            subManager.setGuildPlan(guildId, body.tier, days, { activatedBy: actor || 'Founder', source: 'owner_grant' });
         } else if (body.action === 'activate_paypal_plan' && ['premium', 'vip'].includes(body.tier)) {
             const days = Math.max(1, Math.min(3650, Math.round(Number(body.days) || 30)));
             subManager.setGuildPlan(guildId, body.tier, days, {

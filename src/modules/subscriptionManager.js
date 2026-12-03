@@ -167,6 +167,25 @@ function generateLicenseKey(tier = 'premium', durationDays = 30, createdBy = 'Ow
     return store.keys[key];
 }
 
+function registerExternalLicenseKey(rawKey, tier = 'premium', durationDays = 30, createdBy = 'Founder') {
+    const cleanKey = String(rawKey || '').trim().toUpperCase();
+    if (!cleanKey || !['premium', 'vip'].includes(tier)) throw new Error('Clé ou tier invalide.');
+    const store = loadStore();
+    if (!store.keys[cleanKey]) {
+        store.keys[cleanKey] = {
+            key: cleanKey,
+            tier,
+            durationDays: Math.max(0, Math.round(Number(durationDays) || 0)),
+            createdBy,
+            createdAt: Date.now(),
+            redeemedByGuild: null,
+            redeemedAt: null
+        };
+        saveStore(store);
+    }
+    return store.keys[cleanKey];
+}
+
 function redeemLicenseKey(guildId, rawKey, actor = 'Admin') {
     const cleanKey = String(rawKey || '').trim().toUpperCase();
     const store = loadStore();
@@ -213,6 +232,7 @@ module.exports = {
     hasFeature,
     setGuildPlan,
     generateLicenseKey,
+    registerExternalLicenseKey,
     redeemLicenseKey,
     listLicenseKeys,
     getAllActiveSubscriptions
