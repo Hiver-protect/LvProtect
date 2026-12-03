@@ -593,6 +593,7 @@ function buildGuildDashboardPayload(guild, client) {
             globalBanlistEnabled: Boolean(gConf.globalBanlistEnabled),
             globalBanlist: globalBanlist.listGlobalBans(20),
             globalBanStats: globalBanlist.getGlobalStats(),
+            lastVipScan: (global.__sgLastVipScans && global.__sgLastVipScans.get(guild.id)) || null,
             aiStats: (() => { try { return require('./aiModeration').getAiStats(guild.id); } catch { return { blocked: 0, categories: {}, recent: [] }; } })(),
             customBotName: gConf.customBotName || '',
             customBotColor: gConf.customBotColor || '#ED4245',
@@ -1379,9 +1380,19 @@ async function applyGuildPatch(guild, section, body, client, actor = null) {
             if (!subManager.hasFeature(guildId, 'global_banlist')) {
                 throw new Error('Plan VIP Elite requis pour la Global Banlist.');
             }
-            globalBanlist.addGlobalBan(body.userId, body.reason || 'Raider signalé', actor || 'VIP Admin');
+            globalBanlist.addGlobalBan(body.userId, body.reason || 'Raider signalé', actor || 'VIP Admin', {
+                category: body.category || 'raider',
+                severity: body.severity || 'high'
+            });
         } else if (body.action === 'global_ban_remove' && body.userId) {
             globalBanlist.removeGlobalBan(body.userId);
+        } else if (body.action === 'global_ban_scan') {
+            if (!subManager.hasFeature(guildId, 'global_banlist')) {
+                throw new Error('Plan VIP Elite requis pour le Scanner Global Banlist.');
+            }
+            const report = await globalBanlist.scanGuildMembers(guild);
+            if (!global.__sgLastVipScans) global.__sgLastVipScans = new Map();
+            global.__sgLastVipScans.set(guildId, { ...report, scannedAt: Date.now() });
         } else if (body.action === 'restore_backup_selective' && body.backupId) {
             if (!subManager.hasFeature(guildId, 'auto_backup_1h')) {
                 throw new Error('Plan VIP Elite requis pour la restauration sélective.');
