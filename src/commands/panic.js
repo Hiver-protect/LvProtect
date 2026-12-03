@@ -74,7 +74,7 @@ module.exports = {
                 { name: '🛡️ Shields', value: '`Anti-Raid (3)` • `Anti-Nuke` • `Anti-Bot` • `ServerGuard`', inline: false },
                 { name: isEn ? '👮 Triggered by' : '👮 Déclenché par', value: `<@${interaction.user.id}>`, inline: true }
             )
-            .setFooter({ text: 'ShieldGuard v6.0 • Emergency Defense' })
+            .setFooter({ text: 'ShieldGuard v7.0 • Emergency Defense' })
             .setTimestamp();
 
         await interaction.editReply({ embeds: [embed] });

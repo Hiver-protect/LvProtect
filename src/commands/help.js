@@ -163,7 +163,7 @@ function buildHelpComponents(currentCategory = 'all', guild) {
             new StringSelectMenuOptionBuilder()
                 .setLabel(isEn ? 'Overview & All Commands (56)' : 'Vue d\'Ensemble & Toutes les Commandes (56)')
                 .setValue('all')
-                .setDescription(isEn ? 'Full summary of ShieldGuard v6.0 MAX' : 'Résumé complet de ShieldGuard v6.0 MAX')
+                .setDescription(isEn ? 'Full summary of ShieldGuard v7.0' : 'Résumé complet de ShieldGuard v7.0')
                 .setEmoji('📌')
                 .setDefault(currentCategory === 'all'),
             new StringSelectMenuOptionBuilder()

@@ -120,7 +120,7 @@ module.exports = {
                 { name: 'Anti-Link / Spam', value: `${flag(c.antiLink)} / ${flag(c.antiSpam)}`, inline: true },
                 { name: 'Anti-Mention', value: flag(c.antiMention), inline: true }
             )
-            .setFooter({ text: 'ShieldGuard v6.0 • /antiraid max' })
+            .setFooter({ text: 'ShieldGuard v7.0 • /antiraid max' })
             .setTimestamp();
         const row = new ActionRowBuilder().addComponents(
             new ButtonBuilder()
