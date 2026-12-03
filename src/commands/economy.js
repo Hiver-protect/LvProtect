@@ -4,7 +4,7 @@ const {
 } = require('discord.js');
 const economyManager = require('../modules/economyManager');
 const { getLanguage } = require('../modules/i18n');
-const { COLORS, DIVIDER, styledEmbed } = require('../modules/uiTheme');
+const { COLORS, DIVIDER, progressBar, styledEmbed } = require('../modules/uiTheme');
 
 const MEDALS = ['🥇', '🥈', '🥉'];
 
@@ -216,15 +216,22 @@ module.exports = {
             const target = interaction.options.getUser('membre') || interaction.user;
             const w = economyManager.getWallet(guild.id, target.id);
             const net = (w.balance || 0) + (w.bank || 0);
+            const lb = economyManager.getEconomyLeaderboard(guild.id, 100);
+            const ecoRankIdx = lb.findIndex(e => e.userId === target.id);
+            const ecoRankTxt = ecoRankIdx >= 0 ? `#${ecoRankIdx + 1}` : 'N/A';
+            const { bar: bankBar, percent: bankPct } = progressBar(w.bank || 0, Math.max(1, net), 10);
+
             const embed = styledEmbed(client, {
+                guildId: guild.id,
                 color: COLORS.GOLD,
                 title: `${sym} ${isEn ? 'Economy Profile' : 'Portefeuille'} • ${target.username}`,
                 description:
-                    `👛 **${isEn ? 'Wallet' : 'Portefeuille'} :** \`${(w.balance || 0).toLocaleString()}\` ${sym} ${cur}\n` +
-                    `🏦 **${isEn ? 'Bank' : 'Banque'} :** \`${(w.bank || 0).toLocaleString()}\` ${sym}\n` +
-                    `💎 **${isEn ? 'Net Worth' : 'Total Net'} :** \`${net.toLocaleString()}\` ${sym}\n\n` +
+                    `🏆 **${isEn ? 'Server Rank' : 'Rang Richesse'} :** \`${ecoRankTxt}\`  •  💎 **${isEn ? 'Net Worth' : 'Total Net'} :** \`${net.toLocaleString()}\` ${sym} ${cur}\n` +
                     `${DIVIDER}\n` +
-                    `🔥 **${isEn ? 'Daily Streak' : 'Série Daily'} :** \`${w.dailyStreak || 0}j\`  •  🎒 **${isEn ? 'Items' : 'Achats'} :** \`${(w.inventory || []).length}\``
+                    `👛 **${isEn ? 'Wallet' : 'Portefeuille'} :** \`${(w.balance || 0).toLocaleString()}\` ${sym}\n` +
+                    `🏦 **${isEn ? 'Secure Bank' : 'Banque Sécurisée'} :** \`${(w.bank || 0).toLocaleString()}\` ${sym} (**${bankPct}%**)\n` +
+                    `\`${bankBar}\`\n\n` +
+                    `🔥 **${isEn ? 'Daily Streak' : 'Série Daily'} :** \`${w.dailyStreak || 0}j\`  •  📈 **${isEn ? 'Total Earned' : 'Gains Cumulés'} :** \`${(w.totalEarned || net).toLocaleString()}\` ${sym}  •  🎒 **${isEn ? 'Items' : 'Achats'} :** \`${(w.inventory || []).length}\``
             }).setThumbnail(target.displayAvatarURL({ dynamic: true, size: 256 }));
             return interaction.reply({ embeds: [embed] });
         }

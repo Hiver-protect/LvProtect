@@ -24,7 +24,11 @@ const RANK_STYLE_PRESETS = {
     gold:     { bg1: '#120E05', bg2: '#261C08', bg3: '#0D0B07', a1: '#F5C443', a2: '#FEF08A', border: 'rgba(245, 196, 67, 0.58)' },
     emerald:  { bg1: '#04120C', bg2: '#0A291C', bg3: '#061418', a1: '#10B981', a2: '#34D399', border: 'rgba(16, 185, 129, 0.45)' },
     cyber:    { bg1: '#040B16', bg2: '#0A1E36', bg3: '#190A2E', a1: '#06B6D4', a2: '#A855F7', border: 'rgba(6, 182, 212, 0.48)' },
-    minimal:  { bg1: '#08090C', bg2: '#12141B', bg3: '#0A0B0F', a1: '#CBD5E1', a2: '#64748B', border: 'rgba(255, 255, 255, 0.16)' }
+    minimal:  { bg1: '#08090C', bg2: '#12141B', bg3: '#0A0B0F', a1: '#CBD5E1', a2: '#64748B', border: 'rgba(255, 255, 255, 0.16)' },
+    obsidian: { bg1: '#070709', bg2: '#141418', bg3: '#0B0B0E', a1: '#F4F4F5', a2: '#A1A1AA', border: 'rgba(244, 244, 245, 0.22)' },
+    aurora:   { bg1: '#04101C', bg2: '#0C283B', bg3: '#131636', a1: '#2DD4BF', a2: '#818CF8', border: 'rgba(45, 212, 191, 0.42)' },
+    sunset:   { bg1: '#1A0810', bg2: '#361322', bg3: '#1D120A', a1: '#FB7185', a2: '#F59E0B', border: 'rgba(251, 113, 133, 0.46)' },
+    royal:    { bg1: '#0D061A', bg2: '#21103F', bg3: '#150B24', a1: '#A855F7', a2: '#F5C443', border: 'rgba(168, 85, 247, 0.48)' }
 };
 
 function drawRoundedRect(ctx, x, y, w, h, r) {
@@ -121,14 +125,30 @@ async function renderRankCard({
         ctx.fillRect(0, 0, W, H);
     }
 
-    // 2. Panneau Verre Intérieur
+    // 2. Panneau Verre Intérieur + Micro-grille architecturale
     ctx.save();
     drawRoundedRect(ctx, 22, 22, W - 44, H - 44, 22);
-    ctx.fillStyle = 'rgba(8, 12, 24, 0.72)';
+    ctx.fillStyle = 'rgba(8, 12, 24, 0.74)';
     ctx.fill();
-    ctx.lineWidth = cardStyle === 'gold' ? 2.5 : 1.5;
+    ctx.lineWidth = (cardStyle === 'gold' || cardStyle === 'royal') ? 2.5 : 1.5;
     ctx.strokeStyle = st.border;
     ctx.stroke();
+
+    // Reflet vitré diagonal subtil
+    const sheen = ctx.createLinearGradient(22, 22, W * 0.65, H * 0.55);
+    sheen.addColorStop(0, 'rgba(255,255,255,0.06)');
+    sheen.addColorStop(0.5, 'rgba(255,255,255,0.015)');
+    sheen.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = sheen;
+    ctx.fill();
+
+    // Points de grille discrets en arrière-plan
+    ctx.fillStyle = 'rgba(255,255,255,0.045)';
+    for (let gx = 48; gx < W - 44; gx += 32) {
+        for (let gy = 48; gy < H - 44; gy += 32) {
+            ctx.fillRect(gx, gy, 1.5, 1.5);
+        }
+    }
 
     const topLine = ctx.createLinearGradient(40, 22, W - 40, 22);
     topLine.addColorStop(0, 'rgba(255,255,255,0)');

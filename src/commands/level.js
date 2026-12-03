@@ -158,6 +158,39 @@ module.exports = {
                         .setDescriptionLocalizations({ 'en-US': 'XP earned per minute in voice (1 to 200)', 'en-GB': 'XP earned per minute in voice (1 to 200)' })
                         .setMinValue(1)
                         .setMaxValue(200)
+                        .setRequired(false)))
+
+        // 9. STYLE (CUSTOMISATION CARTE DE RANG)
+        .addSubcommand(sub =>
+            sub.setName('style')
+                .setDescription('Personnaliser le thème, la couleur d\'accent et le fond HD de la carte de rang (Admin)')
+                .setDescriptionLocalizations({
+                    'en-US': 'Customize Rank Card theme, accent color and HD background (Admin)',
+                    'en-GB': 'Customize Rank Card theme, accent color and HD background (Admin)'
+                })
+                .addStringOption(opt =>
+                    opt.setName('theme')
+                        .setDescription('Choisir un des 10 thèmes Studio HD')
+                        .setRequired(true)
+                        .addChoices(
+                            { name: '💎 Sapphire Pro', value: 'sapphire' },
+                            { name: '🔥 Crimson Guard', value: 'crimson' },
+                            { name: '👑 Gold VIP', value: 'gold' },
+                            { name: '🌿 Emerald Clean', value: 'emerald' },
+                            { name: '⚡ Cyber Néon', value: 'cyber' },
+                            { name: '🖤 Minimal', value: 'minimal' },
+                            { name: '🌑 Obsidian Carbon', value: 'obsidian' },
+                            { name: '🌌 Aurora Borealis', value: 'aurora' },
+                            { name: '🌅 Sunset Luxury', value: 'sunset' },
+                            { name: '💜 Royal Amethyst', value: 'royal' }
+                        ))
+                .addStringOption(opt =>
+                    opt.setName('accent')
+                        .setDescription('Couleur d\'accent hexadécimale optionnelle (ex: #2DD4BF)')
+                        .setRequired(false))
+                .addStringOption(opt =>
+                    opt.setName('fond')
+                        .setDescription('URL image de fond HD optionnelle (ou "reset" pour retirer)')
                         .setRequired(false))),
 
     async execute(interaction, client) {
@@ -166,6 +199,71 @@ module.exports = {
         const isEn = getLanguage(guild.id) === 'en';
         const config = getConfig(guild.id) || {};
         const isAdmin = interaction.member.permissions.has(PermissionFlagsBits.Administrator);
+
+        if (sub === 'style') {
+            if (!isAdmin) {
+                return interaction.reply({ content: isEn ? '❌ Administrator permission required.' : '❌ Permission Administrateur requise.', ephemeral: true });
+            }
+            await interaction.deferReply();
+            const theme = interaction.options.getString('theme', true);
+            const rawAccent = interaction.options.getString('accent');
+            const rawBg = interaction.options.getString('fond');
+
+            updateConfig(guild.id, 'rankCardStyle', theme);
+            let accentToUse = config.rankCardAccent || null;
+            if (rawAccent !== null) {
+                const cleanHex = rawAccent.trim().startsWith('#') ? rawAccent.trim() : `#${rawAccent.trim()}`;
+                if (/^#[0-9a-fA-F]{6}$/.test(cleanHex)) {
+                    updateConfig(guild.id, 'rankCardAccent', cleanHex);
+                    accentToUse = cleanHex;
+                } else if (rawAccent.trim().toLowerCase() === 'reset') {
+                    updateConfig(guild.id, 'rankCardAccent', null);
+                    accentToUse = null;
+                }
+            }
+            let bgToUse = config.rankCardBg || '';
+            if (rawBg !== null) {
+                if (rawBg.trim().toLowerCase() === 'reset') {
+                    updateConfig(guild.id, 'rankCardBg', '');
+                    bgToUse = '';
+                } else if (/^https?:\/\//i.test(rawBg.trim())) {
+                    updateConfig(guild.id, 'rankCardBg', rawBg.trim());
+                    bgToUse = rawBg.trim();
+                }
+            }
+
+            const profile = levelManager.getUserProfile(guild.id, interaction.user.id);
+            const rank = levelManager.getUserRank(guild.id, interaction.user.id);
+            const needed = levelManager.xpNeededForLevel(profile.level);
+            const wallet = economyManager.getWallet(guild.id, interaction.user.id);
+            let pngBuf = null;
+            try {
+                pngBuf = await renderRankCard({
+                    username: interaction.user.globalName || interaction.user.username,
+                    avatarUrl: interaction.user.displayAvatarURL({ extension: 'png', size: 256 }),
+                    level: profile.level,
+                    rank,
+                    xp: profile.xp,
+                    neededXp: needed,
+                    totalXp: profile.totalXp || 0,
+                    messages: profile.messages || 0,
+                    voiceMinutes: profile.voiceMinutes || 0,
+                    coins: (wallet.balance || 0) + (wallet.bank || 0),
+                    guildName: guild.name,
+                    cardStyle: theme,
+                    accentColor: accentToUse,
+                    backgroundUrl: bgToUse
+                });
+            } catch {}
+
+            const msg = isEn
+                ? `✅ Rank Card updated to **${theme.toUpperCase()}**${accentToUse ? ` • Accent \`${accentToUse}\`` : ''} !`
+                : `✅ Style de Carte de Rang mis à jour : **${theme.toUpperCase()}**${accentToUse ? ` • Accent \`${accentToUse}\`` : ''} !`;
+            if (pngBuf) {
+                return interaction.editReply({ content: msg, files: [new AttachmentBuilder(pngBuf, { name: `rank-preview-${theme}.png` })] });
+            }
+            return interaction.editReply({ content: msg });
+        }
 
         // 1. RANK CARD (PNG HD AAA avec fallback Embed)
         if (sub === 'rank') {
