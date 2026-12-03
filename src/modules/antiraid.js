@@ -321,6 +321,39 @@ async function handleMemberJoin(member, client) {
         }
     }
 
+    // 0B. Anti-Raid IA Prédictif (VIP Elite — Score de risque 0-100 sur nouveaux comptes suspects)
+    if (!member.user.bot && config.predictiveAntiRaid && subManager.hasFeature(guildId, 'global_banlist')) {
+        let risk = 0;
+        const reasons = [];
+        const ageHours = (now - member.user.createdTimestamp) / (1000 * 60 * 60);
+        if (ageHours < 6) { risk += 45; reasons.push(isEn ? 'Account < 6h' : 'Compte < 6h'); }
+        else if (ageHours < 48) { risk += 25; reasons.push(isEn ? 'Account < 48h' : 'Compte < 48h'); }
+        if (!member.user.avatar) { risk += 25; reasons.push(isEn ? 'Default avatar' : 'Avatar par défaut'); }
+        if (/\d{4,}$/.test(member.user.username) || /^[a-z]{2,4}\d{5,}$/i.test(member.user.username)) {
+            risk += 20;
+            reasons.push(isEn ? 'Bot-like username' : 'Pseudo généré auto');
+        }
+        const recentCount = (recentJoins.get(guildId) || []).filter(t => now - t < 15000).length;
+        if (recentCount >= 3) { risk += 20; reasons.push(isEn ? 'Join burst' : 'Pic d\'arrivées'); }
+
+        if (risk >= 70) {
+            let measure = isEn ? '1h Timeout' : 'Timeout 1h';
+            if (config.quarantineRole) {
+                await quarantineManager.quarantineMember(guild, member, 'ShieldGuard Predictive AI', `Risk ${risk}/100: ${reasons.join(', ')}`).catch(() => {});
+                measure = isEn ? 'Auto Quarantine' : 'Quarantaine Auto';
+            } else if (member.moderatable) {
+                await member.timeout(60 * 60 * 1000, `[ShieldGuard Predictive AI] Risk ${risk}/100`).catch(() => {});
+            }
+            const predEmbed = new EmbedBuilder()
+                .setColor(0xF59E0B)
+                .setTitle(isEn ? `🧠 PREDICTIVE ANTI-RAID: High-Risk Alt (${risk}/100)` : `🧠 ANTI-RAID IA PRÉDICTIF : Compte à Risque (${risk}/100)`)
+                .setDescription(`**${member.user.tag}** (\`${member.id}\`) — ${reasons.join(' • ')}`)
+                .addFields({ name: isEn ? '🛡️ Action' : '🛡️ Mesure', value: measure, inline: true })
+                .setTimestamp();
+            await sendSecurityLog(guild, predEmbed, client);
+        }
+    }
+
     // 1. Vérification Anti-Bot
     if (member.user.bot) {
         const kicked = await handleBotAdd(member, client);

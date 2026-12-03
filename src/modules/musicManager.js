@@ -217,6 +217,34 @@ function getOrCreateSession(guildId) {
                 playTrackInternal(state, state.current, state.playToken).catch(() => { });
                 return;
             }
+            // Auto-DJ IA (Premium / VIP) : enchaîne automatiquement un vrai hit si la file est vide
+            try {
+                const { getConfig } = require('./guildConfig');
+                const subMgr = require('./subscriptionManager');
+                const gConf = getConfig(guildId) || {};
+                if (gConf.autoDjEnabled && subMgr.hasFeature(guildId, 'audio_dsp') && CURATED_MUSIC_PLAYLISTS.length && state.connection) {
+                    const allHits = CURATED_MUSIC_PLAYLISTS.flatMap(p => p.tracks || []);
+                    const pick = allHits[Math.floor(Math.random() * allHits.length)];
+                    if (pick) {
+                        const djTrack = {
+                            id: `autodj_${Date.now()}`,
+                            title: pick,
+                            source: 'Auto-DJ IA • YouTube HD',
+                            lazyQuery: pick,
+                            requestedBy: '🎧 Auto-DJ IA',
+                            addedAt: Date.now()
+                        };
+                        const tok = state.playToken;
+                        setTimeout(() => {
+                            if (state.switching || tok !== state.playToken) return;
+                            playTrackInternal(state, djTrack, tok).then(() => {
+                                if (state.guild) syncVoicePanel(state.guild).catch(() => {});
+                            }).catch(() => {});
+                        }, 500);
+                        return;
+                    }
+                }
+            } catch {}
             state.current = null;
             state.activePlaylistId = null;
             state.paused = false;

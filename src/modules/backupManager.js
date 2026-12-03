@@ -360,12 +360,76 @@ function startAutoBackupWatcher(client) {
     if (typeof autoBackupTimer.unref === 'function') autoBackupTimer.unref();
 }
 
+async function restoreBackupSelective(guild, backupId, { restoreRoles = true, restoreChannels = true } = {}) {
+    const backup = getBackup(guild.id, backupId);
+    if (!backup) throw new Error('Sauvegarde introuvable / Backup not found.');
+    const stats = { rolesCreated: 0, categoriesCreated: 0, channelsCreated: 0, errors: 0 };
+    const roleMap = new Map();
+    for (const r of guild.roles.cache.values()) roleMap.set(r.name, r.id);
+
+    if (restoreRoles) {
+        for (const rData of backup.roles || []) {
+            if (roleMap.has(rData.name)) continue;
+            try {
+                const created = await guild.roles.create({
+                    name: rData.name,
+                    color: rData.color || 0,
+                    hoist: Boolean(rData.hoist),
+                    mentionable: Boolean(rData.mentionable),
+                    permissions: BigInt(rData.permissions || '0'),
+                    reason: `[ShieldGuard VIP Selective Restore] ${backup.id}`
+                });
+                roleMap.set(created.name, created.id);
+                stats.rolesCreated++;
+            } catch { stats.errors++; }
+        }
+    }
+
+    if (restoreChannels) {
+        const categoryMap = new Map();
+        for (const ch of guild.channels.cache.values()) {
+            if (ch.type === ChannelType.GuildCategory) categoryMap.set(ch.name, ch.id);
+        }
+        for (const catData of backup.categories || []) {
+            if (categoryMap.has(catData.name)) continue;
+            try {
+                const createdCat = await guild.channels.create({
+                    name: catData.name,
+                    type: ChannelType.GuildCategory,
+                    permissionOverwrites: deserializeOverwrites(catData.overwrites, guild, roleMap),
+                    reason: `[ShieldGuard VIP Selective Restore] ${backup.id}`
+                });
+                categoryMap.set(createdCat.name, createdCat.id);
+                stats.categoriesCreated++;
+            } catch { stats.errors++; }
+        }
+        const existingKeys = new Set(guild.channels.cache.map(c => `${c.type}:${c.parent?.name || ''}:${c.name}`));
+        for (const chData of backup.channels || []) {
+            const key = `${chData.type}:${chData.parentName || ''}:${chData.name}`;
+            if (existingKeys.has(key)) continue;
+            try {
+                const opts = {
+                    name: chData.name,
+                    type: chData.type,
+                    permissionOverwrites: deserializeOverwrites(chData.overwrites, guild, roleMap),
+                    reason: `[ShieldGuard VIP Selective Restore] ${backup.id}`
+                };
+                if (chData.parentName && categoryMap.has(chData.parentName)) opts.parent = categoryMap.get(chData.parentName);
+                await guild.channels.create(opts);
+                stats.channelsCreated++;
+            } catch { stats.errors++; }
+        }
+    }
+    return { backup, stats };
+}
+
 module.exports = {
     createBackup,
     listBackups,
     getBackup,
     deleteBackup,
     restoreBackup,
+    restoreBackupSelective,
     startAutoBackupWatcher,
     MAX_BACKUPS_PER_GUILD
 };

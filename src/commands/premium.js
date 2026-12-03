@@ -70,6 +70,20 @@ module.exports = {
                         .setMaxValue(3650)
                         .setRequired(false)
                 )
+        )
+        .addSubcommand(sub =>
+            sub.setName('recap')
+                .setDescription('[VIP Elite] Générer et publier un résumé structuré de réunion vocale Staff.')
+                .addStringOption(opt =>
+                    opt.setName('title')
+                        .setDescription('Titre de la réunion')
+                        .setRequired(true)
+                )
+                .addStringOption(opt =>
+                    opt.setName('notes')
+                        .setDescription('Points clés / décisions (séparés par ;)')
+                        .setRequired(true)
+                )
         ),
 
     async execute(interaction) {
@@ -119,6 +133,41 @@ module.exports = {
                     ? `Server **${interaction.guild.name}** is now upgraded to **${res.subscription.plan.name}**!\nConfigure all exclusive features in the **Web Dashboard → 👑 Premium & VIP**.`
                     : `Le serveur **${interaction.guild.name}** passe désormais au plan **${res.subscription.plan.name}** !\nConfigurez toutes les fonctions exclusives dans le **Dashboard Web → 👑 Premium & VIP**.`)
                 .setTimestamp();
+            return interaction.reply({ embeds: [embed] });
+        }
+
+        if (sub === 'recap') {
+            if (!subManager.hasFeature(interaction.guildId, 'priority_support')) {
+                return interaction.reply({ content: '👑 Cette fonction nécessite le plan **VIP Elite**.', ephemeral: true });
+            }
+            const title = interaction.options.getString('title', true).slice(0, 120);
+            const rawNotes = interaction.options.getString('notes', true);
+            const bullets = rawNotes.split(';').map(s => s.trim()).filter(Boolean).map((s, i) => `**${i + 1}.** ${s}`).join('\n');
+            const vc = interaction.member?.voice?.channel;
+            const participants = vc
+                ? Array.from(vc.members.values()).filter(m => !m.user.bot).map(m => `${m}`).join(', ')
+                : `${interaction.user}`;
+
+            const { getConfig } = require('../modules/guildConfig');
+            const cfg = getConfig(interaction.guildId) || {};
+            const targetCh = (cfg.voiceRecapChannel && interaction.guild.channels.cache.get(cfg.voiceRecapChannel)) || interaction.channel;
+
+            const embed = new EmbedBuilder()
+                .setColor(0xF5C443)
+                .setTitle(`🎙️ Résumé Réunion Staff — ${title}`)
+                .setDescription(bullets || rawNotes)
+                .addFields(
+                    { name: '👥 Participants', value: (participants || `${interaction.user}`).slice(0, 1000), inline: false },
+                    { name: '📍 Salon Vocal', value: vc ? `🔊 ${vc.name}` : 'Texte', inline: true },
+                    { name: '📝 Rédigé par', value: `${interaction.user}`, inline: true }
+                )
+                .setFooter({ text: cfg.customBotFooter || 'ShieldGuard VIP Elite • Staff Meeting Recap' })
+                .setTimestamp();
+
+            if (targetCh && targetCh.id !== interaction.channelId && targetCh.isTextBased()) {
+                await targetCh.send({ embeds: [embed] }).catch(() => {});
+                return interaction.reply({ content: `✅ Résumé de réunion publié dans <#${targetCh.id}> !`, ephemeral: true });
+            }
             return interaction.reply({ embeds: [embed] });
         }
 

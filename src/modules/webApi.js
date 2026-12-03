@@ -583,6 +583,10 @@ function buildGuildDashboardPayload(guild, client) {
             aiModEnabled: Boolean(gConf.aiModEnabled),
             aiModSensitivity: gConf.aiModSensitivity || 'medium',
             aiModAction: gConf.aiModAction || 'timeout',
+            autoDjEnabled: Boolean(gConf.autoDjEnabled),
+            predictiveAntiRaid: Boolean(gConf.predictiveAntiRaid),
+            welcomeGifUrl: gConf.welcomeGifUrl || '',
+            voiceRecapChannel: gConf.voiceRecapChannel || null,
             autoBackupEnabled: Boolean(gConf.autoBackupEnabled),
             autoBackupHours: Number(gConf.autoBackupHours) || 6,
             htmlTranscripts: tConf.htmlTranscripts !== false,
@@ -724,6 +728,15 @@ async function applyGuildPatch(guild, section, body, client, actor = null) {
         if (typeof body.aiModEnabled === 'boolean') updateConfig(guildId, 'aiModEnabled', body.aiModEnabled);
         if (['low', 'medium', 'strict'].includes(body.aiModSensitivity)) updateConfig(guildId, 'aiModSensitivity', body.aiModSensitivity);
         if (['delete', 'timeout', 'quarantine'].includes(body.aiModAction)) updateConfig(guildId, 'aiModAction', body.aiModAction);
+        if (typeof body.autoDjEnabled === 'boolean') updateConfig(guildId, 'autoDjEnabled', body.autoDjEnabled);
+        if (typeof body.predictiveAntiRaid === 'boolean') updateConfig(guildId, 'predictiveAntiRaid', body.predictiveAntiRaid);
+        if (typeof body.welcomeGifUrl === 'string') {
+            const gif = body.welcomeGifUrl.trim();
+            updateConfig(guildId, 'welcomeGifUrl', /^https?:\/\/.+/i.test(gif) ? gif.slice(0, 320) : '');
+        }
+        if (Object.prototype.hasOwnProperty.call(body, 'voiceRecapChannel')) {
+            updateConfig(guildId, 'voiceRecapChannel', body.voiceRecapChannel || null);
+        }
         if (typeof body.autoBackupEnabled === 'boolean') updateConfig(guildId, 'autoBackupEnabled', body.autoBackupEnabled);
         if (Number(body.autoBackupHours) >= 1) updateConfig(guildId, 'autoBackupHours', Math.min(168, Math.max(1, Math.round(Number(body.autoBackupHours)))));
         if (typeof body.htmlTranscripts === 'boolean') ticketConfig.updateTicketConfig(guildId, { htmlTranscripts: body.htmlTranscripts });
@@ -1327,6 +1340,14 @@ async function applyGuildPatch(guild, section, body, client, actor = null) {
             globalBanlist.addGlobalBan(body.userId, body.reason || 'Raider signalé', actor || 'VIP Admin');
         } else if (body.action === 'global_ban_remove' && body.userId) {
             globalBanlist.removeGlobalBan(body.userId);
+        } else if (body.action === 'restore_backup_selective' && body.backupId) {
+            if (!subManager.hasFeature(guildId, 'auto_backup_1h')) {
+                throw new Error('Plan VIP Elite requis pour la restauration sélective.');
+            }
+            await backupManager.restoreBackupSelective(guild, String(body.backupId), {
+                restoreRoles: body.restoreRoles !== false,
+                restoreChannels: body.restoreChannels !== false
+            });
         } else if (body.action === 'fetch_channel_messages' && body.channelId) {
             const targetCh = guild.channels.cache.get(body.channelId);
             if (targetCh && targetCh.isTextBased?.()) {

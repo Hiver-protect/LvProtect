@@ -63,8 +63,23 @@ module.exports = {
                         .replace(/{type}/g, isBot ? '🤖 Bot' : (isEn ? '👤 Human' : '👤 Humain'));
 
                     const welcomeText = replaceVars(isBot ? defaultWelcome : (wConf.message || defaultWelcome));
+                    const gConfPrem = getConfig(guild.id) || {};
+                    const subMgr = require('../modules/subscriptionManager');
+                    const customGif = typeof gConfPrem.welcomeGifUrl === 'string' && /^https?:\/\/.+/i.test(gConfPrem.welcomeGifUrl.trim()) && subMgr.hasFeature(guild.id, 'gif_cards')
+                        ? gConfPrem.welcomeGifUrl.trim()
+                        : null;
 
-                    if (wConf.cardEnabled !== false) {
+                    if (customGif) {
+                        const gifEmbed = new EmbedBuilder()
+                            .setColor(gConfPrem.customBotColor || (isBot ? 0x5865F2 : 0xED4245))
+                            .setTitle(`${isBot ? (isEn ? '🤖 NEW BOT' : '🤖 NOUVEAU BOT') : replaceVars(wConf.cardTitle || (isEn ? 'WELCOME' : 'BIENVENUE'))} • ${member.displayName || member.user.username}`)
+                            .setDescription(welcomeText)
+                            .setThumbnail(member.user.displayAvatarURL({ dynamic: true, size: 256 }))
+                            .setImage(customGif)
+                            .setFooter({ text: gConfPrem.customBotFooter || `ShieldGuard VIP • ${guild.name}` })
+                            .setTimestamp();
+                        await wChannel.send({ content: `<@${member.id}>`, embeds: [gifEmbed] }).catch(() => {});
+                    } else if (wConf.cardEnabled !== false) {
                         try {
                             const { AttachmentBuilder } = require('discord.js');
                             const { renderWelcomeCard } = require('../modules/welcomeCard');
