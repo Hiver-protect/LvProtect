@@ -689,6 +689,44 @@ function runYtDlpJson(args, timeoutMs = 15000) {
     });
 }
 
+const INVIDIOUS_INSTANCES = [
+    'https://inv.nadeko.net',
+    'https://invidious.nerdvpn.de',
+    'https://invidious.jing.rocks',
+    'https://yt.artemislena.eu'
+];
+
+async function resolveInvidiousAudioStream(ytUrl) {
+    const m = String(ytUrl || '').match(/(?:v=|youtu\.be\/|shorts\/)([a-zA-Z0-9_-]{11})/);
+    const vid = m?.[1];
+    if (!vid) return null;
+    for (const base of INVIDIOUS_INSTANCES) {
+        try {
+            const ctrl = new AbortController();
+            const timer = setTimeout(() => ctrl.abort(), 4500);
+            const res = await fetch(`${base}/api/v1/videos/${vid}?fields=adaptiveFormats,title,lengthSeconds`, {
+                headers: { 'User-Agent': 'ShieldGuard-Music/7.0' },
+                signal: ctrl.signal
+            });
+            clearTimeout(timer);
+            if (!res.ok) continue;
+            const data = await res.json();
+            const formats = Array.isArray(data?.adaptiveFormats) ? data.adaptiveFormats : [];
+            const audioFmt = formats
+                .filter(f => f?.url && /^audio\//i.test(f.type || ''))
+                .sort((a, b) => Number(b.bitrate || 0) - Number(a.bitrate || 0))[0];
+            if (audioFmt?.url) {
+                return {
+                    streamUrl: audioFmt.url,
+                    durationSec: Number(data.lengthSeconds || 0),
+                    title: data.title || null
+                };
+            }
+        } catch {}
+    }
+    return null;
+}
+
 /**
  * Résout la VRAIE piste officielle YouTube (complète, vitesse normale 1.0x, zéro sped-up / nightcore / remix / short)
  */
@@ -1176,6 +1214,20 @@ async function playTrackInternal(state, track, expectedToken = null) {
         }
         if (!hasYoutubeCookies()) {
             _ytBlockedUntil = Date.now() + 5 * 60 * 1000;
+        }
+    }
+
+    // Moteur 1C : Relais YouTube Invidious (100% musiques complètes même si l'IP VPS est bloquée par YouTube)
+    if (track.ytUrl && !track.streamUrl) {
+        const inv = await resolveInvidiousAudioStream(track.ytUrl);
+        if (token !== state.playToken) return;
+        if (inv?.streamUrl) {
+            track.streamUrl = inv.streamUrl;
+            if (inv.durationSec && !track.durationSec) track.durationSec = inv.durationSec;
+            if (inv.title && (!track.title || /^https?:\/\//i.test(track.title))) track.title = inv.title.slice(0, 110);
+            track.source = track.source && /Spotify/i.test(track.source) ? 'Spotify → YouTube HD' : 'YouTube HD (Proxy)';
+            track.ytUrl = null;
+            track.ytSearch = null;
         }
     }
 
