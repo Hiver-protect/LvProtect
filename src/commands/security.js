@@ -198,7 +198,7 @@ module.exports = {
                           `• **Mode Nuit :** Surveillance nocturne automatique (23h - 07h)\n` +
                           `• **Auto-Modération :** Paliers stricts avec sanctions automatiques`
                 )
-                .setFooter({ text: "ShieldGuard Core Security", iconURL: client.user.displayAvatarURL() })
+                .setFooter({ text: "ShieldGuard v7.0 • Core Security", iconURL: client.user.displayAvatarURL() })
                 .setTimestamp();
 
             const row = new ActionRowBuilder().addComponents(

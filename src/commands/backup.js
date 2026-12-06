@@ -150,7 +150,7 @@ module.exports = {
                         { name: isEn ? '📁 Categories' : '📁 Catégories', value: `\`${snap.categories.length}\``, inline: true },
                         { name: isEn ? '💬 Channels' : '💬 Salons', value: `\`${snap.channels.length}\``, inline: true }
                     )
-                    .setFooter({ text: 'ShieldGuard Backup Engine', iconURL: client.user.displayAvatarURL() })
+                    .setFooter({ text: 'ShieldGuard v7.0 • Backup Engine', iconURL: client.user.displayAvatarURL() })
                     .setTimestamp();
 
                 await interaction.editReply({ embeds: [embed] });
@@ -221,7 +221,7 @@ module.exports = {
                     { name: isEn ? '📁 Categories' : '📁 Catégories', value: `\`${snap.categories.length}\``, inline: true },
                     { name: isEn ? '💬 Channels' : '💬 Salons', value: `\`${snap.channels.length}\``, inline: true }
                 )
-                .setFooter({ text: 'ShieldGuard Backup Engine' })
+                .setFooter({ text: 'ShieldGuard v7.0 • Backup Engine' })
                 .setTimestamp();
 
             return interaction.reply({ embeds: [embed], ephemeral: true });
