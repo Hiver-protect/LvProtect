@@ -139,7 +139,7 @@ module.exports = {
                 `**${isEn ? 'Available Roles' : 'Rôles Disponibles'} :**\n${roleLines}`
             )
             .setThumbnail(guild.iconURL({ dynamic: true }))
-            .setFooter({ text: 'ShieldGuard Self-Roles Engine', iconURL: client.user.displayAvatarURL() })
+            .setFooter({ text: 'ShieldGuard v7.0 • Self-Roles Engine', iconURL: client.user.displayAvatarURL() })
             .setTimestamp();
 
         const row = new ActionRowBuilder().addComponents(
