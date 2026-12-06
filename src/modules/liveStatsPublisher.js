@@ -11,7 +11,7 @@ const { buildStatsPayload, buildGuildDashboardPayload, applyGuildPatch } = requi
 const TARGET_REPO = process.env.WEBSITE_REPO || 'Hiver-protect/ShieldGuard-wbsite';
 const TARGET_BRANCH = 'live-data';
 const TARGET_FILE = 'live-stats.json';
-const DEFAULT_RENDER_URL = 'https://shieldguard-wbsite.onrender.com';
+const DEFAULT_RENDER_URL = 'https://shield-guard-wbsite.vercel.app';
 const GITHUB_INTERVAL_MS = 60 * 1000;
 const RENDER_INTERVAL_MS = 4000;
 

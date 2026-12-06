@@ -11,7 +11,7 @@ const os = require('os');
 const zlib = require('zlib');
 const { ChannelType, PermissionsBitField, PermissionFlagsBits, EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle } = require('discord.js');
 
-const DEFAULT_PUBLIC_WEB_URL = 'https://hiver-protect.github.io/ShieldGuard-wbsite';
+const DEFAULT_PUBLIC_WEB_URL = 'https://shield-guard-wbsite.vercel.app';
 function getWebBaseUrl() {
     const raw = (process.env.WEB_URL || process.env.PUBLIC_WEB_URL || DEFAULT_PUBLIC_WEB_URL).trim().replace(/\/+$/, '');
     return raw || DEFAULT_PUBLIC_WEB_URL;

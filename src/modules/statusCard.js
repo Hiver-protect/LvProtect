@@ -193,7 +193,7 @@ async function renderStatusCard({
     ctx.font = '600 18px sans-serif';
     ctx.fillStyle = '#92A8CE';
     const timeStr = new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-    const webLabel = (process.env.WEB_URL || 'hiver-protect.github.io/ShieldGuard-wbsite').replace(/^https?:\/\//i, '').replace(/\/+$/, '');
+    const webLabel = (process.env.WEB_URL || 'shield-guard-wbsite.vercel.app').replace(/^https?:\/\//i, '').replace(/\/+$/, '');
     ctx.fillText(`BOT LIVE • Synchro Temps Réel (${timeStr}) • ${webLabel}`, PAD + 116, PAD + 82);
 
     const wLive = drawPill(ctx, 'BOT LIVE', W - PAD - 24, PAD + 59, {

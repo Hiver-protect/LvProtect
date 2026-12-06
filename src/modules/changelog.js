@@ -13,7 +13,7 @@ const path = require('path');
 const CHANGELOG_CHANNEL_ID = process.env.CHANGELOG_CHANNEL_ID || '1577049234497216538';
 const STORE_PATH = path.join(process.cwd(), 'data', 'last_changelog.json');
 const SUPPORT_URL = 'https://discord.gg/xzFhXQU9WR';
-const DASHBOARD_URL = 'https://hiver-protect.github.io/ShieldGuard-wbsite/';
+const DASHBOARD_URL = process.env.WEB_URL || 'https://shield-guard-wbsite.vercel.app/';
 const { atomicWriteJson } = require('./guildConfig');
 
 function loadLastChangelogData() {
