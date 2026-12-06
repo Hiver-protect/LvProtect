@@ -1123,7 +1123,7 @@ async function playTrackInternal(state, track, expectedToken = null) {
     // Moteur 1A & 1B (YouTube HD officiel 100% complet via yt-dlp) :
     // 1A = cookies YouTube si configurés, 1B = clients mobile/TV sans cookies (android_vr, tv_embedded, ios)
     const ytAllowed = hasYoutubeCookies() || Date.now() >= _ytBlockedUntil;
-    if (track.ytUrl || track.ytSearch) {
+    if ((track.ytUrl || track.ytSearch) && ytAllowed) {
         let target = track.ytUrl;
         if (!target && track.ytSearch && ytAllowed) {
             const meta = await resolveYouTubeOfficialMeta(track.lazyQuery || track.ytSearch.replace(/\s+official audio$/i, ''));
