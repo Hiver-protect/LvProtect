@@ -29,9 +29,11 @@ module.exports = {
         const isEn = getLanguage(interaction.guildId) === 'en';
         const role = interaction.options.getRole('role', true);
         const isDanger = role.permissions.any(DANGEROUS);
-        const embed = new EmbedBuilder()
-            .setColor(role.color || 0xED4245)
-            .setTitle(`🏷️ ${role.name}`)
+        const embed = styledEmbed(interaction.client, {
+            guildId: interaction.guildId,
+            color: role.color || 0xED4245,
+            title: `🏷️ ${role.name}`
+        })
             .addFields(
                 { name: '🆔 ID', value: `\`${role.id}\``, inline: true },
                 { name: isEn ? '🎨 Color' : '🎨 Couleur', value: `\`${role.hexColor}\``, inline: true },

@@ -22,9 +22,11 @@ module.exports = {
     async execute(interaction) {
         const isEn = getLanguage(interaction.guildId) === 'en';
         const ch = interaction.options.getChannel('channel') || interaction.channel;
-        const embed = new EmbedBuilder()
-            .setColor(0xED4245)
-            .setTitle(`💬 #${ch.name}`)
+        const embed = styledEmbed(interaction.client, {
+            guildId: interaction.guildId,
+            color: 0xED4245,
+            title: `💬 #${ch.name}`
+        })
             .addFields(
                 { name: '🆔 ID', value: `\`${ch.id}\``, inline: true },
                 { name: isEn ? '📁 Category' : '📁 Catégorie', value: ch.parent ? `\`${ch.parent.name}\`` : '`Aucune`', inline: true },
