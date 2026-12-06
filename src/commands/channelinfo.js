@@ -3,7 +3,8 @@
  * @description Affiche les informations complètes d'un salon Discord.
  */
 
-const { SlashCommandBuilder, EmbedBuilder } = require('discord.js');
+const { SlashCommandBuilder } = require('discord.js');
+const { styledEmbed } = require('../modules/uiTheme');
 const { getLanguage } = require('../modules/i18n');
 
 module.exports = {

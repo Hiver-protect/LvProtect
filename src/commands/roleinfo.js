@@ -3,7 +3,8 @@
  * @description Affiche la fiche complète d'un rôle (couleur, membres, position, statut sécurité).
  */
 
-const { SlashCommandBuilder, EmbedBuilder, PermissionFlagsBits } = require('discord.js');
+const { SlashCommandBuilder, PermissionFlagsBits } = require('discord.js');
+const { styledEmbed } = require('../modules/uiTheme');
 const { getLanguage } = require('../modules/i18n');
 
 const DANGEROUS = [
