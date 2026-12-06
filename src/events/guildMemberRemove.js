@@ -33,13 +33,24 @@ module.exports = {
                 ? (isEn ? "🤖 Bot **{username}** was removed from **{server}**." : "🤖 Le bot **{username}** a été retiré de **{server}**.")
                 : (isEn ? "Goodbye **{username}**, we wish you all the best!" : "Au revoir **{username}**, bonne continuation !");
 
-            const replaceVars = (str) => String(str || '')
-                .replace(/{user}/g, user.tag)
-                .replace(/{username}/g, user.username)
-                .replace(/{tag}/g, user.tag)
-                .replace(/{server}/g, guild.name)
-                .replace(/{count}/g, remainingCount)
-                .replace(/{type}/g, isBot ? '🤖 Bot' : (isEn ? '👤 Human' : '👤 Humain'));
+            const replaceVars = (str) => {
+                let stayStr = isEn ? 'Unknown' : 'Inconnue';
+                if (member.joinedTimestamp) {
+                    const diffDays = Math.max(0, Math.floor((Date.now() - member.joinedTimestamp) / 86400000));
+                    stayStr = diffDays >= 365
+                        ? `${Math.floor(diffDays / 365)} ${isEn ? 'yr(s)' : 'an(s)'}`
+                        : (diffDays >= 30 ? `${Math.floor(diffDays / 30)} ${isEn ? 'mo' : 'mois'}` : `${diffDays} ${isEn ? 'd' : 'j'}`);
+                }
+                return String(str || '')
+                    .replace(/{user}/g, user.tag)
+                    .replace(/{username}/g, user.username)
+                    .replace(/{tag}/g, user.tag)
+                    .replace(/{server}/g, guild.name)
+                    .replace(/{count}/g, remainingCount)
+                    .replace(/{duration}/g, stayStr)
+                    .replace(/{joined}/g, joinedStamp ? `<t:${joinedStamp}:R>` : stayStr)
+                    .replace(/{type}/g, isBot ? '🤖 Bot' : (isEn ? '👤 Human' : '👤 Humain'));
+            };
 
             const leaveText = replaceVars(isBot ? defaultLeave : (wConf.leaveMessage || defaultLeave));
 
