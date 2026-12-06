@@ -3,8 +3,9 @@
  * @description Affiche la latence temps réel du bot, l'uptime et la mémoire.
  */
 
-const { SlashCommandBuilder, EmbedBuilder } = require('discord.js');
+const { SlashCommandBuilder, EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle } = require('discord.js');
 const { getLanguage } = require('../modules/i18n');
+const { getWebBaseUrl } = require('../modules/webApi');
 
 module.exports = {
     data: new SlashCommandBuilder()
@@ -37,6 +38,13 @@ module.exports = {
             )
             .setFooter({ text: isEn ? 'ShieldGuard v7.0 • 24/7 Live Engine' : 'ShieldGuard v7.0 • En ligne 24/7', iconURL: client.user.displayAvatarURL() })
             .setTimestamp();
-        await interaction.reply({ embeds: [embed] });
+        const row = new ActionRowBuilder().addComponents(
+            new ButtonBuilder()
+                .setLabel(isEn ? 'Live Status & Web' : 'Statut Live & Site Web')
+                .setEmoji('🌐')
+                .setStyle(ButtonStyle.Link)
+                .setURL(`${getWebBaseUrl()}/#status`)
+        );
+        await interaction.reply({ embeds: [embed], components: [row] });
     }
 };
