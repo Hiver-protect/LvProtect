@@ -1771,6 +1771,8 @@ function buildProgressBar(elapsedSec, totalSec, size = 12) {
 function buildMusicPanelPayload(guild) {
     const {
         ContainerBuilder,
+        SectionBuilder,
+        ThumbnailBuilder,
         TextDisplayBuilder,
         SeparatorBuilder,
         SeparatorSpacingSize,
@@ -1803,6 +1805,7 @@ function buildMusicPanelPayload(guild) {
         new ButtonBuilder().setLabel('Panel Web').setEmoji('🌐').setStyle(ButtonStyle.Link).setURL(`${require('./webApi').getWebBaseUrl()}/#dashboard/${guild.id}`)
     );
 
+    const hasArt = st.current?.artwork && /^https?:\/\//i.test(st.current.artwork);
     const container = new ContainerBuilder()
         .setAccentColor(st.current && !st.paused ? 0x38BDF8 : 0xEF4444)
         .addTextDisplayComponents(
@@ -1810,8 +1813,19 @@ function buildMusicPanelPayload(guild) {
                 `### 🎵 ShieldGuard Music • ${st.channelName ? `🔊 ${st.channelName}` : guild.name}\n-# ShieldGuard v10.0 • Audio 48kHz Complet • 24/7 ${st.mode247 ? 'ON' : 'OFF'}`
             )
         )
-        .addSeparatorComponents(new SeparatorBuilder().setSpacing(SeparatorSpacingSize.Small).setDivider(true))
-        .addTextDisplayComponents(new TextDisplayBuilder().setContent(trackBlock))
+        .addSeparatorComponents(new SeparatorBuilder().setSpacing(SeparatorSpacingSize.Small).setDivider(true));
+
+    if (hasArt) {
+        container.addSectionComponents(
+            new SectionBuilder()
+                .addTextDisplayComponents(new TextDisplayBuilder().setContent(trackBlock))
+                .setThumbnailAccessory(new ThumbnailBuilder().setURL(st.current.artwork))
+        );
+    } else {
+        container.addTextDisplayComponents(new TextDisplayBuilder().setContent(trackBlock));
+    }
+
+    container
         .addTextDisplayComponents(
             new TextDisplayBuilder().setContent(
                 `🔊 Volume : \`${st.volume ?? 80}%\`  •  🔁 Boucle : \`${loopLabels[st.loopMode] || 'Off'}\`  •  🎚️ DSP : \`${filterLabels[st.audioFilter] || 'Normal'}\`  •  📜 File : \`${st.queue.length}\``
