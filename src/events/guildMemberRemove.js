@@ -12,7 +12,7 @@ module.exports = {
         try {
             // Suivi des départs d'invitations + Sauvegarde des rôles (Sticky Roles) + Log de départ avancé
             rolePersistence.saveMemberRoles(member);
-            await inviteTracker.trackMemberLeave(member).catch(() => {});
+            await Promise.resolve(inviteTracker.trackMemberLeave(member)).catch(() => {});
             await advancedLogger.logMemberLeave(member, client);
 
             const guild = member.guild;

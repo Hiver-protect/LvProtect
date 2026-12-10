@@ -868,9 +868,11 @@ module.exports = {
         collector.once('end', async (_collected, reason) => {
             if (reason !== 'time') return;
             try {
-                await interaction.editReply({ components: [] });
+                await interaction.deleteReply();
             } catch (error) {
-                console.error('❌ Impossible de fermer le panneau /setting expiré :', error);
+                if (error?.code !== 10008 && error?.code !== 50027) {
+                    console.error('❌ Impossible de fermer le panneau /setting expiré :', error);
+                }
             }
         });
     }
