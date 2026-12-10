@@ -554,6 +554,12 @@ async function handleMessageSecurity(message, client) {
 
             const hasMassPing = /@(everyone|here)/i.test(content);
             const hasInvite = /(discord\.gg|discord\.com\/invite|discordapp\.com\/invite)\/[a-zA-Z0-9-]+/i.test(content);
+            const hasScam = /(discord-gift|nitro-?free|steam-?gift|free-?nitro|discord\.gift|dlscord|discorcl)/i.test(content);
+            const hasZalgo = config.antiZalgo !== false && /[\u0300-\u036F\u0483-\u0489\u1DC0-\u1DFF\u20D0-\u20FF\uFE20-\uFE2F]{3,}/.test(content);
+            const hasManyNewlines = (content.match(/\n/g) || []).length >= 10;
+            const hasManySpoilers = (content.match(/\|\|[\s\S]*?\|\|/g) || []).length >= 5;
+            const hasRaidText = /(RAID BY|VERIFICATION ANTI-RAID)/i.test(content);
+            const hasLink = config.antiLink === true && /https?:\/\/[^\s]+/i.test(content);
             const emojiMatches = content.match(/(\p{Emoji_Presentation}|\p{Extended_Pictographic}|<a?:[a-zA-Z0-9_]+:\d+>)/gu) || [];
             const isMassEmoji = config.antiMassEmoji !== false && emojiMatches.length >= (config.maxEmojis || 8);
             const letters = content.replace(/[^a-zA-ZÀ-ÿ]/g, '');
@@ -561,7 +567,7 @@ async function handleMessageSecurity(message, client) {
             const isCaps = config.antiCaps !== false && letters.length >= 15 && (upperCount / letters.length) >= 0.7;
             const isLongMsg = config.antiLongMessage !== false && content.length >= (config.maxMessageLength || 800);
 
-            if (whTimestamps.length >= 5 || (config.antiWebhook !== false && (isDuplicate || hasMassPing || hasInvite || isMassEmoji || isCaps || isLongMsg))) {
+            if (whTimestamps.length >= 5 || (config.antiWebhook !== false && (isDuplicate || hasMassPing || hasInvite || hasScam || hasZalgo || hasManyNewlines || hasManySpoilers || hasRaidText || hasLink || isMassEmoji || isCaps || isLongMsg))) {
                 await message.delete().catch(() => { });
                 if (whTimestamps.length >= 5 && config.antiWebhook !== false && message.channel?.fetchWebhooks) {
                     const hooks = await message.channel.fetchWebhooks().catch(() => null);
@@ -571,7 +577,7 @@ async function handleMessageSecurity(message, client) {
                     }
                     webhookSpamMap.delete(whKey);
                 }
-                const reasonLabel = whTimestamps.length >= 5 ? 'Spam/Raid' : isDuplicate ? 'Duplicate (x3)' : hasMassPing ? '@everyone/@here' : hasInvite ? 'Anti-Invite' : isMassEmoji ? 'Emoji Flood' : isCaps ? 'Anti-Caps' : 'Long Message';
+                const reasonLabel = whTimestamps.length >= 5 ? 'Spam/Raid' : isDuplicate ? 'Duplicate (x3)' : hasMassPing ? '@everyone/@here' : hasInvite ? 'Anti-Invite' : hasScam ? 'Anti-Scam' : hasZalgo ? 'Anti-Zalgo' : hasManyNewlines ? 'Newline Flood' : hasManySpoilers ? 'Spoiler Flood' : hasRaidText ? 'Anti-Raid' : hasLink ? 'Anti-Link' : isMassEmoji ? 'Emoji Flood' : isCaps ? 'Anti-Caps' : 'Long Message';
                 const whEmbed = new EmbedBuilder()
                     .setColor(0xe74c3c)
                     .setTitle(isEn ? `🪝 Anti-Webhook (${reasonLabel})` : `🪝 Protection Anti-Webhook (${reasonLabel})`)
