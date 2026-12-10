@@ -1769,6 +1769,13 @@ function buildProgressBar(elapsedSec, totalSec, size = 12) {
 }
 
 function buildMusicPanelPayload(guild) {
+    const {
+        ContainerBuilder,
+        TextDisplayBuilder,
+        SeparatorBuilder,
+        SeparatorSpacingSize,
+        MessageFlags
+    } = require('discord.js');
     const st = getState(guild.id);
     const rawState = sessions.get(guild.id);
     const elapsedSec = st.current && st.startedAt
@@ -1777,20 +1784,9 @@ function buildMusicPanelPayload(guild) {
     const loopLabels = { off: 'Off', queue: '🔁 File', track: '🔂 Titre' };
     const filterLabels = { normal: 'Normal', bassboost: 'BassBoost', studio: 'Studio EQ', warm: 'Warm', '8d': '8D', nightcore: 'Nightcore', vaporwave: 'Vaporwave' };
 
-    const embed = new EmbedBuilder()
-        .setColor(st.current && !st.paused ? 0x2ECC71 : 0xED4245)
-        .setTitle(`🎵 ShieldGuard Music • ${st.channelName ? `🔊 ${st.channelName}` : guild.name}`)
-        .setDescription(st.current
-            ? `**${st.paused ? '⏸️ En Pause' : '▶️ En Lecture'}** : **${st.current.title}**${st.current.nowPlaying ? `\n🎶 \`${st.current.nowPlaying}\`` : ''}\n${buildProgressBar(elapsedSec, st.current.durationSec || 0)}\n📡 Source : \`${st.current.source || 'Live'}\` • Demandé par \`${st.current.requestedBy || 'Dashboard'}\``
-            : 'Aucune musique en cours. Utilisez `/music playlist`, `/music play` ou le **Panel Web** !')
-        .addFields(
-            { name: '🔊 Volume', value: `\`${st.volume ?? 80}%\``, inline: true },
-            { name: '🔁 Boucle', value: `\`${loopLabels[st.loopMode] || 'Off'}\``, inline: true },
-            { name: '🎚️ DSP / File', value: `\`${filterLabels[st.audioFilter] || 'Normal'}\` • \`${st.queue.length}\` en file`, inline: true }
-        )
-        .setFooter({ text: `ShieldGuard v7.0 • Audio 48kHz Complet • 24/7 ${st.mode247 ? 'ON' : 'OFF'}` })
-        .setTimestamp();
-    if (st.current?.artwork) embed.setThumbnail(st.current.artwork);
+    const trackBlock = st.current
+        ? `**${st.paused ? '⏸️ En Pause' : '▶️ En Lecture'}** — **${st.current.title}**${st.current.nowPlaying ? `\n🎶 \`${st.current.nowPlaying}\`` : ''}\n${buildProgressBar(elapsedSec, st.current.durationSec || 0)}\n📡 \`${st.current.source || 'Live'}\` • Demandé par \`${st.current.requestedBy || 'Dashboard'}\``
+        : 'Aucune musique en cours. Utilisez `/music playlist`, `/music play` ou le **Panel Web** !';
 
     const row1 = new ActionRowBuilder().addComponents(
         new ButtonBuilder().setCustomId('music_btn:toggle').setLabel(st.paused ? 'Reprendre' : 'Pause').setEmoji(st.paused ? '▶️' : '⏸️').setStyle(ButtonStyle.Primary),
@@ -1806,7 +1802,25 @@ function buildMusicPanelPayload(guild) {
         new ButtonBuilder().setCustomId('music_btn:leave').setLabel('Quitter').setEmoji('🚪').setStyle(ButtonStyle.Danger),
         new ButtonBuilder().setLabel('Panel Web').setEmoji('🌐').setStyle(ButtonStyle.Link).setURL(`${require('./webApi').getWebBaseUrl()}/#dashboard/${guild.id}`)
     );
-    return { embeds: [embed], components: [row1, row2] };
+
+    const container = new ContainerBuilder()
+        .setAccentColor(st.current && !st.paused ? 0x38BDF8 : 0xEF4444)
+        .addTextDisplayComponents(
+            new TextDisplayBuilder().setContent(
+                `### 🎵 ShieldGuard Music • ${st.channelName ? `🔊 ${st.channelName}` : guild.name}\n-# ShieldGuard v10.0 • Audio 48kHz Complet • 24/7 ${st.mode247 ? 'ON' : 'OFF'}`
+            )
+        )
+        .addSeparatorComponents(new SeparatorBuilder().setSpacing(SeparatorSpacingSize.Small).setDivider(true))
+        .addTextDisplayComponents(new TextDisplayBuilder().setContent(trackBlock))
+        .addTextDisplayComponents(
+            new TextDisplayBuilder().setContent(
+                `🔊 Volume : \`${st.volume ?? 80}%\`  •  🔁 Boucle : \`${loopLabels[st.loopMode] || 'Off'}\`  •  🎚️ DSP : \`${filterLabels[st.audioFilter] || 'Normal'}\`  •  📜 File : \`${st.queue.length}\``
+            )
+        )
+        .addSeparatorComponents(new SeparatorBuilder().setSpacing(SeparatorSpacingSize.Small).setDivider(true))
+        .addActionRowComponents(row1, row2);
+
+    return { components: [container], flags: MessageFlags.IsComponentsV2 };
 }
 
 async function syncVoicePanel(guild) {
