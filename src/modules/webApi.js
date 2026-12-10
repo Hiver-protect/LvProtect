@@ -2007,9 +2007,15 @@ async function handleRequest(req, res, client) {
     if (guildMatch) {
         const guildId = guildMatch[1];
         const section = guildMatch[2] || 'overview';
-        const sess = getSessionFromReq(req);
+        const syncSecret = (process.env.SYNC_SECRET || '').trim();
+        const providedSyncSecret = String(req.headers['x-sync-secret'] || '').trim();
+        const relayActorId = String(req.headers['x-actor-id'] || '').trim();
+        const isTrustedRelay = Boolean(syncSecret && providedSyncSecret && safeCompare(providedSyncSecret, syncSecret) && /^\d{17,20}$/.test(relayActorId));
+        const sess = isTrustedRelay
+            ? { user: { id: relayActorId, username: String(req.headers['x-actor-name'] || 'Dashboard') }, guilds: [] }
+            : getSessionFromReq(req);
         if (!sess) return sendJson(req, res, 401, { error: 'UNAUTHORIZED' });
-        if (!userCanManageGuild(sess, guildId, client)) {
+        if (!isTrustedRelay && !userCanManageGuild(sess, guildId, client)) {
             return sendJson(req, res, 403, { error: 'FORBIDDEN', message: 'You need Administrator or Manage Server permission.' });
         }
 
