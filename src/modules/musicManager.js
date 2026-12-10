@@ -1848,7 +1848,10 @@ async function syncVoicePanel(guild) {
         if (!state.panelMsg && vCh.messages?.fetch) {
             const recent = await vCh.messages.fetch({ limit: 15 }).catch(() => null);
             const existingPanels = recent
-                ? [...recent.values()].filter(m => m.author?.id === guild.client.user?.id && m.embeds?.[0]?.title?.includes('ShieldGuard Music'))
+                ? [...recent.values()].filter(m => m.author?.id === guild.client.user?.id && (
+                    m.embeds?.[0]?.title?.includes('ShieldGuard Music') ||
+                    m.components?.some(c => JSON.stringify(c).includes('ShieldGuard Music'))
+                ))
                 : [];
             if (existingPanels.length > 0) {
                 state.panelMsg = existingPanels[0];
