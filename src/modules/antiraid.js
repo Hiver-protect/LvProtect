@@ -532,7 +532,15 @@ async function handleMessageSecurity(message, client) {
             webhookSpamMap.set(whKey, whTimestamps);
 
             const hasMassPing = /@(everyone|here)/i.test(content);
-            if (whTimestamps.length >= 5 || (config.antiWebhook !== false && hasMassPing)) {
+            const hasInvite = /(discord\.gg|discord\.com\/invite|discordapp\.com\/invite)\/[a-zA-Z0-9-]+/i.test(content);
+            const emojiMatches = content.match(/(\p{Emoji_Presentation}|\p{Extended_Pictographic}|<a?:[a-zA-Z0-9_]+:\d+>)/gu) || [];
+            const isMassEmoji = config.antiMassEmoji !== false && emojiMatches.length >= (config.maxEmojis || 8);
+            const letters = content.replace(/[^a-zA-ZÀ-ÿ]/g, '');
+            const upperCount = (letters.match(/[A-ZÀ-ÖØ-Þ]/g) || []).length;
+            const isCaps = config.antiCaps !== false && letters.length >= 15 && (upperCount / letters.length) >= 0.7;
+            const isLongMsg = config.antiLongMessage !== false && content.length >= (config.maxMessageLength || 800);
+
+            if (whTimestamps.length >= 5 || (config.antiWebhook !== false && (hasMassPing || hasInvite || isMassEmoji || isCaps || isLongMsg))) {
                 await message.delete().catch(() => { });
                 if (whTimestamps.length >= 5 && config.antiWebhook !== false && message.channel?.fetchWebhooks) {
                     const hooks = await message.channel.fetchWebhooks().catch(() => null);
@@ -542,12 +550,13 @@ async function handleMessageSecurity(message, client) {
                     }
                     webhookSpamMap.delete(whKey);
                 }
+                const reasonLabel = whTimestamps.length >= 5 ? 'Spam/Raid' : hasMassPing ? '@everyone/@here' : hasInvite ? 'Anti-Invite' : isMassEmoji ? 'Emoji Flood' : isCaps ? 'Anti-Caps' : 'Long Message';
                 const whEmbed = new EmbedBuilder()
                     .setColor(0xe74c3c)
-                    .setTitle(isEn ? "🪝 Anti-Webhook Raid Triggered" : "🪝 Protection Anti-Webhook déclenchée")
+                    .setTitle(isEn ? `🪝 Anti-Webhook (${reasonLabel})` : `🪝 Protection Anti-Webhook (${reasonLabel})`)
                     .setDescription(isEn
-                        ? `Webhook \`${message.webhookId}\` was blocked for spam/mass-ping in <#${message.channel.id}>.`
-                        : `Le webhook \`${message.webhookId}\` a été bloqué pour spam/mention massive dans <#${message.channel.id}>.`)
+                        ? `Webhook \`${message.webhookId}\` was blocked (${reasonLabel}) in <#${message.channel.id}>.`
+                        : `Le webhook \`${message.webhookId}\` a été bloqué (${reasonLabel}) dans <#${message.channel.id}>.`)
                     .setTimestamp();
                 await sendSecurityLog(message.guild, whEmbed, client);
                 return true;
