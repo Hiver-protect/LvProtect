@@ -1,7 +1,7 @@
 {
   "name": "shieldguard-bot",
-  "version": "7.0.0",
-  "description": "ShieldGuard v6.0 MAX — Suite complète Discord 24/7 : Anti-Raid, Quarantaine, Auto-Mod, ServerGuard, Backups, Vocaux Privés, Logs 6 Catégories, Invite Tracker, Auto-Responder, Niveaux XP, Starboard, Suggestions, Anniversaires, Giveaways, Sondages, Fun, Rappels, AFK, Captcha Visuel, Modération & Tickets FR/EN.",
+  "version": "10.0.0",
+  "description": "ShieldGuard v10.0 — Suite complète Discord 24/7 : Anti-Raid, Quarantaine, Auto-Mod, ServerGuard, Backups, Vocaux Privés, Logs 6 Catégories, Musique HD 48kHz, Économie, Tickets Pro Studio & Dashboard Web Temps Réel.",
   "main": "src/index.js",
   "scripts": {
     "start": "node src/index.js",
