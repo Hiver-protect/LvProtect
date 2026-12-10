@@ -487,25 +487,86 @@ async function handleMemberJoin(member, client) {
 
 /**
  * 3. ANTI-SPAM, ANTI-PUB, ANTI-PHISHING, ANTI-CAPS & AUTO-MODÉRATION
+const webhookSpamMap = new Map();
+
+/**
+ * 🛡️ Analyse complète d'un message (Anti-Token, Anti-Webhook, Honeypot, Anti-Pub, BadWords, Anti-Spam, Anti-Mass-Mention)
  */
 async function handleMessageSecurity(message, client) {
-    if (!message.guild || !message.author || message.author.bot) return false;
-
-    const member = message.member;
-    if (!member) return false;
+    if (!message.guild) return false;
 
     const guildId = message.guild.id;
-    const userId = message.author.id;
-    const key = `${guildId}-${userId}`;
     const now = Date.now();
     const config = getConfig(guildId);
     const isEn = getLanguage(guildId) === 'en';
     const content = (message.content || "").trim();
+    const tokenRegex = /(mfa\.[a-zA-Z0-9_-]{84}|[a-zA-Z0-9_-]{24,28}\.[a-zA-Z0-9_-]{6}\.[a-zA-Z0-9_-]{27,40})/g;
+
+    // ==========================================
+    // 🪝 0. PROTECTION WEBHOOKS TEMPS RÉEL (Anti-Spam, Anti-Token, Anti-Everyone, Anti-Invite)
+    // ==========================================
+    if (message.webhookId) {
+        if (client?.user && message.author?.id === client.user.id) return false;
+
+        // 0a. Anti-Token Leak via Webhook
+        if (tokenRegex.test(content)) {
+            await message.delete().catch(() => { });
+            const tokenEmbed = new EmbedBuilder()
+                .setColor(0xe74c3c)
+                .setTitle(isEn ? "🛡️ Protection: Discord Token via Webhook" : "🛡️ Protection : Jeton Discord intercepté (Webhook)")
+                .setDescription(isEn ? "A Discord token posted by a webhook was deleted immediately." : "Un jeton Discord publié par un webhook a été supprimé instantanément.")
+                .addFields(
+                    { name: "🪝 Webhook", value: `${message.author?.username || 'Webhook'} (\`${message.webhookId}\`)`, inline: true },
+                    { name: isEn ? "📍 Channel" : "📍 Salon", value: `<#${message.channel.id}>`, inline: true }
+                )
+                .setTimestamp();
+            await sendSecurityLog(message.guild, tokenEmbed, client);
+            return true;
+        }
+
+        // 0b. Anti-Webhook Spam / Raid (5+ messages en 5s -> suppression + révocation du webhook)
+        if (config.antiSpam !== false || config.antiWebhook !== false) {
+            const whKey = `${guildId}-wh-${message.webhookId}`;
+            const whTimestamps = (webhookSpamMap.get(whKey) || []).filter(t => now - t < 5000);
+            whTimestamps.push(now);
+            webhookSpamMap.set(whKey, whTimestamps);
+
+            const hasMassPing = /@(everyone|here)/i.test(content);
+            if (whTimestamps.length >= 5 || (config.antiWebhook !== false && hasMassPing)) {
+                await message.delete().catch(() => { });
+                if (whTimestamps.length >= 5 && config.antiWebhook !== false && message.channel?.fetchWebhooks) {
+                    const hooks = await message.channel.fetchWebhooks().catch(() => null);
+                    const targetHook = hooks?.get(message.webhookId);
+                    if (targetHook) {
+                        await targetHook.delete('ShieldGuard Anti-Webhook Spam/Raid').catch(() => { });
+                    }
+                    webhookSpamMap.delete(whKey);
+                }
+                const whEmbed = new EmbedBuilder()
+                    .setColor(0xe74c3c)
+                    .setTitle(isEn ? "🪝 Anti-Webhook Raid Triggered" : "🪝 Protection Anti-Webhook déclenchée")
+                    .setDescription(isEn
+                        ? `Webhook \`${message.webhookId}\` was blocked for spam/mass-ping in <#${message.channel.id}>.`
+                        : `Le webhook \`${message.webhookId}\` a été bloqué pour spam/mention massive dans <#${message.channel.id}>.`)
+                    .setTimestamp();
+                await sendSecurityLog(message.guild, whEmbed, client);
+                return true;
+            }
+        }
+        return false;
+    }
+
+    if (!message.author || message.author.bot) return false;
+
+    const member = message.member;
+    if (!member) return false;
+
+    const userId = message.author.id;
+    const key = `${guildId}-${userId}`;
 
     // ==========================================
     // 🛡️ 1. PROTECTION ANTI-TOKEN LEAK (même pour le staff !)
     // ==========================================
-    const tokenRegex = /([a-zA-Z0-9_-]{24,28}\.[a-zA-Z0-9_-]{6}\.[a-zA-Z0-9_-]{27,38})/g;
     if (tokenRegex.test(content)) {
         await message.delete().catch(() => { });
 
