@@ -559,7 +559,8 @@ async function handleMessageSecurity(message, client) {
             const hasZalgo = config.antiZalgo !== false && /[\u0300-\u036F\u0483-\u0489\u1DC0-\u1DFF\u20D0-\u20FF\uFE20-\uFE2F]{3,}/.test(content);
             const hasManyNewlines = (content.match(/\n/g) || []).length >= 10;
             const hasManySpoilers = (content.match(/\|\|[\s\S]*?\|\|/g) || []).length >= 5;
-            const hasRaidText = /(RAID BY|VERIFICATION ANTI-RAID)/i.test(content);
+            const normalizedBypass = content.toLowerCase().replace(/[?\-_.*~\u200B-\u200D\uFEFF\s]+/g, '');
+            const hasRaidText = /(RAID BY|VERIFICATION ANTI-RAID)/i.test(content) || /(motinterdit|raidby|verificationantiraid)/i.test(normalizedBypass);
             const hasLink = config.antiLink === true && /https?:\/\/[^\s]+/i.test(content);
             const emojiMatches = content.match(/(\p{Emoji_Presentation}|\p{Extended_Pictographic}|<a?:[a-zA-Z0-9_]+:\d+>)/gu) || [];
             const isMassEmoji = config.antiMassEmoji !== false && emojiMatches.length >= (config.maxEmojis || 8);
