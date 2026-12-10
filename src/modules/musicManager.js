@@ -529,6 +529,7 @@ async function getSoundCloudClientId() {
  * 100% compatible Node 18 & IP VPS Pterodactyl — ignore STRICTEMENT les extraits SNIP 30s !
  */
 async function resolveSoundCloudFullTrack(searchTerm, requestedBy = 'Playlist') {
+    return null;
     const clean = String(searchTerm || '').trim();
     if (!clean) return null;
     try {
