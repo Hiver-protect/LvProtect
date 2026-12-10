@@ -130,6 +130,7 @@ module.exports = {
             require('../modules/liveStatsPublisher').startLiveStatsPublisher(client);
             require('../modules/levelManager').startVoiceXpWatcher(client);
             require('../modules/backupManager').startAutoBackupWatcher(client);
+            require('../modules/socialNotifier').startSocialNotifier(client);
             require('../modules/musicManager').restore247Sessions(client).catch(() => {});
         } catch (e) {
             console.error(`⚠️ Erreur initialisation watchers v6.0: ${e.message}`);
