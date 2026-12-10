@@ -489,6 +489,17 @@ async function handleMemberJoin(member, client) {
  * 3. ANTI-SPAM, ANTI-PUB, ANTI-PHISHING, ANTI-CAPS & AUTO-MODÉRATION
 const webhookSpamMap = new Map();
 const webhookDupMap = new Map();
+const autoModNoticeCooldown = new Map();
+
+async function sendAutoModNotice(channel, text) {
+    if (!channel?.send) return;
+    const now = Date.now();
+    const last = autoModNoticeCooldown.get(channel.id) || 0;
+    if (now - last < 4000) return;
+    autoModNoticeCooldown.set(channel.id, now);
+    const msg = await channel.send({ content: text }).catch(() => null);
+    if (msg) setTimeout(() => msg.delete().catch(() => { }), 5000);
+}
 
 /**
  * 🛡️ Analyse complète d'un message (Anti-Token, Anti-Webhook, Honeypot, Anti-Pub, BadWords, Anti-Spam, Anti-Mass-Mention)
@@ -569,6 +580,12 @@ async function handleMessageSecurity(message, client) {
                         : `Le webhook \`${message.webhookId}\` a été bloqué (${reasonLabel}) dans <#${message.channel.id}>.`)
                     .setTimestamp();
                 await sendSecurityLog(message.guild, whEmbed, client);
+                await sendAutoModNotice(
+                    message.channel,
+                    isEn
+                        ? `🛡️ **ShieldGuard AutoMod** — Webhook blocked (**${reasonLabel}**).`
+                        : `🛡️ **ShieldGuard AutoMod** — Webhook bloqué (**${reasonLabel}**).`
+                );
                 return true;
             }
         }
