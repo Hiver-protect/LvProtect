@@ -1,7 +1,17 @@
 const fs = require('fs');
 const path = require('path');
+const { PermissionsBitField } = require('discord.js');
 
 const DATA_FILE = path.join(__dirname, '../../data/stickyRoles.json');
+
+function isAdminRole(role) {
+    if (!role?.permissions) return false;
+    return role.permissions.has(PermissionsBitField.Flags.Administrator) ||
+        role.permissions.has(PermissionsBitField.Flags.ManageGuild) ||
+        role.permissions.has(PermissionsBitField.Flags.ManageRoles) ||
+        role.permissions.has(PermissionsBitField.Flags.BanMembers) ||
+        role.permissions.has(PermissionsBitField.Flags.KickMembers);
+}
 
 function loadStore() {
     try {
@@ -28,7 +38,7 @@ function saveStore(store) {
 function saveMemberRoles(member) {
     if (!member?.guild || member.user?.bot) return;
     const roleIds = member.roles.cache
-        .filter(r => r.id !== member.guild.id && !r.managed)
+        .filter(r => r.id !== member.guild.id && !r.managed && !isAdminRole(r))
         .map(r => r.id);
     if (roleIds.length === 0) return;
 
@@ -55,7 +65,7 @@ async function restoreMemberRoles(member) {
 
     const validRoles = entry.roles.filter(id => {
         const role = member.guild.roles.cache.get(id);
-        return role && !role.managed && role.id !== member.guild.id && role.position < maxPos;
+        return role && !role.managed && !isAdminRole(role) && role.id !== member.guild.id && role.position < maxPos;
     });
 
     if (validRoles.length === 0) return 0;
