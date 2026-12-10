@@ -487,6 +487,7 @@ async function handleMemberJoin(member, client) {
 
 /**
  * 3. ANTI-SPAM, ANTI-PUB, ANTI-PHISHING, ANTI-CAPS & AUTO-MODÉRATION
+ */
 const webhookSpamMap = new Map();
 const webhookDupMap = new Map();
 const autoModNoticeCooldown = new Map();
