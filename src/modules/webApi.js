@@ -585,6 +585,17 @@ function buildGuildDashboardPayload(guild, client) {
             protectedChannels: Array.isArray(gConf.protectedChannels) ? gConf.protectedChannels : [],
             protectedCategories: Array.isArray(gConf.protectedCategories) ? gConf.protectedCategories : []
         },
+        notifications: {
+            enabled: Boolean(gConf.notifications?.enabled),
+            channelId: gConf.notifications?.channelId || gConf.logChannel || null,
+            mentionRoleId: gConf.notifications?.mentionRoleId || null,
+            raidAlerts: gConf.notifications?.raidAlerts !== false,
+            nukeAlerts: gConf.notifications?.nukeAlerts !== false,
+            banKickAlerts: gConf.notifications?.banKickAlerts !== false,
+            boostAlerts: gConf.notifications?.boostAlerts !== false,
+            ticketAlerts: gConf.notifications?.ticketAlerts !== false,
+            levelUpAlerts: Boolean(gConf.notifications?.levelUpAlerts)
+        },
         subscription: subManager.getGuildSubscription(guild.id),
         premiumConfig: {
             aiModEnabled: Boolean(gConf.aiModEnabled),
@@ -783,6 +794,22 @@ async function applyGuildPatch(guild, section, body, client, actor = null) {
                 await guild.members.me.setNickname(nick || null, `ShieldGuard VIP Branding (${actor || 'Admin'})`).catch(() => {});
             }
         }
+    }
+
+    if (section === 'notifications') {
+        const cur = getConfig(guildId)?.notifications || {};
+        updateConfig(guildId, 'notifications', {
+            ...cur,
+            enabled: typeof body.enabled === 'boolean' ? body.enabled : Boolean(cur.enabled),
+            channelId: body.channelId !== undefined ? (body.channelId || null) : (cur.channelId || null),
+            mentionRoleId: body.mentionRoleId !== undefined ? (body.mentionRoleId || null) : (cur.mentionRoleId || null),
+            raidAlerts: typeof body.raidAlerts === 'boolean' ? body.raidAlerts : (cur.raidAlerts !== false),
+            nukeAlerts: typeof body.nukeAlerts === 'boolean' ? body.nukeAlerts : (cur.nukeAlerts !== false),
+            banKickAlerts: typeof body.banKickAlerts === 'boolean' ? body.banKickAlerts : (cur.banKickAlerts !== false),
+            boostAlerts: typeof body.boostAlerts === 'boolean' ? body.boostAlerts : (cur.boostAlerts !== false),
+            ticketAlerts: typeof body.ticketAlerts === 'boolean' ? body.ticketAlerts : (cur.ticketAlerts !== false),
+            levelUpAlerts: typeof body.levelUpAlerts === 'boolean' ? body.levelUpAlerts : Boolean(cur.levelUpAlerts)
+        });
     }
 
     if (section === 'security') {
@@ -1376,6 +1403,19 @@ async function applyGuildPatch(guild, section, body, client, actor = null) {
                 activatedBy: `${actor || 'Web'} (PayPal ${body.orderId || ''})`.trim(),
                 source: 'paypal'
             });
+        } else if (body.action === 'test_notification') {
+            const gConf = getConfig(guildId) || {};
+            const chId = body.channelId || gConf.notifications?.channelId || gConf.logChannel;
+            const ch = chId ? guild.channels.cache.get(chId) : null;
+            if (!ch || !ch.isTextBased?.()) throw new Error('Salon de notification introuvable.');
+            const mentionId = body.mentionRoleId || gConf.notifications?.mentionRoleId;
+            const pingTxt = mentionId ? `<@&${mentionId}>` : '';
+            const testEmbed = new EmbedBuilder()
+                .setColor(0x6366F1)
+                .setTitle('🔔 Test de Notification Avancée — ShieldGuard v7.0')
+                .setDescription(`Les notifications temps réel sont **opérationnelles** sur **${guild.name}**.\nDéclenché par **${actor || 'Dashboard Web'}**.`)
+                .setTimestamp();
+            await ch.send({ content: pingTxt || undefined, embeds: [testEmbed] });
         } else if (body.action === 'generate_api_key') {
             if (!subManager.hasFeature(guildId, 'private_api')) {
                 throw new Error('Plan VIP Elite requis pour l\'API Privée & Webhooks.');
