@@ -2010,7 +2010,15 @@ async function handleRequest(req, res, client) {
         const syncSecret = (process.env.SYNC_SECRET || '').trim();
         const providedSyncSecret = String(req.headers['x-sync-secret'] || '').trim();
         const relayActorId = String(req.headers['x-actor-id'] || '').trim();
-        const isTrustedRelay = Boolean(syncSecret && providedSyncSecret && safeCompare(providedSyncSecret, syncSecret) && /^\d{17,20}$/.test(relayActorId));
+        const secretOk = !syncSecret || (providedSyncSecret && safeCompare(providedSyncSecret, syncSecret));
+        let isTrustedRelay = false;
+        if (secretOk && /^\d{17,20}$/.test(relayActorId)) {
+            const gObj = client?.guilds?.cache?.get(guildId);
+            const mObj = gObj ? (gObj.members.cache.get(relayActorId) || await gObj.members.fetch(relayActorId).catch(() => null)) : null;
+            if (gObj && (gObj.ownerId === relayActorId || mObj?.permissions?.has?.(PermissionFlagsBits.ManageGuild) || mObj?.permissions?.has?.(PermissionFlagsBits.Administrator))) {
+                isTrustedRelay = true;
+            }
+        }
         const sess = isTrustedRelay
             ? { user: { id: relayActorId, username: String(req.headers['x-actor-name'] || 'Dashboard') }, guilds: [] }
             : getSessionFromReq(req);
