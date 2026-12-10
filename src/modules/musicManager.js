@@ -898,6 +898,10 @@ async function spawnYtDlpPcmResource(state, targetUrlOrSearch, expectedToken = n
     if (playerClients) {
         ytArgs.unshift('--extractor-args', `youtube:player_client=${playerClients}`);
     }
+    const ytProxy = (process.env.YTDLP_PROXY || process.env.YOUTUBE_PROXY || '').trim();
+    if (ytProxy) {
+        ytArgs.unshift('--proxy', ytProxy);
+    }
     const cookiesFile = [path.join(process.cwd(), 'cookies.txt'), path.join(process.cwd(), 'data', 'youtube_cookies.txt')].find(p => fs.existsSync(p)) || path.join(process.cwd(), 'data', 'youtube_cookies.txt');
     if (useCookies && fs.existsSync(cookiesFile)) {
         ytArgs.unshift('--cookies', cookiesFile);
