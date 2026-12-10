@@ -51,11 +51,17 @@ async function resolveLogChannel(guild, category, client) {
 
     const perCat = { ...(config.advancedLogs || {}), ...(config.logsChannels || {}) };
     const channelId = perCat[category] || config.logChannel || process.env.LOG_CHANNEL_ID;
-    if (!channelId) return null;
+    if (channelId) {
+        const channel = guild.channels.cache.get(channelId) || await client?.channels.fetch(channelId).catch(() => null);
+        if (channel && channel.isTextBased()) return channel;
+    }
 
-    const channel = guild.channels.cache.get(channelId) || await client?.channels.fetch(channelId).catch(() => null);
-    if (!channel || !channel.isTextBased()) return null;
-    return channel;
+    // Fallback automatique vers un salon de logs existant (#logs, #logs-test, #shieldguard-logs, #security-logs, #mod-logs)
+    const fallback = guild.channels.cache.find(c =>
+        c.isTextBased?.() &&
+        /^(logs|logs-test|shieldguard-logs|security-logs|mod-logs|audit-logs)$/i.test(c.name)
+    ) || guild.channels.cache.find(c => c.isTextBased?.() && /^logs[-_]?/i.test(c.name));
+    return fallback || null;
 }
 
 /**
