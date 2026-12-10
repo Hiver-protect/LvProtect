@@ -160,7 +160,7 @@ module.exports = {
                 .setFooter({ text: `Demandé par ${interaction.user.username}` })
                 .setTimestamp();
             if (track.artwork) embed.setThumbnail(track.artwork);
-            return interaction.editReply({ embeds: [embed] });
+            return interaction.editReply({ embeds: [embed] }).catch(() => {});
         }
 
         if (sub === 'playlist') {
@@ -175,7 +175,7 @@ module.exports = {
                 .setTitle(`${playlist.name}`)
                 .setDescription(isEn ? `Master Playlist **${playlist.genre}**${countTxt} playing in **24/7 mode** (48kHz 1.0x)!` : `Playlist Master **${playlist.genre}**${countTxt} lancée en **mode 24/7** (48kHz 1.0x) !`)
                 .setTimestamp();
-            return interaction.editReply({ embeds: [embed] });
+            return interaction.editReply({ embeds: [embed] }).catch(() => {});
         }
 
         if (sub === 'pause') {
