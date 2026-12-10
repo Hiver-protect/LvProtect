@@ -738,6 +738,21 @@ async function handleMessageSecurity(message, client) {
     if (isBypassed) return false;
 
     // ==========================================
+    // 🧱 2.75 ANTI-NEWLINE FLOOD, ANTI-SPOILER FLOOD & ANTI-LONG MESSAGE (Membres)
+    // ==========================================
+    if (config.antiSpam !== false) {
+        const memNewlines = (content.match(/\n/g) || []).length >= 10;
+        const memSpoilers = (content.match(/\|\|[\s\S]*?\|\|/g) || []).length >= 5;
+        const memLong = config.antiLongMessage !== false && content.length >= (config.maxMessageLength || 800);
+        if (memNewlines || memSpoilers || memLong) {
+            await message.delete().catch(() => { });
+            const reason = memNewlines ? (isEn ? 'Newline Flood' : 'Flood de sauts de ligne') : memSpoilers ? (isEn ? 'Spoiler Flood' : 'Flood de spoilers') : (isEn ? 'Long Message' : 'Message trop long');
+            await sendAutoModNotice(message.channel, isEn ? `🛡️ **ShieldGuard AutoMod** — ${message.author}, message blocked (**${reason}**).` : `🛡️ **ShieldGuard AutoMod** — ${message.author}, message bloqué (**${reason}**).`);
+            return true;
+        }
+    }
+
+    // ==========================================
     // 🧠 2.8 AUTO-MODÉRATION IA TEMPS RÉEL (PREMIUM / VIP)
     // ==========================================
     if (config.aiModEnabled && content && subManager.hasFeature(guildId, 'ai_mod')) {
