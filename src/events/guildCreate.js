@@ -78,6 +78,11 @@ module.exports = {
                         name: "🤖 Système / Bot Core",
                         value: `• Total Serveurs: **${client.guilds.cache.size}**\n• Latence: \`${client.ws.ping}ms\`\n• Permissions: **${botPerms.length}** accordées`,
                         inline: true
+                    },
+                    {
+                        name: "⚠️ Étape Obligatoire (Hiérarchie des Rôles)",
+                        value: `Placez le rôle **${me?.roles?.highest?.name || 'ShieldGuard'}** **tout en haut** de la liste des rôles (*Paramètres du serveur → Rôles*) pour que l'Anti-Nuke, l'Anti-Raid et les sanctions fonctionnent sur tous les membres et salons.`,
+                        inline: false
                     }
                 )
                 .setFooter({ text: "ShieldGuard Core Security • Sécurité Maximale 24/7", iconURL: client.user.displayAvatarURL() })
