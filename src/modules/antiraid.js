@@ -670,6 +670,42 @@ async function handleMessageSecurity(message, client) {
     }
 
     // ==========================================
+    // 🛡️ 2B. ANTI-INVITATIONS DISCORD, ANTI-ZALGO & ANTI-MASS-EMOJI
+    // ==========================================
+    if (config.antiInvite && /(?:https?:\/\/)?(?:www\.)?(?:discord\.gg|discord\.com\/invite|discordapp\.com\/invite)\/[a-zA-Z0-9-]+/i.test(content)) {
+        await message.delete().catch(() => {});
+        await applyAutoModSanction(member, isEn ? 'Unauthorized Discord invite link' : 'Publicité / Invitation Discord non autorisée', client);
+        const invWarn = await message.channel.send({
+            content: isEn ? `🚫 ${message.author}, Discord server invites are not allowed here.` : `🚫 ${message.author}, les invitations Discord sont interdites ici.`
+        }).catch(() => null);
+        if (invWarn) setTimeout(() => invWarn.delete().catch(() => {}), 5000);
+        return true;
+    }
+
+    if (config.antiZalgo && /[\u0300-\u036f\u0483-\u0489\u1dc0-\u1dff\u20d0-\u20ff\ufe20-\ufe2f]{5,}/.test(content)) {
+        await message.delete().catch(() => {});
+        await applyAutoModSanction(member, isEn ? 'Zalgo / crash unicode text' : 'Texte Zalgo / Unicode anti-lag bloqué', client);
+        const zalWarn = await message.channel.send({
+            content: isEn ? `🛡️ ${message.author}, laggy Zalgo/Unicode characters are blocked.` : `🛡️ ${message.author}, les caractères Zalgo/Unicode sont bloqués.`
+        }).catch(() => null);
+        if (zalWarn) setTimeout(() => zalWarn.delete().catch(() => {}), 5000);
+        return true;
+    }
+
+    if (config.antiMassEmoji) {
+        const emojiMatches = content.match(/(?:<a?:\w+:\d+>|\p{Extended_Pictographic})/gu) || [];
+        if (emojiMatches.length >= 12) {
+            await message.delete().catch(() => {});
+            await applyAutoModSanction(member, isEn ? `Mass emoji spam (${emojiMatches.length})` : `Spam massif d'émojis (${emojiMatches.length})`, client);
+            const emWarn = await message.channel.send({
+                content: isEn ? `🛑 ${message.author}, too many emojis in a single message.` : `🛑 ${message.author}, trop d'émojis dans un seul message.`
+            }).catch(() => null);
+            if (emWarn) setTimeout(() => emWarn.delete().catch(() => {}), 5000);
+            return true;
+        }
+    }
+
+    // ==========================================
     // 🎣 3. ANTI-PHISHING, SCAMS & LIENS SUSPECTS
     // ==========================================
     const scamRegex = /(discorcl|dlscord|discoord|discort|discord-app|discord-nitro|free-nitro|nitro-gift|discord-drop|discord-claim|discord-gifts|steamcommunty|steamcommnunity|steam-nitro|grabify|iplogger|2no\.co|yip\.su|leak\.sx|bit\.ly|tinyurl\.com|cutt\.ly|is\.gd|shorturl\.at)/i;

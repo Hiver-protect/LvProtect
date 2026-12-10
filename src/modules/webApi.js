@@ -814,7 +814,7 @@ async function applyGuildPatch(guild, section, body, client, actor = null) {
     }
 
     if (section === 'security') {
-        const boolKeys = ['antiRaid', 'antiNuke', 'antiBot', 'antiLink', 'antiSpam', 'antiMention', 'antiGhostPing', 'protectServer'];
+        const boolKeys = ['antiRaid', 'antiNuke', 'antiBot', 'antiLink', 'antiSpam', 'antiMention', 'antiGhostPing', 'antiInvite', 'antiZalgo', 'antiMassEmoji', 'protectServer'];
         for (const k of boolKeys) {
             if (typeof body[k] === 'boolean') updateConfig(guildId, k, body[k]);
         }
