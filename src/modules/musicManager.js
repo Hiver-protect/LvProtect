@@ -891,7 +891,7 @@ async function spawnYtDlpPcmResource(state, targetUrlOrSearch, expectedToken = n
         '--extractor-retries', '5',
         '--socket-timeout', '15',
         '--buffer-size', '32K',
-        '-f', 'ba[ext=m4a]/ba[ext=webm]/ba/b',
+        '-f', 'bestaudio/best',
         '-o', '-',
         targetUrlOrSearch
     ];
