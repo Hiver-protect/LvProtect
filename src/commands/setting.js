@@ -10,7 +10,12 @@ const {
     ChannelType,
     ModalBuilder,
     TextInputBuilder,
-    TextInputStyle
+    TextInputStyle,
+    ContainerBuilder,
+    SectionBuilder,
+    TextDisplayBuilder,
+    SeparatorBuilder,
+    MessageFlags
 } = require('discord.js');
 
 const { getConfig, updateConfig } = require('../modules/guildConfig');
@@ -253,6 +258,101 @@ function buildTabEmbed(guild, activeTab, config, vConf, wConf, isLockdown) {
     return embed;
 }
 
+function buildComponentsV2Container(guild, activeTab, config, vConf, wConf, isLockdown, pickerRow) {
+    const isEn = config.language === 'en';
+    const modLabel = isEn ? 'Edit' : 'Modifier';
+    const container = new ContainerBuilder().setAccentColor(RED_ACCENT);
+
+    container.addSectionComponents(
+        new SectionBuilder()
+            .addTextDisplayComponents(
+                new TextDisplayBuilder().setContent(`## ⚙️ Configuration\n-# ${BOT_VERSION}`)
+            )
+            .setButtonAccessory(
+                new ButtonBuilder()
+                    .setLabel('📖 Dashboard')
+                    .setStyle(ButtonStyle.Link)
+                    .setURL('https://shield-guard-wbsite.vercel.app')
+            )
+    );
+
+    container.addTextDisplayComponents(
+        new TextDisplayBuilder().setContent(
+            isEn
+                ? 'ShieldGuard settings for this server. Start with **Arrivals** (captcha, anti-raid) and **Moderation** (logs, sanctions). All changes apply immediately.'
+                : 'Les réglages de **ShieldGuard** pour ce serveur. Pour commencer, regardez **Arrivées** (captcha, anti-raid) et **Modération** (salon de logs, sanctions). Tout changement s\'applique immédiatement.'
+        )
+    );
+
+    container.addActionRowComponents(buildRowTabs(activeTab, isEn));
+    container.addSeparatorComponents(new SeparatorBuilder());
+
+    const addRow = (title, desc, customId, label = modLabel, style = ButtonStyle.Primary) => {
+        container.addSectionComponents(
+            new SectionBuilder()
+                .addTextDisplayComponents(
+                    new TextDisplayBuilder().setContent(`**${title}**\n> ${desc}`)
+                )
+                .setButtonAccessory(
+                    new ButtonBuilder().setCustomId(customId).setLabel(label).setStyle(style)
+                )
+        );
+    };
+
+    if (activeTab === 'general') {
+        const langLabel = isEn ? 'English · Follow server language' : 'Français · Langue du serveur';
+        const nightMode = config.nightMode === '24/7' ? (isEn ? '24/7 Active' : 'Actif 24/7') : config.nightMode === 'auto' ? (isEn ? 'Auto (23h-7h)' : 'Automatique (23h-7h)') : (isEn ? 'Disabled' : 'Désactivé');
+        const tzLabel = config.timezone || 'UTC+1 (Paris)';
+        addRow(isEn ? '🌐 Language' : '🌐 Langue', langLabel, 'edit_langue');
+        addRow(isEn ? '🌙 Night Mode' : '🌙 Mode Nuit', nightMode, 'edit_nightmode');
+        addRow(isEn ? '🔑 Permissions' : '🔑 Permissions', isEn ? 'Integrations: slash commands only' : 'Intégrations : commandes slash seules', 'edit_perms');
+        addRow(isEn ? '🕒 Timezone' : '🕒 Fuseau horaire', tzLabel, 'edit_fuseau');
+    } else if (activeTab === 'arrivees') {
+        const captchaLabel = vConf?.enabled ? (isEn ? `Enabled (${vConf.difficulty || 'medium'})` : `Activé (${vConf.difficulty || 'medium'})`) : (isEn ? 'Disabled' : 'Désactivé');
+        const roleLabel = vConf?.roleId ? `<@&${vConf.roleId}>` : (isEn ? 'Not configured' : 'Non configuré');
+        const welcomeLabel = wConf?.channelId ? `<#${wConf.channelId}>` : (isEn ? 'Disabled' : 'Désactivé');
+        const leaveLabel = wConf?.leaveChannelId ? `<#${wConf.leaveChannelId}>` : (isEn ? 'Disabled' : 'Désactivé');
+        addRow(isEn ? '🛡️ Captcha System' : '🛡️ Système Captcha', captchaLabel, 'edit_captcha');
+        addRow(isEn ? '🏷️ Verified Role' : '🏷️ Rôle Vérifié', roleLabel, 'edit_role');
+        addRow(isEn ? '👋 Welcome Channel' : '👋 Salon Bienvenue', welcomeLabel, 'edit_bienvenue');
+        addRow(isEn ? '🚪 Leave Channel' : '🚪 Salon Départs', leaveLabel, 'edit_depart');
+    } else if (activeTab === 'protection') {
+        const raidLabel = config.antiRaid !== false ? `🟢 ${config.raidThreshold || 6} joins/15s (\`${config.raidAction || 'timeout'}\`)` : '🔴 Désactivé';
+        const linkLabel = config.antiLink !== false ? '🟢 Anti-pub, phishing & invites' : '🔴 Désactivé';
+        const spamLabel = config.antiSpam !== false ? '🟢 Anti-flood, Zalgo, Caps & Webhooks' : '🔴 Désactivé';
+        const botLabel = (config.antiBot !== false && config.antiNuke !== false) ? '🟢 Anti-Bot & Anti-Nuke actifs' : '🔴 Désactivé';
+        const hpLabel = config.honeypotChannel ? `<#${config.honeypotChannel}> (\`${config.honeypotAction || 'ban'}\`)` : '🔴 Désactivé';
+        addRow('🚨 Anti-Raid 24/7', raidLabel, 'edit_antiraid');
+        addRow(isEn ? '🔗 Anti-Link & Phishing' : '🔗 Anti-Pub & Phishing', linkLabel, 'edit_antilink');
+        addRow('📢 Anti-Spam & Webhooks', spamLabel, 'edit_antispam');
+        addRow('🤖 Anti-Bot & Anti-Nuke', botLabel, 'edit_antibot');
+        addRow('🍯 Honeypot', hpLabel, 'edit_honeypot');
+    } else if (activeTab === 'moderation') {
+        const logLabel = config.logChannel ? `<#${config.logChannel}>` : (isEn ? 'Auto-fallback (#logs)' : 'Auto-détection (#logs)');
+        const warnLabel = config.warnTiers === 'strict' ? 'Strict (2→10m · 3→1h · 5→Ban)' : 'Standard (3→10m · 5→1h · 7→Kick)';
+        const lockLabel = isLockdown ? '🔴 ACTIF (Salons fermés)' : '🟢 Salons ouverts';
+        const alertsLabel = config.staffAlerts !== false ? '🟢 Activées' : '🔴 Désactivées';
+        addRow(isEn ? '📜 Audit Logs' : '📜 Salon des Logs', logLabel, 'edit_logs');
+        addRow(isEn ? '⚠️ Warn Tiers' : '⚠️ Paliers Sanctions', warnLabel, 'edit_warns');
+        addRow('🔒 Lockdown', lockLabel, 'edit_lockdown');
+        addRow(isEn ? '🛡️ Staff Alerts' : '🛡️ Alertes Staff', alertsLabel, 'edit_alerts', isEn ? 'Verify' : 'Vérifier', ButtonStyle.Secondary);
+    } else if (activeTab === 'utilitaires') {
+        const ticketLabel = config.ticketCategory ? `<#${config.ticketCategory}>` : (isEn ? 'Not configured' : 'Non configurée');
+        const staffLabel = config.supportRole ? `<@&${config.supportRole}>` : (isEn ? 'Optional' : 'Optionnel');
+        addRow(isEn ? '🎫 Ticket Category' : '🎫 Catégorie Tickets', ticketLabel, 'edit_tickets');
+        addRow(isEn ? '👮 Staff Role' : '👮 Rôle Staff', staffLabel, 'edit_support_role');
+        addRow('⚡ Full Shield 100%', isEn ? 'Enable all protections in 1 click' : 'Activer toutes les protections en 1 clic', 'edit_shield', 'Activer', ButtonStyle.Success);
+        addRow('🚀 Captcha Panel', isEn ? 'Deploy verification panel' : 'Déployer le panneau de vérification', 'edit_deploy');
+        addRow('🔄 Reset', isEn ? 'Restore default settings' : 'Réinitialiser la configuration', 'edit_reset', 'Reset', ButtonStyle.Secondary);
+    }
+
+    container.addSeparatorComponents(new SeparatorBuilder());
+    container.addActionRowComponents(buildRowBottom(isEn));
+    if (pickerRow) container.addActionRowComponents(pickerRow);
+
+    return container;
+}
+
 /**
  * Construit la rangée des 5 onglets du haut
  */
@@ -393,20 +493,13 @@ module.exports = {
             const { config, vConf, wConf, isLockdown } = await loadState();
             const isEn = (config.lang === 'en');
 
-            const embed = buildTabEmbed(guild, activeTab, config, vConf, wConf, isLockdown);
-            const components = [
-                buildRowTabs(activeTab, isEn),
-                buildRowModifier(activeTab, isEn),
-                buildRowBottom(isEn)
-            ];
-
             const pickerRow = currentPicker ? buildPickerRow(currentPicker, isEn) : null;
-            if (pickerRow) components.push(pickerRow);
+            const container = buildComponentsV2Container(guild, activeTab, config, vConf, wConf, isLockdown, pickerRow);
 
-            return { embeds: [embed], components };
+            return { embeds: [], components: [container], flags: MessageFlags.IsComponentsV2 };
         };
 
-        await interaction.reply({ ...(await renderView()), ephemeral: true });
+        await interaction.reply({ ...(await renderView()), flags: MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral });
 
         /**
          * Exécute un handler en capturant toute erreur pour informer l'administrateur
