@@ -55,6 +55,15 @@ const SCOPE_LABELS = {
     cards: ['🎨', 'Cartes HD & GIF'],
     logs: ['📜', 'Logs & Audit'],
     commands: ['📦', 'Commandes Slash'],
+    notifications: ['🔔', 'Notifications Sociales & Temps Réel'],
+    'welcome-leave': ['👋', 'Bienvenue & Départs'],
+    'eco-xp': ['💰', 'Économie, XP & Cartes de Rang'],
+    welcome: ['👋', 'Bienvenue & Départs'],
+    setting: ['⚙️', 'Configuration Interactive'],
+    sync: ['🔄', 'Synchro Temps Réel'],
+    auth: ['🔐', 'Authentification & Sécurité'],
+    rolepanel: ['🎭', 'Panneaux de Rôles'],
+    info: ['ℹ️', 'Informations & Statut'],
     changelog: ['📢', 'Journal des Mises à Jour'],
     bot: ['🤖', 'Cœur du Bot']
 };
