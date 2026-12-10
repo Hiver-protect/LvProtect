@@ -594,7 +594,8 @@ function buildGuildDashboardPayload(guild, client) {
             banKickAlerts: gConf.notifications?.banKickAlerts !== false,
             boostAlerts: gConf.notifications?.boostAlerts !== false,
             ticketAlerts: gConf.notifications?.ticketAlerts !== false,
-            levelUpAlerts: Boolean(gConf.notifications?.levelUpAlerts)
+            levelUpAlerts: Boolean(gConf.notifications?.levelUpAlerts),
+            socialFeeds: Array.isArray(gConf.notifications?.socialFeeds) ? gConf.notifications.socialFeeds : []
         },
         subscription: subManager.getGuildSubscription(guild.id),
         premiumConfig: {
@@ -1416,6 +1417,24 @@ async function applyGuildPatch(guild, section, body, client, actor = null) {
                 .setDescription(`Les notifications temps réel sont **opérationnelles** sur **${guild.name}**.\nDéclenché par **${actor || 'Dashboard Web'}**.`)
                 .setTimestamp();
             await ch.send({ content: pingTxt || undefined, embeds: [testEmbed] });
+        } else if (body.action === 'social_notif_add' && body.platform && body.target) {
+            const cur = getConfig(guildId)?.notifications || {};
+            const feeds = Array.isArray(cur.socialFeeds) ? [...cur.socialFeeds] : [];
+            const id = `soc_${Date.now().toString(36)}`;
+            feeds.push({
+                id,
+                platform: String(body.platform).slice(0, 24),
+                target: String(body.target).trim().slice(0, 180),
+                channelId: body.channelId || cur.channelId || null,
+                mentionRoleId: body.mentionRoleId || cur.mentionRoleId || null,
+                message: String(body.message || '').trim().slice(0, 220),
+                createdAt: Date.now()
+            });
+            updateConfig(guildId, 'notifications', { ...cur, socialFeeds: feeds.slice(0, 25) });
+        } else if (body.action === 'social_notif_remove' && body.id) {
+            const cur = getConfig(guildId)?.notifications || {};
+            const feeds = (Array.isArray(cur.socialFeeds) ? cur.socialFeeds : []).filter(f => f.id !== body.id);
+            updateConfig(guildId, 'notifications', { ...cur, socialFeeds: feeds });
         } else if (body.action === 'generate_api_key') {
             if (!subManager.hasFeature(guildId, 'private_api')) {
                 throw new Error('Plan VIP Elite requis pour l\'API Privée & Webhooks.');
