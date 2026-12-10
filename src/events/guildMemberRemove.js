@@ -20,7 +20,7 @@ module.exports = {
             const channelId = wConf.leaveChannelId || (wConf.leaveEnabled ? wConf.channelId : null);
             if (!channelId || wConf.leaveEnabled === false) return;
 
-            const channel = guild.channels.cache.get(channelId);
+            const channel = guild.channels.cache.get(channelId) || await guild.channels.fetch(channelId).catch(() => null);
             if (!channel || !channel.isTextBased()) return;
 
             const isEn = getLanguage(guild.id) === 'en';

@@ -47,19 +47,23 @@ module.exports = {
             // 3. Message de bienvenue bilingue adapté à la langue du serveur
             const wConf = welcomeConfig.get(guild.id);
             if (wConf && wConf.channelId && wConf.enabled !== false) {
-                const wChannel = guild.channels.cache.get(wConf.channelId);
+                const wChannel = guild.channels.cache.get(wConf.channelId) || await guild.channels.fetch(wConf.channelId).catch(() => null);
                 if (wChannel && wChannel.isTextBased()) {
                     const isBot = Boolean(member.user.bot);
                     const defaultWelcome = isBot
                         ? (isEn ? "🤖 Bot {user} has been added to **{server}**!" : "🤖 Le bot {user} a été ajouté sur **{server}** !")
                         : (isEn ? "Welcome {user} to **{server}**!" : "Bienvenue {user} sur **{server}** !");
 
+                    const inviterTxt = inviteInfo?.inviter ? `<@${inviteInfo.inviter.id}>` : (isEn ? 'Direct / Vanity' : 'Lien direct');
+                    const invitesTxt = String(inviteInfo?.inviterCount ?? 0);
                     const replaceVars = (str) => String(str || '')
                         .replace(/{user}/g, `<@${member.id}>`)
                         .replace(/{username}/g, member.user.username)
                         .replace(/{tag}/g, member.user.tag)
                         .replace(/{server}/g, guild.name)
                         .replace(/{count}/g, guild.memberCount)
+                        .replace(/{inviter}/g, inviterTxt)
+                        .replace(/{invites}/g, invitesTxt)
                         .replace(/{type}/g, isBot ? '🤖 Bot' : (isEn ? '👤 Human' : '👤 Humain'));
 
                     const welcomeText = replaceVars(isBot ? defaultWelcome : (wConf.message || defaultWelcome));
