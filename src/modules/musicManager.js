@@ -921,7 +921,9 @@ async function spawnYtDlpPcmResource(state, targetUrlOrSearch, expectedToken = n
     ffProc.stdout.on('error', () => { });
     ffProc.stderr.on('data', d => {
         const msg = d.toString().trim();
-        if (msg) console.warn(`[MUSIC-FFMPEG] (${state.guildId}):`, msg.slice(0, 160));
+        if (msg && !/Invalid data found|Error opening input/i.test(msg)) {
+            console.warn(`[MUSIC-FFMPEG] (${state.guildId}):`, msg.slice(0, 160));
+        }
     });
 
     ytdlpProc.stdout.pipe(ffProc.stdin);
