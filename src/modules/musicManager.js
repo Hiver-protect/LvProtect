@@ -658,7 +658,7 @@ function runYtDlpJson(args, timeoutMs = 15000) {
     return new Promise(async (resolve) => {
         const bin = await ensureYtDlpBinary();
         if (!bin) return resolve([]);
-        const cookiesFile = path.join(process.cwd(), 'data', 'youtube_cookies.txt');
+        const cookiesFile = [path.join(process.cwd(), 'cookies.txt'), path.join(process.cwd(), 'data', 'youtube_cookies.txt')].find(p => fs.existsSync(p)) || path.join(process.cwd(), 'data', 'youtube_cookies.txt');
         const fullArgs = fs.existsSync(cookiesFile) ? ['--cookies', cookiesFile, ...args] : [...args];
         const tmpDir = path.join(process.cwd(), 'data', 'tmp');
         if (!fs.existsSync(tmpDir)) fs.mkdirSync(tmpDir, { recursive: true });
@@ -898,7 +898,7 @@ async function spawnYtDlpPcmResource(state, targetUrlOrSearch, expectedToken = n
     if (playerClients) {
         ytArgs.unshift('--extractor-args', `youtube:player_client=${playerClients}`);
     }
-    const cookiesFile = path.join(process.cwd(), 'data', 'youtube_cookies.txt');
+    const cookiesFile = [path.join(process.cwd(), 'cookies.txt'), path.join(process.cwd(), 'data', 'youtube_cookies.txt')].find(p => fs.existsSync(p)) || path.join(process.cwd(), 'data', 'youtube_cookies.txt');
     if (useCookies && fs.existsSync(cookiesFile)) {
         ytArgs.unshift('--cookies', cookiesFile);
     }
@@ -1857,7 +1857,7 @@ async function restore247Sessions(client) {
     if (count > 0) console.log(`[MUSIC] ♾️ ${count} session(s) vocale(s) 24/7 restaurée(s) automatiquement.`);
 }
 
-const YOUTUBE_COOKIES_PATH = path.join(process.cwd(), 'data', 'youtube_cookies.txt');
+const YOUTUBE_COOKIES_PATH = [path.join(process.cwd(), 'cookies.txt'), path.join(process.cwd(), 'data', 'youtube_cookies.txt')].find(p => fs.existsSync(p)) || path.join(process.cwd(), 'data', 'youtube_cookies.txt');
 
 function hasYoutubeCookies() {
     try {
