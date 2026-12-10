@@ -344,21 +344,36 @@ async function checkAndSendChangelog(client, forceSend = false) {
 
         const fullText = buildChangelogText(commitInfo, client);
         const chunks = splitDiscordMessages(fullText, 1950);
-        for (let i = 0; i < chunks.length; i++) {
-            const payload = { content: chunks[i], allowedMentions: { parse: [] } };
-            if (i === chunks.length - 1) payload.components = [getChangelogButtons()];
-            await channel.send(payload);
-        }
-
         const pkgVer = (() => {
             try { return require(path.join(process.cwd(), 'package.json')).version || '7.0.0'; }
             catch { return '7.0.0'; }
         })();
 
+        let sentMsgId = null;
+        if (chunks.length === 1 && lastData?.lastMessageId && lastData?.lastReleaseVersion === pkgVer) {
+            try {
+                const existing = await channel.messages.fetch(lastData.lastMessageId).catch(() => null);
+                if (existing) {
+                    await existing.edit({ content: chunks[0], components: [getChangelogButtons()], allowedMentions: { parse: [] } });
+                    sentMsgId = existing.id;
+                }
+            } catch {}
+        }
+
+        if (!sentMsgId) {
+            for (let i = 0; i < chunks.length; i++) {
+                const payload = { content: chunks[i], allowedMentions: { parse: [] } };
+                if (i === chunks.length - 1) payload.components = [getChangelogButtons()];
+                const sent = await channel.send(payload);
+                if (i === chunks.length - 1) sentMsgId = sent?.id || null;
+            }
+        }
+
         saveLastChangelogData({
             lastCommitHash: commitInfo.fullHash,
             lastShortHash: commitInfo.hash,
             lastReleaseVersion: pkgVer,
+            lastMessageId: sentMsgId,
             lastSentAt: Date.now()
         });
 
