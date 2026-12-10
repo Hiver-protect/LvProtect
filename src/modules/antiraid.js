@@ -488,6 +488,7 @@ async function handleMemberJoin(member, client) {
 /**
  * 3. ANTI-SPAM, ANTI-PUB, ANTI-PHISHING, ANTI-CAPS & AUTO-MODÉRATION
 const webhookSpamMap = new Map();
+const webhookDupMap = new Map();
 
 /**
  * 🛡️ Analyse complète d'un message (Anti-Token, Anti-Webhook, Honeypot, Anti-Pub, BadWords, Anti-Spam, Anti-Mass-Mention)
@@ -531,6 +532,15 @@ async function handleMessageSecurity(message, client) {
             whTimestamps.push(now);
             webhookSpamMap.set(whKey, whTimestamps);
 
+            // Anti-Duplicate Webhook (3 messages identiques en 10s)
+            const prevDup = webhookDupMap.get(whKey);
+            let dupCount = 1;
+            if (prevDup && prevDup.content === content && (now - prevDup.ts) < 10000) {
+                dupCount = prevDup.count + 1;
+            }
+            webhookDupMap.set(whKey, { content, count: dupCount, ts: now });
+            const isDuplicate = dupCount >= 3;
+
             const hasMassPing = /@(everyone|here)/i.test(content);
             const hasInvite = /(discord\.gg|discord\.com\/invite|discordapp\.com\/invite)\/[a-zA-Z0-9-]+/i.test(content);
             const emojiMatches = content.match(/(\p{Emoji_Presentation}|\p{Extended_Pictographic}|<a?:[a-zA-Z0-9_]+:\d+>)/gu) || [];
@@ -540,7 +550,7 @@ async function handleMessageSecurity(message, client) {
             const isCaps = config.antiCaps !== false && letters.length >= 15 && (upperCount / letters.length) >= 0.7;
             const isLongMsg = config.antiLongMessage !== false && content.length >= (config.maxMessageLength || 800);
 
-            if (whTimestamps.length >= 5 || (config.antiWebhook !== false && (hasMassPing || hasInvite || isMassEmoji || isCaps || isLongMsg))) {
+            if (whTimestamps.length >= 5 || (config.antiWebhook !== false && (isDuplicate || hasMassPing || hasInvite || isMassEmoji || isCaps || isLongMsg))) {
                 await message.delete().catch(() => { });
                 if (whTimestamps.length >= 5 && config.antiWebhook !== false && message.channel?.fetchWebhooks) {
                     const hooks = await message.channel.fetchWebhooks().catch(() => null);
@@ -550,7 +560,7 @@ async function handleMessageSecurity(message, client) {
                     }
                     webhookSpamMap.delete(whKey);
                 }
-                const reasonLabel = whTimestamps.length >= 5 ? 'Spam/Raid' : hasMassPing ? '@everyone/@here' : hasInvite ? 'Anti-Invite' : isMassEmoji ? 'Emoji Flood' : isCaps ? 'Anti-Caps' : 'Long Message';
+                const reasonLabel = whTimestamps.length >= 5 ? 'Spam/Raid' : isDuplicate ? 'Duplicate (x3)' : hasMassPing ? '@everyone/@here' : hasInvite ? 'Anti-Invite' : isMassEmoji ? 'Emoji Flood' : isCaps ? 'Anti-Caps' : 'Long Message';
                 const whEmbed = new EmbedBuilder()
                     .setColor(0xe74c3c)
                     .setTitle(isEn ? `🪝 Anti-Webhook (${reasonLabel})` : `🪝 Protection Anti-Webhook (${reasonLabel})`)
