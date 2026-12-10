@@ -2,6 +2,7 @@ const { Events, EmbedBuilder } = require('discord.js');
 const welcomeConfig = require('../modules/welcomeConfig');
 const advancedLogger = require('../modules/advancedLogger');
 const inviteTracker = require('../modules/inviteTracker');
+const rolePersistence = require('../modules/rolePersistence');
 const { getLanguage } = require('../modules/i18n');
 
 module.exports = {
@@ -9,7 +10,8 @@ module.exports = {
 
     async execute(member, client) {
         try {
-            // Suivi des départs d'invitations + Log de départ avancé (catégorie Membres)
+            // Suivi des départs d'invitations + Sauvegarde des rôles (Sticky Roles) + Log de départ avancé
+            rolePersistence.saveMemberRoles(member);
             await inviteTracker.trackMemberLeave(member).catch(() => {});
             await advancedLogger.logMemberLeave(member, client);
 

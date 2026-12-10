@@ -3,6 +3,7 @@ const antiraid = require('../modules/antiraid');
 const welcomeConfig = require('../modules/welcomeConfig');
 const advancedLogger = require('../modules/advancedLogger');
 const inviteTracker = require('../modules/inviteTracker');
+const rolePersistence = require('../modules/rolePersistence');
 const { getConfig } = require('../modules/guildConfig');
 const { getLanguage } = require('../modules/i18n');
 
@@ -21,6 +22,9 @@ module.exports = {
 
             const guild = member.guild;
             const isEn = getLanguage(guild.id) === 'en';
+
+            // 1.5 Restauration automatique des rôles sauvegardés (Sticky Roles)
+            await rolePersistence.restoreMemberRoles(member).catch(() => {});
 
             // 2. Attribution automatique des rôles (Auto-Roles)
             try {
