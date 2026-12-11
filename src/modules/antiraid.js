@@ -682,13 +682,18 @@ async function handleMessageSecurity(message, client) {
         const botLetters = content.replace(/[^a-zA-ZÀ-ÿ]/g, '');
         const botUpper = (botLetters.match(/[A-ZÀ-ÖØ-Þ]/g) || []).length;
         const botCaps = config.antiCaps !== false && botLetters.length >= 15 && (botUpper / botLetters.length) >= 0.7;
+        const botEmojiMatches = content.match(/(\p{Emoji_Presentation}|\p{Extended_Pictographic}|<a?:[a-zA-Z0-9_]+:\d+>)/gu) || [];
+        const botMassEmoji = config.antiMassEmoji !== false && botEmojiMatches.length >= (config.maxEmojis || 8);
+        const botLongMsg = config.antiLongMessage !== false && content.length >= (config.maxMessageLength || 800);
+        const botZalgo = config.antiZalgo !== false && /[\u0300-\u036F\u0483-\u0489\u1DC0-\u1DFF\u20D0-\u20FF\uFE20-\uFE2F]{3,}/.test(content);
+        const botNewlines = (content.match(/\n/g) || []).length >= 10;
 
-        if (botTs.length >= 3 || botDupCount >= 2 || botMassPing || botInvite || botScam || botRaidText || botCaps) {
+        if (botTs.length >= 3 || botDupCount >= 2 || botMassPing || botInvite || botScam || botRaidText || botCaps || botMassEmoji || botLongMsg || botZalgo || botNewlines) {
             await message.delete().catch(() => {});
             await purgeRecentMessagesByAuthor(message.channel, message.author.id, null);
-            const reasonLabel = botTs.length >= 3 ? 'Bot Flood/Raid' : botRaidText ? 'Raid Text' : botMassPing ? '@everyone/@here' : botScam ? 'Scam/Phishing' : botInvite ? 'Anti-Invite' : botDupCount >= 2 ? 'Duplicate Spam' : 'Anti-Caps';
+            const reasonLabel = botTs.length >= 3 ? 'Bot Flood/Raid' : botRaidText ? 'Raid Text' : botMassPing ? '@everyone/@here' : botScam ? 'Scam/Phishing' : botInvite ? 'Anti-Invite' : botDupCount >= 2 ? 'Duplicate Spam' : botMassEmoji ? 'Emoji Flood' : botLongMsg ? 'Long Message' : botZalgo ? 'Anti-Zalgo' : botNewlines ? 'Newline Flood' : 'Anti-Caps';
             let kickedBot = false;
-            if ((botTs.length >= 3 || botDupCount >= 2 || botMassPing || botScam || botRaidText) && message.member?.kickable && config.antiRaid !== false) {
+            if ((botTs.length >= 3 || botDupCount >= 2 || botMassPing || botScam || botRaidText || botMassEmoji || botLongMsg) && message.member?.kickable && config.antiRaid !== false) {
                 await message.member.kick(`ShieldGuard Anti-Raid: Malicious bot (${reasonLabel})`).then(() => { kickedBot = true; }).catch(() => {});
                 webhookSpamMap.delete(botKey);
             }
