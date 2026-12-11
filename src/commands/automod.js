@@ -275,7 +275,7 @@ module.exports = {
                     { name: isEn ? '📍 Bypass Channels' : '📍 Salons d\'Exception', value: bypassCh.length ? bypassCh.map(id => `<#${id}>`).join(', ') : (isEn ? '*None*' : '*Aucun*'), inline: false },
                     { name: isEn ? '🏷️ Bypass Roles' : '🏷️ Rôles d\'Exception', value: bypassRoles.length ? bypassRoles.map(id => `<@&${id}>`).join(', ') : (isEn ? '*None*' : '*Aucun*'), inline: false }
                 )
-                .setFooter({ text: 'ShieldGuard v7.0 Auto-Mod Engine', iconURL: client.user.displayAvatarURL() })
+                .setFooter({ text: 'ShieldGuard v10.0 Auto-Mod Engine', iconURL: client.user.displayAvatarURL() })
                 .setTimestamp();
 
             return interaction.reply({ embeds: [embed], flags: 64 });

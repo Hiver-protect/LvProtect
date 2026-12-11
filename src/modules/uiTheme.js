@@ -1,6 +1,6 @@
 /**
  * @file uiTheme.js
- * @description Système de design unifié ShieldGuard v6.0 (palette, séparateurs, barres de progression, badges et embeds stylisés).
+ * @description Système de design unifié ShieldGuard v10.0 (palette, séparateurs, barres de progression, badges et embeds stylisés).
  */
 
 const { EmbedBuilder } = require('discord.js');
@@ -17,7 +17,7 @@ const COLORS = {
 };
 
 const DIVIDER = '━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━';
-const VERSION = 'ShieldGuard v7.0';
+const VERSION = 'ShieldGuard v10.0';
 
 function progressBar(current, max, size = 12) {
     const pct = max > 0 ? Math.min(100, Math.max(0, Math.round((current / max) * 100))) : 0;

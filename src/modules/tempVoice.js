@@ -107,7 +107,7 @@ function buildVoiceControlPanel(ownerId = null, isEn = false) {
                   `• 🔁 **Transférer & 👑 Claim** : Céder la propriété ou récupérer un salon abandonné\n\n` +
                   `*Les salons vocaux privés sont supprimés automatiquement dès qu'ils sont vides.*`)
         )
-        .setFooter({ text: 'ShieldGuard v7.0 • TempVoice Engine' })
+        .setFooter({ text: 'ShieldGuard v10.0 • TempVoice Engine' })
         .setTimestamp();
 
     const row1 = new ActionRowBuilder().addComponents(

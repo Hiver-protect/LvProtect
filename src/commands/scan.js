@@ -56,7 +56,7 @@ module.exports = {
                 { name: isEn ? '🤖 Bot Hierarchy' : '🤖 Hiérarchie Bot', value: botAtTop ? '🟢 Optimal' : '🟡 À monter', inline: true },
                 { name: isEn ? '🛡️ Shields' : '🛡️ Boucliers', value: (c.antiRaid && c.antiNuke) ? '🟢 MAX' : '🔴 Partiel', inline: true }
             )
-            .setFooter({ text: `ShieldGuard v6.0 • ${guild.name}` })
+            .setFooter({ text: `ShieldGuard v10.0 • ${guild.name}` })
             .setTimestamp();
 
         await interaction.reply({ embeds: [embed] });

@@ -48,7 +48,7 @@ module.exports = {
                 { name: isEn ? '💬 Channels' : '💬 Salons', value: `💬 ${textCount} • 🔊 ${voiceCount} • 📁 ${catCount}`, inline: true },
                 { name: isEn ? '🏷️ Roles & Boosts' : '🏷️ Rôles & Boosts', value: `🏷️ ${guild.roles.cache.size} • 🚀 Niv. ${guild.premiumTier} (${guild.premiumSubscriptionCount || 0})`, inline: true }
             )
-            .setFooter({ text: `ShieldGuard v7.0 • ${isEn ? 'Server Overview' : 'Aperçu du Serveur'}` })
+            .setFooter({ text: `ShieldGuard v10.0 • ${isEn ? 'Server Overview' : 'Aperçu du Serveur'}` })
             .setTimestamp();
 
         if (guild.bannerURL()) {

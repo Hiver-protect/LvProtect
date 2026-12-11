@@ -25,7 +25,7 @@ const welcomeConfig = require('../modules/welcomeConfig');
 const lockdownStore = require('../modules/lockdownStore');
 
 const RED_ACCENT = 0xED4245;
-const BOT_VERSION = 'ShieldGuard v7.0';
+const BOT_VERSION = 'ShieldGuard v10.0';
 
 // Un token d'interaction Discord expire après 15 min : le panneau se ferme avant.
 const PANEL_TIMEOUT = 14 * 60 * 1000;

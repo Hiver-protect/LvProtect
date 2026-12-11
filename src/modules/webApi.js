@@ -1270,7 +1270,7 @@ async function applyGuildPatch(guild, section, body, client, actor = null) {
                         { name: '👮 Déclenché par', value: `${actor || 'Web Dashboard'}`, inline: true },
                         { name: '📡 Synchro', value: '🟢 Temps Réel OK', inline: true }
                     )
-                    .setFooter({ text: `ShieldGuard v6.0 • ${guild.name}` })
+                    .setFooter({ text: `ShieldGuard v10.0 • ${guild.name}` })
                     .setTimestamp();
                 await targetCh.send({ embeds: [embed] }).catch(() => {});
             }
@@ -1413,7 +1413,7 @@ async function applyGuildPatch(guild, section, body, client, actor = null) {
             const pingTxt = mentionId ? `<@&${mentionId}>` : '';
             const testEmbed = new EmbedBuilder()
                 .setColor(0x6366F1)
-                .setTitle('🔔 Test de Notification Avancée — ShieldGuard v7.0')
+                .setTitle('🔔 Test de Notification Avancée — ShieldGuard v10.0')
                 .setDescription(`Les notifications temps réel sont **opérationnelles** sur **${guild.name}**.\nDéclenché par **${actor || 'Dashboard Web'}**.`)
                 .setTimestamp();
             await ch.send({ content: pingTxt || undefined, embeds: [testEmbed] });
@@ -1574,7 +1574,7 @@ async function applyGuildPatch(guild, section, body, client, actor = null) {
                         .setColor(0xED4245)
                         .setTitle(title)
                         .setDescription(desc + '\n\n' + validRoles.map(r => `• <@&${r.id}>`).join('\n'))
-                        .setFooter({ text: `ShieldGuard v6.0 • ${guild.name}` })
+                        .setFooter({ text: `ShieldGuard v10.0 • ${guild.name}` })
                         .setTimestamp();
                     const row = new ActionRowBuilder().addComponents(
                         validRoles.map(r =>

@@ -26,14 +26,14 @@ function buildHelpEmbed(category = 'all', guild, client) {
         .setColor(embedColor)
         .setThumbnail(client.user.displayAvatarURL({ dynamic: true }))
         .setFooter({
-            text: gConf.customBotFooter || (isEn ? `ShieldGuard v7.0 • ${cmdCount} Commands • 24/7 Live Sync` : `ShieldGuard v7.0 • ${cmdCount} Commandes • Synchro 24/7`),
+            text: gConf.customBotFooter || (isEn ? `ShieldGuard v10.0 • ${cmdCount} Commands • 24/7 Live Sync` : `ShieldGuard v10.0 • ${cmdCount} Commandes • Synchro 24/7`),
             iconURL: client.user.displayAvatarURL()
         })
         .setTimestamp();
 
     if (category === 'all') {
         embed
-            .setTitle(isEn ? `🛡️ ShieldGuard v7.0 • Command Center (${cmdCount})` : `🛡️ ShieldGuard v7.0 • Centre de Commandes (${cmdCount})`)
+            .setTitle(isEn ? `🛡️ ShieldGuard v10.0 • Command Center (${cmdCount})` : `🛡️ ShieldGuard v10.0 • Centre de Commandes (${cmdCount})`)
             .setDescription(
                 isEn
                     ? `⚡ **All-in-One Security & AI Mod, Tickets Pro, Economy & Role Shop, 15 Master Playlists (300 Hits) + 10 Radios 24/7 & Real-Time Web Dashboard**\n\n` +
@@ -163,7 +163,7 @@ function buildHelpComponents(currentCategory = 'all', guild) {
             new StringSelectMenuOptionBuilder()
                 .setLabel(isEn ? 'Overview & All Commands (56)' : 'Vue d\'Ensemble & Toutes les Commandes (56)')
                 .setValue('all')
-                .setDescription(isEn ? 'Full summary of ShieldGuard v7.0' : 'Résumé complet de ShieldGuard v7.0')
+                .setDescription(isEn ? 'Full summary of ShieldGuard v10.0' : 'Résumé complet de ShieldGuard v10.0')
                 .setEmoji('📌')
                 .setDefault(currentCategory === 'all'),
             new StringSelectMenuOptionBuilder()

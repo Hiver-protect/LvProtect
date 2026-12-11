@@ -27,7 +27,7 @@ module.exports = {
 
         const embed = new EmbedBuilder()
             .setColor(wsPing < 120 ? 0x2ECC71 : (wsPing < 200 ? 0xF39C12 : 0xED4245))
-            .setTitle(`${dot} ShieldGuard v7.0 — Télémétrie Live`)
+            .setTitle(`${dot} ShieldGuard v10.0 — Télémétrie Live`)
             .addFields(
                 { name: '📡 WebSocket', value: `\`${wsPing} ms\``, inline: true },
                 { name: '⚡ API Discord', value: `\`${apiPing} ms\``, inline: true },
@@ -36,7 +36,7 @@ module.exports = {
                 { name: '🌐 Serveurs', value: `\`${client.guilds.cache.size}\``, inline: true },
                 { name: '📦 Commandes', value: `\`${client.commands?.size || 52}\``, inline: true }
             )
-            .setFooter({ text: isEn ? 'ShieldGuard v7.0 • 24/7 Live Engine' : 'ShieldGuard v7.0 • En ligne 24/7', iconURL: client.user.displayAvatarURL() })
+            .setFooter({ text: isEn ? 'ShieldGuard v10.0 • 24/7 Live Engine' : 'ShieldGuard v10.0 • En ligne 24/7', iconURL: client.user.displayAvatarURL() })
             .setTimestamp();
         const row = new ActionRowBuilder().addComponents(
             new ButtonBuilder()

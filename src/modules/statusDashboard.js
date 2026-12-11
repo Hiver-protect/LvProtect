@@ -269,7 +269,7 @@ async function refreshDashboard(client, force = false) {
             const att = new AttachmentBuilder(pngBuf, { name: 'shieldguard-status.png' });
             // Envoi en pièce jointe plein cadre (sans embed étroit) pour un affichage GRAND FORMAT net sur Discord
             payload = {
-                content: `🟢 **ShieldGuard v6.0 • Statut Temps Réel**  •  ⏱️ En ligne <t:${uptimeStamp}:R>  •  🔄 Actualisé <t:${nowStamp}:R>`,
+                content: `🟢 **ShieldGuard v10.0 • Statut Temps Réel**  •  ⏱️ En ligne <t:${uptimeStamp}:R>  •  🔄 Actualisé <t:${nowStamp}:R>`,
                 embeds: [],
                 files: [att],
                 attachments: [],

@@ -11,7 +11,7 @@ module.exports = {
             const membersCount = client.guilds.cache.reduce((acc, g) => acc + (g.memberCount || 0), 0);
             const guildsCount = client.guilds.cache.size;
             const activities = [
-                { name: `/help • /setup • ShieldGuard v7.0 🛡️`, type: ActivityType.Watching },
+                { name: `/help • /setup • ShieldGuard v10.0 🛡️`, type: ActivityType.Watching },
                 { name: `${membersCount.toLocaleString()} membres sur ${guildsCount} serveur(s)`, type: ActivityType.Watching },
                 { name: `15 Playlists Master (300 hits) & 10 Radios 🎵`, type: ActivityType.Listening },
                 { name: `Économie, Boutique & XP Vocal 💰`, type: ActivityType.Competing },

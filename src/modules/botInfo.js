@@ -95,7 +95,7 @@ function buildBotInfoEmbed(client) {
         )
         .setThumbnail(avatar)
         .setFooter({
-            text: 'ShieldGuard v6.0 • Synchro Temps Réel',
+            text: 'ShieldGuard v10.0 • Synchro Temps Réel',
             iconURL: avatar
         })
         .setTimestamp();

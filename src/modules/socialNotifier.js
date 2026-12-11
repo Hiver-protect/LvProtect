@@ -213,7 +213,7 @@ async function runSocialPoll(client) {
                     .setTitle(`${res.label} • ${res.creator}`)
                     .setURL(res.url)
                     .setDescription(`**${res.title}**${res.extra ? `\n${res.extra}` : ''}\n\n🔗 [Voir maintenant](${res.url})`)
-                    .setFooter({ text: `ShieldGuard v7.0 • Notifications Sociales` })
+                    .setFooter({ text: `ShieldGuard v10.0 • Notifications Sociales` })
                     .setTimestamp();
                 if (res.thumbnail) embed.setImage(res.thumbnail);
 

@@ -223,7 +223,7 @@ module.exports = {
                     { name: '👤 Votre Compte', value: accountSlotText, inline: true },
                     { name: '📊 Télémétrie Live', value: `🧠 IA bloqués : \`${aiSt.blocked}\`\n🌍 Global Banlist : \`${gbSt.totalEntries}\` entrées (\`${gbSt.totalBlocked}\` bloqués)`, inline: false }
                 )
-                .setFooter({ text: 'ShieldGuard v7.0 • /premium servers • /premium aimod • /premium scan' })
+                .setFooter({ text: 'ShieldGuard v10.0 • /premium servers • /premium aimod • /premium scan' })
                 .setTimestamp();
 
             const webUrl = getWebBaseUrl();
@@ -276,7 +276,7 @@ module.exports = {
                     { name: '📦 Slots Utilisés', value: `\`${uSub.assignedGuilds.length} / ${uSub.maxServers}\``, inline: true },
                     { name: '⏳ Expiration', value: uSub.expiresAt ? `<t:${Math.floor(uSub.expiresAt / 1000)}:R>` : '♾️ À vie', inline: true }
                 )
-                .setFooter({ text: 'ShieldGuard v7.0 • Gestion Multi-Serveurs' })
+                .setFooter({ text: 'ShieldGuard v10.0 • Gestion Multi-Serveurs' })
                 .setTimestamp();
             return interaction.reply({ embeds: [embed], flags: 64 });
         }

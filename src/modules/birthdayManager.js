@@ -1,6 +1,6 @@
 /**
  * @file birthdayManager.js
- * @description Système d'anniversaires automatiques ShieldGuard v6.0 avec rappels annuels et écritures atomiques.
+ * @description Système d'anniversaires automatiques ShieldGuard v10.0 avec rappels annuels et écritures atomiques.
  */
 
 const fs = require('fs');

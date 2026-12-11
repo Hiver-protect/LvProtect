@@ -157,19 +157,19 @@ async function getLatestCommitDetails(sinceFullHash = null) {
         return {
             hash: 'v7.0',
             fullHash: 'v7.0-' + Date.now(),
-            subject: 'Mise à jour ShieldGuard v7.0',
+            subject: 'Mise à jour ShieldGuard v10.0',
             author: 'ShieldGuard',
             date: new Date().toLocaleDateString('fr-FR'),
-            newCommits: [parseCommit('v7.0', 'Mise à jour ShieldGuard v7.0')],
+            newCommits: [parseCommit('v7.0', 'Mise à jour ShieldGuard v10.0')],
             changedModules: [],
-            history: ['• **Mise à jour ShieldGuard v7.0**']
+            history: ['• **Mise à jour ShieldGuard v10.0**']
         };
     }
 }
 
 const FEATURED_RELEASE = {
     version: '7.0.0',
-    headline: '🚀 ShieldGuard v7.0',
+    headline: '🚀 ShieldGuard v10.0',
     intro: 'Nouvelle mise à jour majeure déployée sur le Bot & le Dashboard Web :',
     sections: [
         {
