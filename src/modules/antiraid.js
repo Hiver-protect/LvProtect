@@ -1101,18 +1101,19 @@ async function handleMessageSecurity(message, client) {
 
     if (score >= 6) {
         await message.delete().catch(() => { });
+        const purgedCount = await purgeRecentMessagesByAuthor(message.channel, message.author.id, null);
         await applyAutoModSanction(
             member,
-            isEn ? `Rapid Spam / Flood (Score: ${score})` : `Spam / Flood rapide (Score: ${score})`,
+            isEn ? `Rapid Spam / Flood (Score: ${score}, ${purgedCount + 1} msgs purged)` : `Spam / Flood rapide (Score: ${score}, ${purgedCount + 1} msgs purgés)`,
             client
         );
 
-        const warnAlert = await message.channel.send({
-            content: isEn
-                ? `⏳ ${message.author}, slow down! You have been sanctioned for spamming.`
-                : `⏳ ${message.author}, ralentis ! Tu as été sanctionné pour spam.`
-        }).catch(() => null);
-        if (warnAlert) setTimeout(() => warnAlert.delete().catch(() => { }), 5000);
+        await sendAutoModNotice(
+            message.channel,
+            isEn
+                ? `⏳ ${message.author} sanctioned for spam (**${purgedCount + 1} messages purged**).`
+                : `⏳ ${message.author} sanctionné pour spam (**${purgedCount + 1} messages purgés**).`
+        );
 
         messageTrackers.delete(key);
         spamCooldowns.set(key, now);
