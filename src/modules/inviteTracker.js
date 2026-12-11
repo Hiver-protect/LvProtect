@@ -5,8 +5,9 @@
 
 const fs = require('fs');
 const path = require('path');
-const { PermissionsBitField } = require('discord.js');
+const { PermissionsBitField, EmbedBuilder, AuditLogEvent } = require('discord.js');
 const { atomicWriteJson } = require('./guildConfig');
+const { getLanguage } = require('./i18n');
 
 const STORAGE_PATH = path.join(process.cwd(), 'data', 'invites.json');
 let statsCache = null;
@@ -82,12 +83,42 @@ function onInviteDelete(invite) {
     if (map) map.delete(invite.code);
 }
 
+async function sendInviteLoggerEmbed(guild, embed) {
+    try {
+        const { sendCategoryLog } = require('./advancedLogger');
+        await sendCategoryLog(guild, 'members', embed);
+    } catch {}
+}
+
 /**
- * Détecte quelle invitation a été utilisée lors de l'arrivée d'un membre
+ * Détecte quelle invitation a été utilisée lors de l'arrivée d'un membre (et log façon InviteLogger Pro)
  */
 async function trackMemberJoin(member) {
     const guild = member?.guild;
-    if (!guild || member.user.bot) return null;
+    if (!guild) return null;
+    const isEn = getLanguage(guild.id) === 'en';
+    const createdTs = Math.floor(member.user.createdTimestamp / 1000);
+
+    // Cas 1 : Ajout d'un Bot (Audit Log BotAdd)
+    if (member.user.bot) {
+        let addedBy = null;
+        try {
+            const logs = await guild.fetchAuditLogs({ type: AuditLogEvent.BotAdd, limit: 5 }).catch(() => null);
+            const entry = logs?.entries?.find(e => e.target?.id === member.id && (Date.now() - e.createdTimestamp) < 20000);
+            if (entry?.executor) addedBy = entry.executor;
+        } catch {}
+        const botEmbed = new EmbedBuilder()
+            .setColor(0x38BDF8)
+            .setAuthor({ name: isEn ? '🤖 Bot Added (InviteLogger)' : '🤖 Bot Ajouté (InviteLogger)', iconURL: member.user.displayAvatarURL() })
+            .setDescription(addedBy
+                ? (isEn ? `${member} 🤖 was just added to the server by **${addedBy.tag}** (<@${addedBy.id}>).` : `${member} 🤖 vient tout juste d'être ajouté sur le serveur par **${addedBy.tag}** (<@${addedBy.id}>).`)
+                : (isEn ? `${member} 🤖 was just added to the server.` : `${member} 🤖 vient d'être ajouté sur le serveur.`))
+            .setFooter({ text: `ShieldGuard v10.0 • InviteLogger • ID: ${member.id}` })
+            .setTimestamp();
+        await sendInviteLoggerEmbed(guild, botEmbed);
+        return null;
+    }
+
     if (!guild.members.me?.permissions.has(PermissionsBitField.Flags.ManageGuild)) return null;
 
     const oldMap = guildInvitesCache.get(guild.id) || new Map();
@@ -113,7 +144,19 @@ async function trackMemberJoin(member) {
 
     guildInvitesCache.set(guild.id, newMap);
 
-    if (!usedInvite || !usedInvite.inviter) return null;
+    if (!usedInvite || !usedInvite.inviter) {
+        const vanity = guild.vanityURLCode ? `\`discord.gg/${guild.vanityURLCode}\`` : null;
+        const unknownEmbed = new EmbedBuilder()
+            .setColor(0x94A3B8)
+            .setAuthor({ name: isEn ? '📥 Member Joined (InviteLogger)' : '📥 Arrivée Membre (InviteLogger)', iconURL: member.user.displayAvatarURL() })
+            .setDescription(vanity
+                ? (isEn ? `${member} joined via the server **Vanity URL** (${vanity}).\n📅 Account created <t:${createdTs}:R> • 👥 **${guild.memberCount}** members` : `${member} vient de rejoindre via l'**URL personnalisée** (${vanity}).\n📅 Compte créé <t:${createdTs}:R> • 👥 **${guild.memberCount}** membres`)
+                : (isEn ? `${member} joined, but the inviter could not be identified (1-use or expired invite).\n📅 Account created <t:${createdTs}:R> • 👥 **${guild.memberCount}** members` : `${member} vient de rejoindre, mais l'inviteur n'a pas pu être identifié (invitation à usage unique ou expirée).\n📅 Compte créé <t:${createdTs}:R> • 👥 **${guild.memberCount}** membres`))
+            .setFooter({ text: `ShieldGuard v10.0 • InviteLogger • ID: ${member.id}` })
+            .setTimestamp();
+        await sendInviteLoggerEmbed(guild, unknownEmbed);
+        return null;
+    }
 
     const inviterId = usedInvite.inviter.id;
     const inviterTag = usedInvite.inviter.tag;
@@ -135,15 +178,35 @@ async function trackMemberJoin(member) {
     all[guild.id].joinedBy[member.id] = { inviterId, isFake, code: usedInvite.code };
     saveStats(all);
 
-    return { inviterId, inviterTag, code: usedInvite.code, isFake };
+    const stats = getUserInvites(guild.id, inviterId);
+    const joinEmbed = new EmbedBuilder()
+        .setColor(isFake ? 0xF59E0B : 0x22C55E)
+        .setAuthor({ name: isEn ? '📥 Member Joined (InviteLogger)' : '📥 Arrivée Membre (InviteLogger)', iconURL: member.user.displayAvatarURL() })
+        .setDescription(
+            (isEn
+                ? `${member} just joined! Invited by **${inviterTag}** (<@${inviterId}>) who now has **${stats.total} invite(s)**!`
+                : `${member} vient de rejoindre ! Invité par **${inviterTag}** (<@${inviterId}>) qui a désormais **${stats.total} invitation(s)** !`) +
+            (isFake ? (isEn ? '\n⚠️ *Flagged as Fake/Alt (account < 3 days old)*' : '\n⚠️ *Marqué comme Fake/Alt (compte < 3 jours)*') : '')
+        )
+        .addFields(
+            { name: isEn ? '🔗 Code' : '🔗 Code', value: `\`discord.gg/${usedInvite.code}\``, inline: true },
+            { name: isEn ? '📊 Inviter Stats' : '📊 Stats Inviteur', value: `✅ \`${stats.regular}\` • 🚪 \`${stats.left}\` • ⚠️ \`${stats.fake}\``, inline: true },
+            { name: isEn ? '📅 Account Age' : '📅 Création compte', value: `<t:${createdTs}:R>`, inline: true }
+        )
+        .setFooter({ text: `ShieldGuard v10.0 • InviteLogger • 👥 ${guild.memberCount} membres` })
+        .setTimestamp();
+    await sendInviteLoggerEmbed(guild, joinEmbed);
+
+    return { inviterId, inviterTag, code: usedInvite.code, isFake, total: stats.total };
 }
 
 /**
- * Met à jour le compteur "left" lorsque le membre invité quitte le serveur
+ * Met à jour le compteur "left" lorsque le membre invité quitte le serveur (et log InviteLogger)
  */
-function trackMemberLeave(member) {
+async function trackMemberLeave(member) {
     const guild = member?.guild;
     if (!guild || member.user?.bot) return;
+    const isEn = getLanguage(guild.id) === 'en';
 
     const all = loadStats();
     const gData = all[guild.id];
@@ -155,6 +218,19 @@ function trackMemberLeave(member) {
     }
     delete gData.joinedBy[member.id];
     saveStats(all);
+
+    const stats = getUserInvites(guild.id, joinInfo.inviterId);
+    const leaveEmbed = new EmbedBuilder()
+        .setColor(0xEF4444)
+        .setAuthor({ name: isEn ? '📤 Member Left (InviteLogger)' : '📤 Départ Membre (InviteLogger)', iconURL: member.user.displayAvatarURL() })
+        .setDescription(
+            isEn
+                ? `**${member.user.tag}** left the server. They were invited by <@${joinInfo.inviterId}> who now has **${stats.total} invite(s)**.`
+                : `**${member.user.tag}** a quitté le serveur. Il avait été invité par <@${joinInfo.inviterId}> qui a désormais **${stats.total} invitation(s)**.`
+        )
+        .setFooter({ text: `ShieldGuard v10.0 • InviteLogger • 👥 ${guild.memberCount} membres` })
+        .setTimestamp();
+    await sendInviteLoggerEmbed(guild, leaveEmbed);
 }
 
 function getUserInvites(guildId, userId) {
