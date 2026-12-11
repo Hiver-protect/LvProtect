@@ -587,18 +587,18 @@ async function handleMessageSecurity(message, client) {
         // 0b. Anti-Webhook Spam / Raid (5+ messages en 5s -> suppression + révocation du webhook)
         if (config.antiSpam !== false || config.antiWebhook !== false) {
             const whKey = `${guildId}-wh-${message.webhookId}`;
-            const whTimestamps = (webhookSpamMap.get(whKey) || []).filter(t => now - t < 5000);
+            const whTimestamps = (webhookSpamMap.get(whKey) || []).filter(t => now - t < 6000);
             whTimestamps.push(now);
             webhookSpamMap.set(whKey, whTimestamps);
 
-            // Anti-Duplicate Webhook (3 messages identiques en 10s)
+            // Anti-Duplicate Webhook (2 messages identiques en 15s)
             const prevDup = webhookDupMap.get(whKey);
             let dupCount = 1;
-            if (prevDup && prevDup.content === content && (now - prevDup.ts) < 10000) {
+            if (prevDup && prevDup.content === content && (now - prevDup.ts) < 15000) {
                 dupCount = prevDup.count + 1;
             }
             webhookDupMap.set(whKey, { content, count: dupCount, ts: now });
-            const isDuplicate = dupCount >= 3;
+            const isDuplicate = dupCount >= 2;
 
             const hasMassPing = /@(everyone|here)/i.test(content);
             const hasInvite = /(discord\.gg|discord\.com\/invite|discordapp\.com\/invite)\/[a-zA-Z0-9-]+/i.test(content);
@@ -616,12 +616,10 @@ async function handleMessageSecurity(message, client) {
             const isCaps = config.antiCaps !== false && letters.length >= 15 && (upperCount / letters.length) >= 0.7;
             const isLongMsg = config.antiLongMessage !== false && content.length >= (config.maxMessageLength || 800);
 
-            if (whTimestamps.length >= 4 || (config.antiWebhook !== false && (isDuplicate || hasMassPing || hasInvite || hasScam || hasZalgo || hasManyNewlines || hasManySpoilers || hasRaidText || hasLink || isMassEmoji || isCaps || isLongMsg))) {
+            if (whTimestamps.length >= 3 || (config.antiWebhook !== false && (isDuplicate || hasMassPing || hasInvite || hasScam || hasZalgo || hasManyNewlines || hasManySpoilers || hasRaidText || hasLink || isMassEmoji || isCaps || isLongMsg))) {
                 await message.delete().catch(() => { });
-                if (whTimestamps.length >= 4 || isDuplicate || hasMassPing || hasScam || hasRaidText) {
-                    await purgeRecentMessagesByAuthor(message.channel, null, message.webhookId);
-                }
-                if ((whTimestamps.length >= 4 || hasMassPing || hasScam || hasRaidText) && config.antiWebhook !== false && message.channel?.fetchWebhooks) {
+                await purgeRecentMessagesByAuthor(message.channel, null, message.webhookId);
+                if ((whTimestamps.length >= 3 || isDuplicate || hasMassPing || hasScam || hasRaidText) && config.antiWebhook !== false && message.channel?.fetchWebhooks) {
                     const hooks = await message.channel.fetchWebhooks().catch(() => null);
                     const targetHook = hooks?.get(message.webhookId);
                     if (targetHook) {
@@ -665,13 +663,13 @@ async function handleMessageSecurity(message, client) {
         }
 
         const botKey = `${guildId}-bot-${message.author.id}`;
-        const botTs = (webhookSpamMap.get(botKey) || []).filter(t => now - t < 5000);
+        const botTs = (webhookSpamMap.get(botKey) || []).filter(t => now - t < 6000);
         botTs.push(now);
         webhookSpamMap.set(botKey, botTs);
 
         const prevBotDup = webhookDupMap.get(botKey);
         let botDupCount = 1;
-        if (prevBotDup && prevBotDup.content === content && (now - prevBotDup.ts) < 10000) {
+        if (prevBotDup && prevBotDup.content === content && (now - prevBotDup.ts) < 15000) {
             botDupCount = prevBotDup.count + 1;
         }
         webhookDupMap.set(botKey, { content, count: botDupCount, ts: now });
@@ -685,12 +683,12 @@ async function handleMessageSecurity(message, client) {
         const botUpper = (botLetters.match(/[A-ZÀ-ÖØ-Þ]/g) || []).length;
         const botCaps = config.antiCaps !== false && botLetters.length >= 15 && (botUpper / botLetters.length) >= 0.7;
 
-        if (botTs.length >= 4 || botDupCount >= 3 || botMassPing || botInvite || botScam || botRaidText || botCaps) {
+        if (botTs.length >= 3 || botDupCount >= 2 || botMassPing || botInvite || botScam || botRaidText || botCaps) {
             await message.delete().catch(() => {});
             await purgeRecentMessagesByAuthor(message.channel, message.author.id, null);
-            const reasonLabel = botTs.length >= 4 ? 'Bot Flood/Raid' : botRaidText ? 'Raid Text' : botMassPing ? '@everyone/@here' : botScam ? 'Scam/Phishing' : botInvite ? 'Anti-Invite' : botDupCount >= 3 ? 'Duplicate Spam' : 'Anti-Caps';
+            const reasonLabel = botTs.length >= 3 ? 'Bot Flood/Raid' : botRaidText ? 'Raid Text' : botMassPing ? '@everyone/@here' : botScam ? 'Scam/Phishing' : botInvite ? 'Anti-Invite' : botDupCount >= 2 ? 'Duplicate Spam' : 'Anti-Caps';
             let kickedBot = false;
-            if ((botTs.length >= 4 || botMassPing || botScam || botRaidText) && message.member?.kickable && config.antiRaid !== false) {
+            if ((botTs.length >= 3 || botDupCount >= 2 || botMassPing || botScam || botRaidText) && message.member?.kickable && config.antiRaid !== false) {
                 await message.member.kick(`ShieldGuard Anti-Raid: Malicious bot (${reasonLabel})`).then(() => { kickedBot = true; }).catch(() => {});
                 webhookSpamMap.delete(botKey);
             }
