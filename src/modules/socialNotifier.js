@@ -6,7 +6,7 @@
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
-const { EmbedBuilder } = require('discord.js');
+const { EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle } = require('discord.js');
 const { getConfig, atomicWriteJson } = require('./guildConfig');
 
 const STATE_PATH = path.join(process.cwd(), 'data', 'social_state.json');
@@ -242,9 +242,18 @@ async function runSocialPoll(client) {
                     .setTimestamp();
                 if (res.thumbnail) embed.setImage(res.thumbnail);
 
+                const row = new ActionRowBuilder().addComponents(
+                    new ButtonBuilder()
+                        .setLabel('Ouvrir maintenant')
+                        .setEmoji('🔗')
+                        .setStyle(ButtonStyle.Link)
+                        .setURL(res.url)
+                );
+
                 await ch.send({
                     content: `${mentionId ? `<@&${mentionId}> ` : ''}${customMsg}`,
-                    embeds: [embed]
+                    embeds: [embed],
+                    components: [row]
                 }).catch(() => {});
             }
         }
