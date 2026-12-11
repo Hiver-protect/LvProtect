@@ -417,6 +417,34 @@ function purgeYtDlpTmp() {
 purgeYtDlpTmp();
 
 let _ytBlockedUntil = 0;
+let _ytCookiesMtime = 0;
+
+function getYoutubeCookiesPath() {
+    const candidates = [
+        path.join(process.cwd(), 'cookies.txt'),
+        path.join(process.cwd(), 'data', 'youtube_cookies.txt')
+    ];
+    for (const p of candidates) {
+        try {
+            if (fs.existsSync(p) && fs.statSync(p).size > 50) return p;
+        } catch { }
+    }
+    return path.join(process.cwd(), 'data', 'youtube_cookies.txt');
+}
+
+function isYoutubeAllowed() {
+    try {
+        const p = getYoutubeCookiesPath();
+        if (fs.existsSync(p)) {
+            const mtime = fs.statSync(p).mtimeMs || 0;
+            if (mtime && mtime !== _ytCookiesMtime) {
+                _ytCookiesMtime = mtime;
+                _ytBlockedUntil = 0; // Nouveaux cookies détectés -> réactive YouTube HD immédiatement
+            }
+        }
+    } catch { }
+    return Date.now() >= _ytBlockedUntil;
+}
 let _ytdlpPath = null;
 let _ytdlpDownloading = null;
 async function ensureYtDlpBinary() {
@@ -534,14 +562,28 @@ async function resolveSoundCloudFullTrack(searchTerm, requestedBy = 'Playlist') 
     try {
         const cid = await getSoundCloudClientId();
         if (!cid) return null;
-        const q = clean.replace(' - ', ' ');
-        const res = await fetch(`https://api-v2.soundcloud.com/search/tracks?q=${encodeURIComponent(q)}&client_id=${encodeURIComponent(cid)}&limit=15`);
-        if (!res.ok) {
-            if (res.status === 401 || res.status === 403) { _scClientId = null; _scClientIdAt = 0; }
-            return null;
+
+        const norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9\s]/g, ' ');
+        const qBase = clean.replace(/\s*[-—–]\s*/g, ' ').replace(/\s+/g, ' ').trim();
+        const qAscii = norm(qBase).replace(/\s+/g, ' ').trim();
+        const queries = [qBase];
+        if (qAscii && qAscii.toLowerCase() !== qBase.toLowerCase()) queries.push(qAscii);
+
+        const itemsMap = new Map();
+        for (const q of queries) {
+            const res = await fetch(`https://api-v2.soundcloud.com/search/tracks?q=${encodeURIComponent(q)}&client_id=${encodeURIComponent(cid)}&limit=25`);
+            if (!res.ok) {
+                if (res.status === 401 || res.status === 403) { _scClientId = null; _scClientIdAt = 0; }
+                continue;
+            }
+            const data = await res.json();
+            const col = Array.isArray(data?.collection) ? data.collection : [];
+            for (const tr of col) {
+                if (tr?.id && !itemsMap.has(tr.id)) itemsMap.set(tr.id, tr);
+            }
+            if (itemsMap.size >= 12) break;
         }
-        const data = await res.json();
-        const items = Array.isArray(data?.collection) ? data.collection : [];
+        const items = [...itemsMap.values()];
 
         // Filtre UNIQUEMENT les chansons COMPLÈTES (>= 75s, JAMAIS de preview SNIP 30s) ayant un flux playable
         const fullCandidates = items.filter(tr => {
@@ -555,18 +597,22 @@ async function resolveSoundCloudFullTrack(searchTerm, requestedBy = 'Playlist') 
         });
 
         if (!fullCandidates.length) return null;
-        const noiseRe = /\b(remix|rmx|remake|rework|funk|phonk|drill|techno|house|hardstyle|club|dj|mix|mashup|sped\s*up|slowed|slow|speed|reverb|nightcore|8d|8-d|karaoke|instrumental|cover|edit|bootleg|flip|tribute|parody|type\s*beat|lofi|lo-fi|acoustic|piano|reprise|snippet|demo)\b/i;
-        const userAskedRemix = noiseRe.test(clean);
-        const cleanCandidates = userAskedRemix
+        const strictNoiseRe = /\b(remix|rmx|remake|rework|funk|phonk|drill|techno|house|hardstyle|club|dj|mix|mashup|sped\s*up|slowed|slow|speed|reverb|nightcore|8d|8-d|karaoke|instrumental|edit|bootleg|flip|tribute|parody|type\s*beat|lofi|lo-fi|snippet|demo)\b/i;
+        const softNoiseRe = /\b(cover|acoustic|piano|reprise)\b/i;
+        const userAskedRemix = strictNoiseRe.test(clean) || softNoiseRe.test(clean);
+        let cleanCandidates = userAskedRemix
             ? fullCandidates
-            : fullCandidates.filter(tr => !noiseRe.test(tr.title || '') && !/\b(remix|dj|beats|prod)\b/i.test(tr.user?.username || ''));
+            : fullCandidates.filter(tr => !strictNoiseRe.test(tr.title || '') && !softNoiseRe.test(tr.title || '') && !/\b(remix|dj|beats|prod)\b/i.test(tr.user?.username || ''));
+        if (!cleanCandidates.length && !userAskedRemix) {
+            // Secondaire : tolère les versions acoustiques/live complètes si aucune version studio n'est dispo sur SoundCloud
+            cleanCandidates = fullCandidates.filter(tr => !strictNoiseRe.test(tr.title || ''));
+        }
         if (!cleanCandidates.length) return null;
 
-        const STOP = new Set(['the', 'les', 'des', 'une', 'and', 'feat', 'official', 'audio', 'video', 'clip', 'music']);
-        const norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9\s]/g, ' ');
+        const STOP = new Set(['the', 'les', 'des', 'une', 'and', 'feat', 'official', 'audio', 'video', 'clip', 'music', 'de', 'du', 'la', 'le', 'et']);
         const toTokens = (s) => norm(s).split(/\s+/).filter(w => w.length >= 2 && !STOP.has(w));
 
-        const parts = clean.split(' - ');
+        const parts = clean.split(/\s*[-—–]\s*/);
         const artistTokens = parts.length >= 2 ? toTokens(parts[0]) : [];
         const titleTokens = parts.length >= 2 ? toTokens(parts.slice(1).join(' ')) : toTokens(clean);
 
@@ -574,15 +620,21 @@ async function resolveSoundCloudFullTrack(searchTerm, requestedBy = 'Playlist') 
             const hayAll = norm(`${tr.title || ''} ${tr.user?.username || ''}`);
             const hayTitle = norm(tr.title || '');
             let score = 0;
+            let aHits = 0;
+            let tHits = 0;
             if (artistTokens.length > 0) {
-                const aHits = artistTokens.filter(t => hayAll.includes(t)).length;
-                if (aHits === 0) return { tr, score: -100 };
-                score += aHits * 25;
+                aHits = artistTokens.filter(t => hayAll.includes(t)).length;
+                score += aHits * 30;
             }
             if (titleTokens.length > 0) {
-                const tHits = titleTokens.filter(t => hayTitle.includes(t)).length;
+                tHits = titleTokens.filter(t => hayTitle.includes(t) || hayAll.includes(t)).length;
                 if (tHits < Math.max(1, Math.ceil(titleTokens.length * 0.5))) return { tr, score: -100 };
-                score += tHits * 30;
+                score += tHits * 35;
+            }
+            // Si titre générique (1 seul mot), on exige au moins 1 match artiste pour éviter une mauvaise chanson
+            if (artistTokens.length > 0 && aHits === 0) {
+                if (titleTokens.length < 2 || tHits < titleTokens.length) return { tr, score: -100 };
+                score -= 10;
             }
             const durSec = Math.round((tr.duration || 0) / 1000);
             if (durSec >= 120 && durSec <= 420) score += 20;
@@ -689,42 +741,95 @@ function runYtDlpJson(args, timeoutMs = 15000) {
     });
 }
 
+const PIPED_INSTANCES = [
+    'https://pipedapi.kavin.rocks',
+    'https://pipedapi.adminforge.de',
+    'https://api.piped.private.coffee',
+    'https://pipedapi.drgns.space'
+];
+
 const INVIDIOUS_INSTANCES = [
     'https://inv.nadeko.net',
     'https://invidious.nerdvpn.de',
-    'https://invidious.jing.rocks',
-    'https://yt.artemislena.eu'
+    'https://yewtu.be',
+    'https://inv.perditum.com'
 ];
+
+const _deadRelayUntil = new Map();
 
 async function resolveInvidiousAudioStream(ytUrl) {
     const m = String(ytUrl || '').match(/(?:v=|youtu\.be\/|shorts\/)([a-zA-Z0-9_-]{11})/);
     const vid = m?.[1];
     if (!vid) return null;
-    for (const base of INVIDIOUS_INSTANCES) {
+    const now = Date.now();
+
+    const tryPiped = async (base) => {
+        if ((_deadRelayUntil.get(base) || 0) > now) throw new Error('dead');
+        const ctrl = new AbortController();
+        const timer = setTimeout(() => ctrl.abort(), 4000);
         try {
-            const ctrl = new AbortController();
-            const timer = setTimeout(() => ctrl.abort(), 4500);
-            const res = await fetch(`${base}/api/v1/videos/${vid}?fields=adaptiveFormats,title,lengthSeconds`, {
-                headers: { 'User-Agent': 'ShieldGuard-Music/7.0' },
+            const res = await fetch(`${base}/streams/${vid}`, {
+                headers: { 'User-Agent': 'ShieldGuard-Music/10.0' },
                 signal: ctrl.signal
             });
             clearTimeout(timer);
-            if (!res.ok) continue;
+            if (!res.ok) { _deadRelayUntil.set(base, now + 5 * 60 * 1000); throw new Error(`HTTP ${res.status}`); }
+            const data = await res.json();
+            const streams = Array.isArray(data?.audioStreams) ? data.audioStreams : [];
+            const best = streams
+                .filter(f => f?.url && !f.videoOnly)
+                .sort((a, b) => Number(b.bitrate || 0) - Number(a.bitrate || 0))[0];
+            if (!best?.url) throw new Error('no audio');
+            return {
+                streamUrl: best.url,
+                durationSec: Number(data.duration || 0),
+                title: data.title || null
+            };
+        } catch (err) {
+            clearTimeout(timer);
+            if (!/no audio/i.test(err.message)) _deadRelayUntil.set(base, now + 3 * 60 * 1000);
+            throw err;
+        }
+    };
+
+    const tryInvidious = async (base) => {
+        if ((_deadRelayUntil.get(base) || 0) > now) throw new Error('dead');
+        const ctrl = new AbortController();
+        const timer = setTimeout(() => ctrl.abort(), 4000);
+        try {
+            const res = await fetch(`${base}/api/v1/videos/${vid}?fields=adaptiveFormats,title,lengthSeconds`, {
+                headers: { 'User-Agent': 'ShieldGuard-Music/10.0' },
+                signal: ctrl.signal
+            });
+            clearTimeout(timer);
+            if (!res.ok) { _deadRelayUntil.set(base, now + 5 * 60 * 1000); throw new Error(`HTTP ${res.status}`); }
             const data = await res.json();
             const formats = Array.isArray(data?.adaptiveFormats) ? data.adaptiveFormats : [];
             const audioFmt = formats
                 .filter(f => f?.url && /^audio\//i.test(f.type || ''))
                 .sort((a, b) => Number(b.bitrate || 0) - Number(a.bitrate || 0))[0];
-            if (audioFmt?.url) {
-                return {
-                    streamUrl: audioFmt.url,
-                    durationSec: Number(data.lengthSeconds || 0),
-                    title: data.title || null
-                };
-            }
-        } catch {}
+            if (!audioFmt?.url) throw new Error('no audio');
+            return {
+                streamUrl: audioFmt.url,
+                durationSec: Number(data.lengthSeconds || 0),
+                title: data.title || null
+            };
+        } catch (err) {
+            clearTimeout(timer);
+            if (!/no audio/i.test(err.message)) _deadRelayUntil.set(base, now + 3 * 60 * 1000);
+            throw err;
+        }
+    };
+
+    const jobs = [
+        ...PIPED_INSTANCES.map(b => tryPiped(b)),
+        ...INVIDIOUS_INSTANCES.map(b => tryInvidious(b))
+    ];
+    try {
+        return await Promise.any(jobs);
+    } catch {
+        return null;
     }
-    return null;
 }
 
 /**
@@ -879,7 +984,7 @@ async function spawnYtDlpPcmResource(state, targetUrlOrSearch, expectedToken = n
     if (!bin) throw new Error('yt-dlp indisponible');
     cleanupAudioPipeline(state);
 
-    const { useCookies = true, playerClients = null, seekSec = 0 } = opts;
+    const { useCookies = true, playerClients = null, seekSec = 0, matchFilter = null, maxDownloads = null } = opts;
     const ytArgs = [
         '--no-playlist',
         '--no-warnings',
@@ -895,6 +1000,12 @@ async function spawnYtDlpPcmResource(state, targetUrlOrSearch, expectedToken = n
         '-o', '-',
         targetUrlOrSearch
     ];
+    if (matchFilter) {
+        ytArgs.unshift('--match-filter', matchFilter);
+    }
+    if (maxDownloads) {
+        ytArgs.unshift('--max-downloads', String(maxDownloads));
+    }
     if (playerClients) {
         ytArgs.unshift('--extractor-args', `youtube:player_client=${playerClients}`);
     }
@@ -902,7 +1013,7 @@ async function spawnYtDlpPcmResource(state, targetUrlOrSearch, expectedToken = n
     if (ytProxy) {
         ytArgs.unshift('--proxy', ytProxy);
     }
-    const cookiesFile = [path.join(process.cwd(), 'cookies.txt'), path.join(process.cwd(), 'data', 'youtube_cookies.txt')].find(p => fs.existsSync(p)) || path.join(process.cwd(), 'data', 'youtube_cookies.txt');
+    const cookiesFile = getYoutubeCookiesPath();
     if (useCookies && fs.existsSync(cookiesFile)) {
         ytArgs.unshift('--cookies', cookiesFile);
     }
@@ -1166,10 +1277,11 @@ async function playTrackInternal(state, track, expectedToken = null) {
 
     // Moteur 1A & 1B (YouTube HD officiel 100% complet via yt-dlp) :
     // 1A = cookies YouTube si configurés, 1B = clients mobile/TV sans cookies (android_vr, tv_embedded, ios)
-    const ytAllowed = hasYoutubeCookies() || Date.now() >= _ytBlockedUntil;
+    // Cooldown automatique 10 min dès que YouTube bloque l'IP/cookies VPS (évite tout spam & latence)
+    const ytAllowed = isYoutubeAllowed();
     if ((track.ytUrl || track.ytSearch) && ytAllowed) {
         let target = track.ytUrl;
-        if (!target && track.ytSearch && ytAllowed) {
+        if (!target && track.ytSearch) {
             const meta = await resolveYouTubeOfficialMeta(track.lazyQuery || track.ytSearch.replace(/\s+official audio$/i, ''));
             if (token !== state.playToken) return;
             if (meta?.ytUrl) {
@@ -1188,10 +1300,11 @@ async function playTrackInternal(state, track, expectedToken = null) {
             ytAttempts.push({ label: 'YouTube HD (Cookies)', useCookies: true, playerClients: 'mweb,web_safari' });
         }
         ytAttempts.push({ label: 'YouTube HD (Mobile/TV)', useCookies: false, playerClients: 'android_vr,tv_embedded,ios' });
-        if (!hasYoutubeCookies() && ytAllowed) {
+        if (!hasYoutubeCookies()) {
             ytAttempts.push({ label: 'YouTube HD (Web)', useCookies: false, playerClients: null });
         }
 
+        let botBlocked = false;
         for (const attempt of ytAttempts) {
             if (token !== state.playToken) return;
             try {
@@ -1212,18 +1325,24 @@ async function playTrackInternal(state, track, expectedToken = null) {
                 return;
             } catch (e) {
                 const errMsg = String(e.message || 'yt-dlp error');
+                if (/Sign in to confirm|not a bot|429|Too Many Requests|login required|cookies are no longer valid/i.test(errMsg)) {
+                    botBlocked = true;
+                }
                 state.lastAudioError = errMsg.slice(0, 140);
                 purgeYtDlpTmp();
                 console.warn(`[MUSIC] ${attempt.label} échoué (${state.guildId}) [${track.title}]: ${errMsg.slice(0, 110)}`);
                 if (token !== state.playToken) return;
             }
         }
-        if (!hasYoutubeCookies()) {
+        if (botBlocked) {
+            _ytBlockedUntil = Date.now() + 10 * 60 * 1000;
+            console.warn('[MUSIC] ⚠️ YouTube bloque temporairement l\'IP/cookies VPS → bascule directe sur Relais Proxy & SoundCloud HD (10 min).');
+        } else if (!hasYoutubeCookies()) {
             _ytBlockedUntil = Date.now() + 5 * 60 * 1000;
         }
     }
 
-    // Moteur 1C : Relais YouTube Invidious (100% musiques complètes même si l'IP VPS est bloquée par YouTube)
+    // Moteur 1C : Relais YouTube Piped + Invidious en parallèle (100% musiques complètes même si l'IP VPS est bloquée)
     if (track.ytUrl && !track.streamUrl) {
         const inv = await resolveInvidiousAudioStream(track.ytUrl);
         if (token !== state.playToken) return;
@@ -1237,8 +1356,7 @@ async function playTrackInternal(state, track, expectedToken = null) {
         }
     }
 
-    // Moteur 2 : SoundCloud HD COMPLET (3 à 5 min, zéro extrait 30s !)
-    // IMPORTANT : On ne joue JAMAIS les extraits 30s Deezer (source de coupures toutes les 30s).
+    // Moteur 2A : SoundCloud HD COMPLET via API v2 (3 à 5 min, zéro extrait 30s !)
     if ((track.ytUrl || track.ytSearch) && !track.streamUrl) {
         const searchQ = track.lazyQuery || track.ytSearch || track.title;
         const sc = await resolveSoundCloudFullTrack(searchQ, track.requestedBy);
@@ -1251,17 +1369,48 @@ async function playTrackInternal(state, track, expectedToken = null) {
             track.artwork = sc.artwork || track.artwork;
             track.ytUrl = null;
             track.ytSearch = null;
-        } else {
-            console.warn(`[MUSIC] ⚠️ Aucune source COMPLÈTE trouvée pour "${track.title}" (extrait 30s ignoré) → passage au titre suivant.`);
-            if (state.queue.length > 0 && token === state.playToken) {
-                const next = state.queue.shift();
-                return await playTrackInternal(state, next, token);
-            }
-            state.current = null;
-            state.switching = false;
-            if (state.guild) syncVoicePanel(state.guild).catch(() => {});
-            return;
         }
+    }
+
+    // Moteur 2B : SoundCloud HD COMPLET via yt-dlp (scsearch5 + filtre >= 75s, zéro blocage IP VPS, zéro cookies)
+    if ((track.ytUrl || track.ytSearch) && !track.streamUrl) {
+        const rawQ = String(track.lazyQuery || track.title || '').replace(/\s*[-—–]\s*/g, ' ').replace(/\s+official audio$/i, '').trim();
+        const asciiQ = rawQ.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-zA-Z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim();
+        if (asciiQ) {
+            try {
+                const resource = await spawnYtDlpPcmResource(state, `scsearch5:${asciiQ}`, token, {
+                    useCookies: false,
+                    playerClients: null,
+                    seekSec,
+                    matchFilter: 'duration >= 75',
+                    maxDownloads: 1
+                });
+                if (token !== state.playToken) { cleanupAudioPipeline(state); return; }
+                track.source = 'SoundCloud HD (Complet)';
+                track.ytUrl = null;
+                track.ytSearch = null;
+                state.resource = resource;
+                state.switching = false;
+                state.lastPlayAt = Date.now();
+                state.lastAudioError = null;
+                state.player.play(resource);
+                if (state.guild) syncVoicePanel(state.guild).catch(() => {});
+                console.log(`[MUSIC] ▶️ Musique COMPLÈTE SoundCloud HD (yt-dlp) 48kHz (${state.guildId}): ${track.title}`);
+                return;
+            } catch {
+                purgeYtDlpTmp();
+                if (token !== state.playToken) return;
+            }
+        }
+        console.warn(`[MUSIC] ⚠️ Aucune source COMPLÈTE trouvée pour "${track.title}" (extrait 30s ignoré) → passage au titre suivant.`);
+        if (state.queue.length > 0 && token === state.playToken) {
+            const next = state.queue.shift();
+            return await playTrackInternal(state, next, token);
+        }
+        state.current = null;
+        state.switching = false;
+        if (state.guild) syncVoicePanel(state.guild).catch(() => {});
+        return;
     }
 
     const streamUrl = track.streamUrl;
@@ -1371,7 +1520,7 @@ async function resolvePlayableTrack(query, requestedBy) {
     let artwork = spArtwork;
     let durationSec = spDuration;
     let ytUrl = null;
-    if (hasYoutubeCookies() || Date.now() >= _ytBlockedUntil) {
+    if (isYoutubeAllowed()) {
         const ytMeta = await resolveYouTubeOfficialMeta(searchTerm);
         if (ytMeta?.ytUrl) {
             ytUrl = ytMeta.ytUrl;
@@ -1894,23 +2043,24 @@ async function restore247Sessions(client) {
     if (count > 0) console.log(`[MUSIC] ♾️ ${count} session(s) vocale(s) 24/7 restaurée(s) automatiquement.`);
 }
 
-const YOUTUBE_COOKIES_PATH = [path.join(process.cwd(), 'cookies.txt'), path.join(process.cwd(), 'data', 'youtube_cookies.txt')].find(p => fs.existsSync(p)) || path.join(process.cwd(), 'data', 'youtube_cookies.txt');
-
 function hasYoutubeCookies() {
     try {
-        return fs.existsSync(YOUTUBE_COOKIES_PATH) && fs.statSync(YOUTUBE_COOKIES_PATH).size > 50;
+        const p = getYoutubeCookiesPath();
+        return fs.existsSync(p) && fs.statSync(p).size > 50;
     } catch { return false; }
 }
 
 function saveYoutubeCookies(rawText) {
     const clean = String(rawText || '').trim();
-    const dir = path.dirname(YOUTUBE_COOKIES_PATH);
+    const targetPath = getYoutubeCookiesPath();
+    const dir = path.dirname(targetPath);
     if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
     if (!clean) {
-        try { if (fs.existsSync(YOUTUBE_COOKIES_PATH)) fs.unlinkSync(YOUTUBE_COOKIES_PATH); } catch { }
+        try { if (fs.existsSync(targetPath)) fs.unlinkSync(targetPath); } catch { }
         return false;
     }
-    fs.writeFileSync(YOUTUBE_COOKIES_PATH, clean + '\n', 'utf8');
+    fs.writeFileSync(targetPath, clean + '\n', 'utf8');
+    _ytCookiesMtime = 0;
     _ytBlockedUntil = 0; // Réactive immédiatement YouTube HD dès que les cookies sont enregistrés !
     return true;
 }
