@@ -1,5 +1,6 @@
 const { Events, EmbedBuilder } = require('discord.js');
 const antiraid = require('../modules/antiraid');
+const antiAlt = require('../modules/antiAlt');
 const welcomeConfig = require('../modules/welcomeConfig');
 const advancedLogger = require('../modules/advancedLogger');
 const inviteTracker = require('../modules/inviteTracker');
@@ -19,6 +20,10 @@ module.exports = {
             // 1. Analyse Anti-Raid, Âge de Compte et Anti-Bot en temps réel
             const joinResult = await antiraid.handleMemberJoin(member, client);
             if (joinResult?.blocked) return; // Membre expulsé par la sécurité -> on stoppe accueil & autorôles
+
+            // 1.2 Détection Double Compte & Ban Evasion (Anti-Alt Pro)
+            const altResult = await antiAlt.inspectMemberJoin(member, client, inviteInfo).catch(() => ({ blocked: false }));
+            if (altResult?.blocked) return;
 
             const guild = member.guild;
             const isEn = getLanguage(guild.id) === 'en';

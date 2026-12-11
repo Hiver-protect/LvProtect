@@ -24,6 +24,11 @@ module.exports = {
             } else if (interaction.isChatInputCommand()) {
                 await handleSlash(interaction, client);
             } else if (interaction.isButton()) {
+                if (interaction.customId.startsWith('alt_action:')) {
+                    const antiAlt = require('../modules/antiAlt');
+                    await antiAlt.handleAltButton(interaction);
+                    return;
+                }
                 if (interaction.customId.startsWith('music_btn:')) {
                     const musicManager = require('../modules/musicManager');
                     const act = interaction.customId.split(':')[1];

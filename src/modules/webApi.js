@@ -36,6 +36,7 @@ function isDangerousRole(role) {
 }
 
 const { getConfig, updateConfig, atomicWriteJson } = require('./guildConfig');
+const antiAlt = require('./antiAlt');
 const welcomeConfig = require('./welcomeConfig');
 const ticketConfig = require('./ticketConfig');
 const autoResponder = require('./autoResponder');
@@ -524,6 +525,8 @@ function buildGuildDashboardPayload(guild, client) {
             autoroles: gConf.autoroles || { members: [], bots: [] },
             badWords: Array.isArray(gConf.badWords) ? gConf.badWords : [],
             minAccountAgeDays: gConf.minAccountAgeDays || 0,
+            antiAlt: antiAlt.getAntiAltConfig(guild.id),
+            antiAltStats: antiAlt.getGuildAltStats(guild.id),
             automodBypassChannels: Array.isArray(gConf.automodBypassChannels) ? gConf.automodBypassChannels : [],
             automodBypassRoles: Array.isArray(gConf.automodBypassRoles) ? gConf.automodBypassRoles : [],
             levelsEnabled: gConf.levelsEnabled !== false,
@@ -831,6 +834,9 @@ async function applyGuildPatch(guild, section, body, client, actor = null) {
         }
         if (Object.prototype.hasOwnProperty.call(body, 'honeypotChannel')) {
             updateConfig(guildId, 'honeypotChannel', body.honeypotChannel || null);
+        }
+        if (body.antiAlt && typeof body.antiAlt === 'object') {
+            antiAlt.updateAntiAltConfig(guildId, body.antiAlt);
         }
     } else if (section === 'economy') {
         economyManager.updateEcoConfig(guildId, body || {});
