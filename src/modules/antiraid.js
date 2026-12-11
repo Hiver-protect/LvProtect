@@ -595,17 +595,17 @@ async function handleMessageSecurity(message, client) {
             const isCaps = config.antiCaps !== false && letters.length >= 15 && (upperCount / letters.length) >= 0.7;
             const isLongMsg = config.antiLongMessage !== false && content.length >= (config.maxMessageLength || 800);
 
-            if (whTimestamps.length >= 5 || (config.antiWebhook !== false && (isDuplicate || hasMassPing || hasInvite || hasScam || hasZalgo || hasManyNewlines || hasManySpoilers || hasRaidText || hasLink || isMassEmoji || isCaps || isLongMsg))) {
+            if (whTimestamps.length >= 4 || (config.antiWebhook !== false && (isDuplicate || hasMassPing || hasInvite || hasScam || hasZalgo || hasManyNewlines || hasManySpoilers || hasRaidText || hasLink || isMassEmoji || isCaps || isLongMsg))) {
                 await message.delete().catch(() => { });
-                if (whTimestamps.length >= 5 && config.antiWebhook !== false && message.channel?.fetchWebhooks) {
+                if ((whTimestamps.length >= 4 || hasMassPing || hasScam || hasRaidText) && config.antiWebhook !== false && message.channel?.fetchWebhooks) {
                     const hooks = await message.channel.fetchWebhooks().catch(() => null);
                     const targetHook = hooks?.get(message.webhookId);
                     if (targetHook) {
-                        await targetHook.delete('ShieldGuard Anti-Webhook Spam/Raid').catch(() => { });
+                        await targetHook.delete('ShieldGuard Anti-Webhook Raid/Scam/MassPing').catch(() => { });
                     }
                     webhookSpamMap.delete(whKey);
                 }
-                const reasonLabel = whTimestamps.length >= 5 ? 'Spam/Raid' : isDuplicate ? 'Duplicate (x3)' : hasMassPing ? '@everyone/@here' : hasInvite ? 'Anti-Invite' : hasScam ? 'Anti-Scam' : hasZalgo ? 'Anti-Zalgo' : hasManyNewlines ? 'Newline Flood' : hasManySpoilers ? 'Spoiler Flood' : hasRaidText ? 'Anti-Raid' : hasLink ? 'Anti-Link' : isMassEmoji ? 'Emoji Flood' : isCaps ? 'Anti-Caps' : 'Long Message';
+                const reasonLabel = whTimestamps.length >= 4 ? 'Spam/Raid' : isDuplicate ? 'Duplicate (x3)' : hasMassPing ? '@everyone/@here' : hasInvite ? 'Anti-Invite' : hasScam ? 'Anti-Scam' : hasZalgo ? 'Anti-Zalgo' : hasManyNewlines ? 'Newline Flood' : hasManySpoilers ? 'Spoiler Flood' : hasRaidText ? 'Anti-Raid' : hasLink ? 'Anti-Link' : isMassEmoji ? 'Emoji Flood' : isCaps ? 'Anti-Caps' : 'Long Message';
                 const whEmbed = new EmbedBuilder()
                     .setColor(0xe74c3c)
                     .setTitle(isEn ? `🪝 Anti-Webhook (${reasonLabel})` : `🪝 Protection Anti-Webhook (${reasonLabel})`)
