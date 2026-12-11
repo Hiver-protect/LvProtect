@@ -529,6 +529,27 @@ async function sendAutoModNotice(channel, text) {
 }
 
 /**
+ * 🧹 Purge rapide en bloc de tous les messages récents d'un raider, bot ou webhook dans le salon
+ */
+async function purgeRecentMessagesByAuthor(channel, authorId, webhookId = null) {
+    if (!channel?.messages?.fetch || !channel?.bulkDelete) return 0;
+    try {
+        const recent = await channel.messages.fetch({ limit: 50 }).catch(() => null);
+        if (!recent?.size) return 0;
+        const cutoff = Date.now() - 5 * 60 * 1000;
+        const targets = recent.filter(m =>
+            m.createdTimestamp >= cutoff &&
+            (webhookId ? m.webhookId === webhookId : m.author?.id === authorId)
+        );
+        if (!targets.size) return 0;
+        const deleted = await channel.bulkDelete(targets, true).catch(() => null);
+        return deleted?.size || 0;
+    } catch {
+        return 0;
+    }
+}
+
+/**
  * 🛡️ Analyse complète d'un message (Anti-Token, Anti-Webhook, Honeypot, Anti-Pub, BadWords, Anti-Spam, Anti-Mass-Mention)
  */
 async function handleMessageSecurity(message, client) {
@@ -597,6 +618,9 @@ async function handleMessageSecurity(message, client) {
 
             if (whTimestamps.length >= 4 || (config.antiWebhook !== false && (isDuplicate || hasMassPing || hasInvite || hasScam || hasZalgo || hasManyNewlines || hasManySpoilers || hasRaidText || hasLink || isMassEmoji || isCaps || isLongMsg))) {
                 await message.delete().catch(() => { });
+                if (whTimestamps.length >= 4 || isDuplicate || hasMassPing || hasScam || hasRaidText) {
+                    await purgeRecentMessagesByAuthor(message.channel, null, message.webhookId);
+                }
                 if ((whTimestamps.length >= 4 || hasMassPing || hasScam || hasRaidText) && config.antiWebhook !== false && message.channel?.fetchWebhooks) {
                     const hooks = await message.channel.fetchWebhooks().catch(() => null);
                     const targetHook = hooks?.get(message.webhookId);
@@ -663,6 +687,7 @@ async function handleMessageSecurity(message, client) {
 
         if (botTs.length >= 4 || botDupCount >= 3 || botMassPing || botInvite || botScam || botRaidText || botCaps) {
             await message.delete().catch(() => {});
+            await purgeRecentMessagesByAuthor(message.channel, message.author.id, null);
             const reasonLabel = botTs.length >= 4 ? 'Bot Flood/Raid' : botRaidText ? 'Raid Text' : botMassPing ? '@everyone/@here' : botScam ? 'Scam/Phishing' : botInvite ? 'Anti-Invite' : botDupCount >= 3 ? 'Duplicate Spam' : 'Anti-Caps';
             let kickedBot = false;
             if ((botTs.length >= 4 || botMassPing || botScam || botRaidText) && message.member?.kickable && config.antiRaid !== false) {
