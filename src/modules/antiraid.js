@@ -618,25 +618,33 @@ async function handleMessageSecurity(message, client) {
 
             if (whTimestamps.length >= 3 || (config.antiWebhook !== false && (isDuplicate || hasMassPing || hasInvite || hasScam || hasZalgo || hasManyNewlines || hasManySpoilers || hasRaidText || hasLink || isMassEmoji || isCaps || isLongMsg))) {
                 await message.delete().catch(() => { });
-                await purgeRecentMessagesByAuthor(message.channel, null, message.webhookId);
+                const purgedCount = await purgeRecentMessagesByAuthor(message.channel, null, message.webhookId);
+                let deletedHook = false;
                 if ((whTimestamps.length >= 3 || isDuplicate || hasMassPing || hasScam || hasRaidText) && config.antiWebhook !== false && message.channel?.fetchWebhooks) {
                     const hooks = await message.channel.fetchWebhooks().catch(() => null);
                     const targetHook = hooks?.get(message.webhookId);
                     if (targetHook) {
-                        await targetHook.delete('ShieldGuard Anti-Webhook Raid/Scam/MassPing').catch(() => { });
+                        await targetHook.delete('ShieldGuard Anti-Webhook Raid/Scam/MassPing').then(() => { deletedHook = true; }).catch(() => { });
                     }
                     webhookSpamMap.delete(whKey);
                 }
-                const reasonLabel = whTimestamps.length >= 4 ? 'Spam/Raid' : isDuplicate ? 'Duplicate (x3)' : hasMassPing ? '@everyone/@here' : hasInvite ? 'Anti-Invite' : hasScam ? 'Anti-Scam' : hasZalgo ? 'Anti-Zalgo' : hasManyNewlines ? 'Newline Flood' : hasManySpoilers ? 'Spoiler Flood' : hasRaidText ? 'Anti-Raid' : hasLink ? 'Anti-Link' : isMassEmoji ? 'Emoji Flood' : isCaps ? 'Anti-Caps' : 'Long Message';
+                const reasonLabel = whTimestamps.length >= 3 ? 'Spam/Raid' : isDuplicate ? 'Duplicate (x2)' : hasMassPing ? '@everyone/@here' : hasInvite ? 'Anti-Invite' : hasScam ? 'Anti-Scam' : hasZalgo ? 'Anti-Zalgo' : hasManyNewlines ? 'Newline Flood' : hasManySpoilers ? 'Spoiler Flood' : hasRaidText ? 'Anti-Raid' : hasLink ? 'Anti-Link' : isMassEmoji ? 'Emoji Flood' : isCaps ? 'Anti-Caps' : 'Long Message';
                 const whLogKey = `${guildId}-whlog-${message.webhookId}`;
                 if (now - (spamCooldowns.get(whLogKey) || 0) >= 15000) {
                     spamCooldowns.set(whLogKey, now);
+                    const excerpt = content ? `\`\`\`${content.replace(/`/g, "'").slice(0, 140)}\`\`\`` : '`—`';
                     const whEmbed = new EmbedBuilder()
-                        .setColor(0xe74c3c)
-                        .setTitle(isEn ? `🪝 Anti-Webhook (${reasonLabel})` : `🪝 Protection Anti-Webhook (${reasonLabel})`)
-                        .setDescription(isEn
-                            ? `Webhook \`${message.webhookId}\` was blocked (${reasonLabel}) in <#${message.channel.id}>.`
-                            : `Le webhook \`${message.webhookId}\` a été bloqué (${reasonLabel}) dans <#${message.channel.id}>.`)
+                        .setColor(0xEF4444)
+                        .setTitle(isEn ? `🪝 Anti-Webhook Raid Blocked` : `🪝 Raid Webhook Bloqué`)
+                        .addFields(
+                            { name: '🪝 Webhook', value: `${message.author?.username || 'Webhook'} (\`${message.webhookId}\`)`, inline: true },
+                            { name: isEn ? '📍 Channel' : '📍 Salon', value: `<#${message.channel.id}>`, inline: true },
+                            { name: isEn ? '⚠️ Trigger' : '⚠️ Détection', value: `\`${reasonLabel}\``, inline: true },
+                            { name: isEn ? '🧹 Messages Purged' : '🧹 Messages Purgés', value: `\`${purgedCount + 1}\``, inline: true },
+                            { name: isEn ? '🛡️ Sanction' : '🛡️ Action', value: deletedHook ? (isEn ? '🗑️ Webhook deleted' : '🗑️ Webhook supprimé') : (isEn ? '🧹 Messages wiped' : '🧹 Messages effacés'), inline: true },
+                            { name: isEn ? '📝 Blocked Excerpt' : '📝 Extrait bloqué', value: excerpt, inline: false }
+                        )
+                        .setFooter({ text: 'ShieldGuard v10.0 • Rapport Anti-Raid' })
                         .setTimestamp();
                     await sendSecurityLog(message.guild, whEmbed, client);
                 }
@@ -694,7 +702,7 @@ async function handleMessageSecurity(message, client) {
 
         if (botTs.length >= 3 || botDupCount >= 2 || botMassPing || botInvite || botScam || botRaidText || botCaps || botMassEmoji || botLongMsg || botZalgo || botNewlines) {
             await message.delete().catch(() => {});
-            await purgeRecentMessagesByAuthor(message.channel, message.author.id, null);
+            const purgedCount = await purgeRecentMessagesByAuthor(message.channel, message.author.id, null);
             const reasonLabel = botTs.length >= 3 ? 'Bot Flood/Raid' : botRaidText ? 'Raid Text' : botMassPing ? '@everyone/@here' : botScam ? 'Scam/Phishing' : botInvite ? 'Anti-Invite' : botDupCount >= 2 ? 'Duplicate Spam' : botMassEmoji ? 'Emoji Flood' : botLongMsg ? 'Long Message' : botZalgo ? 'Anti-Zalgo' : botNewlines ? 'Newline Flood' : 'Anti-Caps';
             let kickedBot = false;
             if ((botTs.length >= 3 || botDupCount >= 2 || botMassPing || botScam || botRaidText || botMassEmoji || botLongMsg) && message.member?.kickable && config.antiRaid !== false) {
@@ -704,12 +712,19 @@ async function handleMessageSecurity(message, client) {
             const botLogKey = `${guildId}-botlog-${message.author.id}`;
             if (now - (spamCooldowns.get(botLogKey) || 0) >= 15000) {
                 spamCooldowns.set(botLogKey, now);
+                const excerpt = content ? `\`\`\`${content.replace(/`/g, "'").slice(0, 140)}\`\`\`` : '`—`';
                 const botEmbed = new EmbedBuilder()
-                    .setColor(0xe74c3c)
-                    .setTitle(isEn ? `🤖 Malicious Bot Blocked (${reasonLabel})` : `🤖 Bot Malveillant Bloqué (${reasonLabel})`)
-                    .setDescription(isEn
-                        ? `External bot **${message.author.tag}** (\`${message.author.id}\`) was blocked in <#${message.channel.id}>.${kickedBot ? '\n👢 **Bot automatically kicked from the server.**' : ''}`
-                        : `Le bot externe **${message.author.tag}** (\`${message.author.id}\`) a été bloqué dans <#${message.channel.id}>.${kickedBot ? '\n👢 **Bot expulsé automatiquement du serveur.**' : ''}`)
+                    .setColor(0xEF4444)
+                    .setTitle(isEn ? `🤖 Malicious Bot Raid Blocked` : `🤖 Raid Bot Externe Bloqué`)
+                    .addFields(
+                        { name: '🤖 Bot', value: `**${message.author.tag}** (\`${message.author.id}\`)`, inline: true },
+                        { name: isEn ? '📍 Channel' : '📍 Salon', value: `<#${message.channel.id}>`, inline: true },
+                        { name: isEn ? '⚠️ Trigger' : '⚠️ Détection', value: `\`${reasonLabel}\``, inline: true },
+                        { name: isEn ? '🧹 Messages Purged' : '🧹 Messages Purgés', value: `\`${purgedCount + 1}\``, inline: true },
+                        { name: isEn ? '🛡️ Sanction' : '🛡️ Action', value: kickedBot ? (isEn ? '👢 Bot Kicked' : '👢 Bot Expulsé') : (isEn ? '🧹 Messages Wiped' : '🧹 Messages Effacés'), inline: true },
+                        { name: isEn ? '📝 Blocked Excerpt' : '📝 Extrait bloqué', value: excerpt, inline: false }
+                    )
+                    .setFooter({ text: 'ShieldGuard v10.0 • Rapport Anti-Raid' })
                     .setTimestamp();
                 await sendSecurityLog(message.guild, botEmbed, client);
             }
