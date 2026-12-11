@@ -34,6 +34,7 @@ async function sendErrorLog(client, options = {}) {
         } = options;
 
         const errorMsg = error?.message || (typeof error === 'string' ? error : "Erreur non spécifiée");
+        if (/Unexpected server response: (502|503|504|520|521|522|524)|ECONNRESET|ETIMEDOUT/i.test(errorMsg)) return;
         const stackTrace = error?.stack || "Aucune trace de pile disponible";
 
         // Anti-spam pour les erreurs répétitives identiques (30 secondes cooldown)
