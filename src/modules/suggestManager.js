@@ -145,10 +145,10 @@ async function handleVoteButton(interaction, client) {
     const all = loadAll();
     const sug = all[sugId];
     if (!sug) {
-        return interaction.reply({ content: isEn ? '❌ Suggestion not found.' : '❌ Suggestion introuvable.', ephemeral: true });
+        return interaction.reply({ content: isEn ? '❌ Suggestion not found.' : '❌ Suggestion introuvable.', flags: 64 });
     }
     if (sug.status !== 'pending') {
-        return interaction.reply({ content: isEn ? '🔒 Voting on this suggestion is closed.' : '🔒 Les votes pour cette suggestion sont clos.', ephemeral: true });
+        return interaction.reply({ content: isEn ? '🔒 Voting on this suggestion is closed.' : '🔒 Les votes pour cette suggestion sont clos.', flags: 64 });
     }
 
     const uid = interaction.user.id;

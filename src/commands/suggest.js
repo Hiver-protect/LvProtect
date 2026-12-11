@@ -108,13 +108,13 @@ module.exports = {
 
         if (sub === 'setup') {
             if (!interaction.member.permissions.has(PermissionFlagsBits.Administrator)) {
-                return interaction.reply({ content: isEn ? '❌ Administrator permission required.' : '❌ Permission Administrateur requise.', ephemeral: true });
+                return interaction.reply({ content: isEn ? '❌ Administrator permission required.' : '❌ Permission Administrateur requise.', flags: 64 });
             }
             const channel = interaction.options.getChannel('salon');
             updateConfig(guild.id, 'suggestChannel', channel.id);
             return interaction.reply({
                 content: isEn ? `✅ Suggestions channel set to ${channel}!` : `✅ Le salon de suggestions a été défini sur ${channel} !`,
-                ephemeral: true
+                flags: 64
             });
         }
 
@@ -126,7 +126,7 @@ module.exports = {
                     content: isEn
                         ? '❌ No suggestions channel configured yet. An administrator must run `/suggest setup`.'
                         : '❌ Aucun salon de suggestions n\'est configuré. Un administrateur doit utiliser `/suggest setup`.',
-                    ephemeral: true
+                    flags: 64
                 });
             }
 
@@ -143,13 +143,13 @@ module.exports = {
                 content: isEn
                     ? `💡 Your suggestion **\`${sug.id}\`** has been published in ${channel}!`
                     : `💡 Votre suggestion **\`${sug.id}\`** a été publiée dans ${channel} !`,
-                ephemeral: true
+                flags: 64
             });
         }
 
         if (sub === 'approve' || sub === 'reject') {
             if (!interaction.member.permissions.has(PermissionFlagsBits.ManageGuild)) {
-                return interaction.reply({ content: isEn ? '❌ Manage Server permission required.' : '❌ Permission Gérer le serveur requise.', ephemeral: true });
+                return interaction.reply({ content: isEn ? '❌ Manage Server permission required.' : '❌ Permission Gérer le serveur requise.', flags: 64 });
             }
 
             const id = interaction.options.getString('id').trim().toUpperCase();
@@ -168,7 +168,7 @@ module.exports = {
             if (!res) {
                 return interaction.reply({
                     content: isEn ? `❌ Suggestion \`${id}\` not found.` : `❌ Suggestion \`${id}\` introuvable.`,
-                    ephemeral: true
+                    flags: 64
                 });
             }
 
@@ -176,7 +176,7 @@ module.exports = {
                 content: decision === 'approved'
                     ? (isEn ? `✅ Suggestion \`${id}\` approved and author notified!` : `✅ Suggestion \`${id}\` approuvée et auteur notifié !`)
                     : (isEn ? `🔴 Suggestion \`${id}\` rejected and author notified.` : `🔴 Suggestion \`${id}\` refusée et auteur notifié.`),
-                ephemeral: true
+                flags: 64
             });
         }
     }

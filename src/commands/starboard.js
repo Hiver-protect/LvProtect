@@ -77,7 +77,7 @@ module.exports = {
                             : `Les messages recevant **${threshold}+ ⭐** réactions seront automatiquement affichés dans ${channel} !`
                     })
                 ],
-                ephemeral: true
+                flags: 64
             });
         }
 
@@ -85,7 +85,7 @@ module.exports = {
             updateConfig(guild.id, 'starboardChannel', null);
             return interaction.reply({
                 content: isEn ? '⚪ Starboard disabled.' : '⚪ Starboard désactivé.',
-                ephemeral: true
+                flags: 64
             });
         }
 
@@ -102,7 +102,7 @@ module.exports = {
                             `• **${isEn ? 'Threshold' : 'Seuil'} :** \`${config.starboardThreshold || 3} ⭐\``
                     })
                 ],
-                ephemeral: true
+                flags: 64
             });
         }
     }

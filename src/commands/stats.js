@@ -46,7 +46,7 @@ module.exports = {
         const isEn = getLanguage(guild.id) === 'en';
 
         if (sub === 'setup') {
-            await interaction.deferReply({ ephemeral: true });
+            await interaction.deferReply({ flags: 64 });
             try {
                 await serverStats.setupStats(guild, client);
                 return interaction.editReply({
@@ -70,7 +70,7 @@ module.exports = {
         }
 
         if (sub === 'refresh') {
-            await interaction.deferReply({ ephemeral: true });
+            await interaction.deferReply({ flags: 64 });
             const ok = await serverStats.updateGuildStats(guild);
             return interaction.editReply({
                 content: ok
@@ -80,7 +80,7 @@ module.exports = {
         }
 
         if (sub === 'disable') {
-            await interaction.deferReply({ ephemeral: true });
+            await interaction.deferReply({ flags: 64 });
             const ok = await serverStats.disableStats(guild);
             return interaction.editReply({
                 content: ok

@@ -179,7 +179,7 @@ module.exports = {
                     content: isEn
                         ? "❌ The verification system is not yet configured (verified role missing). An administrator must configure it via `/setting`."
                         : "❌ Le système de vérification n'est pas encore configuré (rôle manquant). Un administrateur doit utiliser `/setting`.",
-                    ephemeral: true
+                    flags: 64
                 }).catch(() => {});
             }
             return;
@@ -192,7 +192,7 @@ module.exports = {
                     content: isEn
                         ? "✅ You are already verified on this server!"
                         : "✅ Tu es déjà vérifié sur ce serveur !",
-                    ephemeral: true
+                    flags: 64
                 }).catch(() => {});
             }
             return;
@@ -261,7 +261,7 @@ module.exports = {
                 if (!dm) {
                     if (channelOrInteraction?.reply) {
                         // Bascule en réponse éphémère dans le salon si les MPs sont fermés
-                        await channelOrInteraction.reply({ ...payload, ephemeral: true }).catch(() => {});
+                        await channelOrInteraction.reply({ ...payload, flags: 64 }).catch(() => {});
                     }
                     return;
                 }
@@ -270,11 +270,11 @@ module.exports = {
                         content: isEn
                             ? "📩 Verification challenge sent to your Direct Messages!"
                             : "📩 Vérification envoyée en message privé !",
-                        ephemeral: true
+                        flags: 64
                     }).catch(() => {});
                 }
             } else {
-                await channelOrInteraction.reply({ ...payload, ephemeral: true }).catch(() => {});
+                await channelOrInteraction.reply({ ...payload, flags: 64 }).catch(() => {});
             }
         } catch (error) {
             console.error("Erreur startVerification:", error.message);
@@ -332,7 +332,7 @@ module.exports = {
                 content: isEn
                     ? "⏱️ This verification challenge has expired. Please click the **Verify** button on the panel again to generate a new code."
                     : "⏱️ Ce défi de vérification a expiré. Cliquez à nouveau sur le bouton **Se Vérifier** du panneau pour générer un nouveau code.",
-                ephemeral: true
+                flags: 64
             }).catch(() => {});
         }
 
@@ -341,7 +341,7 @@ module.exports = {
                 content: isEn
                     ? "❌ This verification challenge belongs to another user."
                     : "❌ Ce défi de vérification appartient à un autre membre.",
-                ephemeral: true
+                flags: 64
             }).catch(() => {});
         }
 
@@ -379,14 +379,14 @@ module.exports = {
                 content: isEn
                     ? "⏱️ Your verification session has expired. Please request a new challenge."
                     : "⏱️ Votre session de vérification a expiré. Veuillez relancer la vérification.",
-                ephemeral: true
+                flags: 64
             }).catch(() => {});
         }
 
         if (session.userId !== interaction.user.id) {
             return interaction.reply({
                 content: isEn ? "❌ Unauthorized verification attempt." : "❌ Tentative de vérification non autorisée.",
-                ephemeral: true
+                flags: 64
             }).catch(() => {});
         }
 
@@ -403,7 +403,7 @@ module.exports = {
                     content: isEn
                         ? "❌ Maximum attempts reached! This code has been invalidated. Click **Verify** on the panel to generate a new captcha."
                         : "❌ Nombre maximal d'essais atteint ! Ce code a été invalidé. Cliquez à nouveau sur **Se Vérifier** pour générer un nouveau captcha.",
-                    ephemeral: true
+                    flags: 64
                 }).catch(() => {});
             }
 
@@ -411,7 +411,7 @@ module.exports = {
                 content: isEn
                     ? `❌ Incorrect security code! You have **${remaining}** attempt(s) left.`
                     : `❌ Code de sécurité incorrect ! Il vous reste **${remaining}** essai(s).`,
-                ephemeral: true
+                flags: 64
             }).catch(() => {});
         }
 
@@ -422,7 +422,7 @@ module.exports = {
         if (!guild) {
             return interaction.reply({
                 content: isEn ? "❌ Unable to locate the target server." : "❌ Impossible de retrouver le serveur cible.",
-                ephemeral: true
+                flags: 64
             }).catch(() => {});
         }
 
@@ -433,7 +433,7 @@ module.exports = {
                 content: isEn
                     ? "⚠️ The verified role could not be found. Please contact an administrator."
                     : "⚠️ Le rôle de vérification n'a pas été trouvé. Veuillez contacter un administrateur.",
-                ephemeral: true
+                flags: 64
             }).catch(() => {});
         }
 
@@ -443,7 +443,7 @@ module.exports = {
                 content: isEn
                     ? "❌ The bot lacks permissions to grant this role (check role hierarchy in Server Settings)."
                     : "❌ Le bot n'a pas les permissions suffisantes pour attribuer ce rôle (vérifiez la hiérarchie des rôles).",
-                ephemeral: true
+                flags: 64
             }).catch(() => {});
         }
 
@@ -454,7 +454,7 @@ module.exports = {
         if (!targetMember) {
             return interaction.reply({
                 content: isEn ? "❌ You are no longer a member of this server." : "❌ Vous n'êtes plus présent sur ce serveur.",
-                ephemeral: true
+                flags: 64
             }).catch(() => {});
         }
 
@@ -471,7 +471,7 @@ module.exports = {
                 )
                 .setTimestamp();
 
-            await interaction.reply({ embeds: [successEmbed], ephemeral: true }).catch(() => {});
+            await interaction.reply({ embeds: [successEmbed], flags: 64 }).catch(() => {});
 
             if (config.logChannelId) {
                 const logChan = guild.channels.cache.get(config.logChannelId);
@@ -495,7 +495,7 @@ module.exports = {
                 content: isEn
                     ? "❌ An error occurred while granting your verified role."
                     : "❌ Une erreur est survenue lors de l'attribution de ton rôle.",
-                ephemeral: true
+                flags: 64
             }).catch(() => {});
         }
     }

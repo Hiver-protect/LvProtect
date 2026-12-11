@@ -298,10 +298,10 @@ module.exports = {
             if (!interaction.member.permissions.has(PermissionFlagsBits.Administrator)) {
                 return interaction.reply({
                     content: isEn ? '❌ Administrator permission required for Auto-Setup.' : '❌ Permission Administrateur requise pour l\'Auto-Setup.',
-                    ephemeral: true
+                    flags: 64
                 });
             }
-            await interaction.deferReply({ ephemeral: true });
+            await interaction.deferReply({ flags: 64 });
 
             try {
                 const role = interaction.options.getRole('role_support');
@@ -355,7 +355,7 @@ module.exports = {
                     content: isEn
                         ? 'ℹ️ Please specify at least one option (`categorie`, `role_support`, `salon_logs`, or `max_tickets`), or run `/ticket auto-setup`.'
                         : 'ℹ️ Indiquez au moins une option (`categorie`, `role_support`, `salon_logs` ou `max_tickets`), ou utilisez `/ticket auto-setup`.',
-                    ephemeral: true
+                    flags: 64
                 });
             }
 
@@ -371,13 +371,13 @@ module.exports = {
                 { name: isEn ? '📜 Logs Channel' : '📜 Salon Logs', value: updated.logChannelId ? `<#${updated.logChannelId}>` : '`—`', inline: true },
                 { name: isEn ? '🔢 Max / User' : '🔢 Max / Membre', value: `\`${updated.maxTicketsPerUser}\``, inline: true }
             );
-            return interaction.reply({ embeds: [embed], ephemeral: true });
+            return interaction.reply({ embeds: [embed], flags: 64 });
         }
 
         // 3. CUSTOM (STUDIO LIVE)
         if (sub === 'custom') {
             const view = ticketConfig.buildCustomizerView(guild, client);
-            return interaction.reply({ ...view, ephemeral: true });
+            return interaction.reply({ ...view, flags: 64 });
         }
 
         // 4. PANEL
@@ -411,7 +411,7 @@ module.exports = {
                 content: isEn
                     ? `✅ Styled ticket panel deployed in ${targetChannel}! Use \`/ticket custom\` anytime to edit it live.`
                     : `✅ Panneau de tickets stylisé déployé dans ${targetChannel} ! Utilise \`/ticket custom\` pour le personnaliser en direct.`,
-                ephemeral: true
+                flags: 64
             });
         }
 
@@ -438,7 +438,7 @@ module.exports = {
             if (!res.ok) {
                 return interaction.reply({
                     content: isEn ? '❌ Maximum limit of 10 categories reached.' : '❌ Limite maximale de 10 catégories atteinte.',
-                    ephemeral: true
+                    flags: 64
                 });
             }
 
@@ -452,7 +452,7 @@ module.exports = {
                     (synced ? (isEn ? '\n\n🔄 *Live panel updated automatically!*' : '\n\n🔄 *Panneau en direct mis à jour automatiquement !*') : ''),
                 color: ticketConfig.parseHexColor(res.category.color, COLORS.SUCCESS)
             });
-            return interaction.reply({ embeds: [embed], ephemeral: true });
+            return interaction.reply({ embeds: [embed], flags: 64 });
         }
 
         // 6. CATEGORY-REMOVE
@@ -463,7 +463,7 @@ module.exports = {
                 const msg = res.error === 'LAST_CATEGORY'
                     ? (isEn ? '❌ You must keep at least 1 ticket category.' : '❌ Vous devez conserver au moins 1 catégorie de ticket.')
                     : (isEn ? '❌ Category not found.' : '❌ Catégorie introuvable.');
-                return interaction.reply({ content: msg, ephemeral: true });
+                return interaction.reply({ content: msg, flags: 64 });
             }
 
             const synced = await ticketConfig.syncLivePanel(guild, client).catch(() => false);
@@ -471,7 +471,7 @@ module.exports = {
                 content: isEn
                     ? `🗑️ Category \`${catId}\` removed.${synced ? ' Live panel synced!' : ''}`
                     : `🗑️ Catégorie \`${catId}\` supprimée.${synced ? ' Panneau en direct mis à jour !' : ''}`,
-                ephemeral: true
+                flags: 64
             });
         }
 
@@ -487,7 +487,7 @@ module.exports = {
                 description: `${DIVIDER}\n${lines.join('\n\n')}`,
                 color: ticketConfig.parseHexColor(conf.panelColor, COLORS.ACCENT)
             });
-            return interaction.reply({ embeds: [embed], ephemeral: true });
+            return interaction.reply({ embeds: [embed], flags: 64 });
         }
 
         // 8. CATEGORY-RESET
@@ -498,7 +498,7 @@ module.exports = {
                 content: isEn
                     ? `🔄 Default ticket categories restored.${synced ? ' Live panel synced!' : ''}`
                     : `🔄 Les 4 catégories de tickets par défaut ont été restaurées.${synced ? ' Panneau en direct synchronisé !' : ''}`,
-                ephemeral: true
+                flags: 64
             });
         }
 
@@ -522,7 +522,7 @@ module.exports = {
                 { name: isEn ? '⚙️ Panel Style' : '⚙️ Style Panel', value: conf.panelStyle === 'buttons' ? '🔘 `Boutons`' : '📋 `Menu`', inline: true },
                 { name: isEn ? '🔢 Max / User' : '🔢 Max / Membre', value: `\`${conf.maxTicketsPerUser}\``, inline: true }
             );
-            return interaction.reply({ embeds: [embed], ephemeral: true });
+            return interaction.reply({ embeds: [embed], flags: 64 });
         }
 
         // 10. CLOSE
@@ -532,7 +532,7 @@ module.exports = {
                     content: isEn
                         ? '❌ This command can only be executed inside a ticket channel.'
                         : '❌ Cette commande peut uniquement être utilisée dans un salon de ticket.',
-                    ephemeral: true
+                    flags: 64
                 });
             }
             return ticketManager.closeTicket(interaction, client);
@@ -545,7 +545,7 @@ module.exports = {
                     content: isEn
                         ? '❌ This command can only be executed inside a ticket channel.'
                         : '❌ Cette commande peut uniquement être utilisée dans un salon de ticket.',
-                    ephemeral: true
+                    flags: 64
                 });
             }
 
@@ -572,7 +572,7 @@ module.exports = {
                     content: isEn
                         ? '❌ This command can only be executed inside a ticket channel.'
                         : '❌ Cette commande peut uniquement être utilisée dans un salon de ticket.',
-                    ephemeral: true
+                    flags: 64
                 });
             }
 
@@ -593,7 +593,7 @@ module.exports = {
                     content: isEn
                         ? '❌ This command can only be executed inside a ticket channel.'
                         : '❌ Cette commande peut uniquement être utilisée dans un salon de ticket.',
-                    ephemeral: true
+                    flags: 64
                 });
             }
 

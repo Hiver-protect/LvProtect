@@ -122,7 +122,7 @@ module.exports = {
 
         // 1. AUTO-SETUP
         if (sub === 'auto-setup') {
-            await interaction.deferReply({ ephemeral: true });
+            await interaction.deferReply({ flags: 64 });
 
             try {
                 const cat = await guild.channels.create({
@@ -207,7 +207,7 @@ module.exports = {
                 content: isEn
                     ? `✅ Log category **\`${type}\`** is now routed to ${channel}!`
                     : `✅ La catégorie de logs **\`${type}\`** est désormais redirigée vers ${channel} !`,
-                ephemeral: true
+                flags: 64
             });
         }
 
@@ -223,7 +223,7 @@ module.exports = {
                 content: enable
                     ? (isEn ? `🟢 Log category **\`${type}\`** enabled.` : `🟢 Catégorie de logs **\`${type}\`** activée.`)
                     : (isEn ? `🔴 Log category **\`${type}\`** disabled.` : `🔴 Catégorie de logs **\`${type}\`** désactivée.`),
-                ephemeral: true
+                flags: 64
             });
         }
 
@@ -254,7 +254,7 @@ module.exports = {
                 .setFooter({ text: isEn ? 'Tip: Use /logs auto-setup for instant 6-channel setup' : 'Astuce : Utilisez /logs auto-setup pour créer automatiquement les 6 salons' })
                 .setTimestamp();
 
-            return interaction.reply({ embeds: [embed], ephemeral: true });
+            return interaction.reply({ embeds: [embed], flags: 64 });
         }
     }
 };

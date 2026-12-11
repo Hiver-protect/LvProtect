@@ -139,7 +139,7 @@ module.exports = {
             await channel.send({ content, embeds: [embed], allowedMentions });
             return interaction.reply({
                 content: isEn ? `✅ Announcement published in ${channel}!` : `✅ Annonce publiée dans ${channel} !`,
-                ephemeral: true
+                flags: 64
             });
         }
 
@@ -150,7 +150,7 @@ module.exports = {
             await channel.send({ content: msg, allowedMentions: { parse: [] } });
             return interaction.reply({
                 content: isEn ? `✅ Message sent to ${channel}!` : `✅ Message envoyé dans ${channel} !`,
-                ephemeral: true
+                flags: 64
             });
         }
     }

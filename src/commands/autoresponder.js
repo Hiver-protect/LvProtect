@@ -108,10 +108,10 @@ module.exports = {
                                 `• **${isEn ? 'Reply' : 'Réponse'} :** ${entry.response.slice(0, 300)}`
                         })
                     ],
-                    ephemeral: true
+                    flags: 64
                 });
             } catch (err) {
-                return interaction.reply({ content: `❌ ${err.message}`, ephemeral: true });
+                return interaction.reply({ content: `❌ ${err.message}`, flags: 64 });
             }
         }
 
@@ -122,19 +122,19 @@ module.exports = {
                 content: ok
                     ? (isEn ? `🗑️ Auto-response \`${trig}\` removed.` : `🗑️ Auto-réponse \`${trig}\` supprimée.`)
                     : (isEn ? `❌ Trigger \`${trig}\` not found.` : `❌ Déclencheur \`${trig}\` introuvable.`),
-                ephemeral: true
+                flags: 64
             });
         }
 
         if (sub === 'list') {
             const list = autoResponder.listTriggers(guild.id);
             if (!list.length) {
-                return interaction.reply({ content: isEn ? '📭 No auto-responses configured yet.' : '📭 Aucune auto-réponse configurée.', ephemeral: true });
+                return interaction.reply({ content: isEn ? '📭 No auto-responses configured yet.' : '📭 Aucune auto-réponse configurée.', flags: 64 });
             }
             const lines = list.map(t => `• \`${t.trigger}\` *(${t.mode})* → ${t.response.slice(0, 80)}`);
             return interaction.reply({
                 embeds: [styledEmbed(client, { title: isEn ? `🤖 Auto-Responses (${list.length})` : `🤖 Auto-Réponses (${list.length})`, description: lines.join('\n').slice(0, 3900) })],
-                ephemeral: true
+                flags: 64
             });
         }
 
@@ -142,7 +142,7 @@ module.exports = {
             autoResponder.clearTriggers(guild.id);
             return interaction.reply({
                 content: isEn ? '🧹 All auto-responses cleared.' : '🧹 Toutes les auto-réponses ont été supprimées.',
-                ephemeral: true
+                flags: 64
             });
         }
     }

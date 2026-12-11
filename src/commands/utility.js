@@ -157,7 +157,7 @@ module.exports = {
             if (!bannerUrl) {
                 return interaction.reply({
                     content: isEn ? `⚠️ **${user.tag}** does not have a profile banner.` : `⚠️ **${user.tag}** ne possède pas de bannière de profil.`,
-                    ephemeral: true
+                    flags: 64
                 });
             }
 
@@ -175,7 +175,7 @@ module.exports = {
             if (!entry || (Date.now() - entry.deletedAt > 5 * 60 * 1000)) {
                 return interaction.reply({
                     content: isEn ? '📭 No recently deleted message found in this channel.' : '📭 Aucun message récemment supprimé dans ce salon.',
-                    ephemeral: true
+                    flags: 64
                 });
             }
 

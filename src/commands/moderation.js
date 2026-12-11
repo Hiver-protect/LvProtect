@@ -395,23 +395,23 @@ module.exports = {
         // ==========================================
         if (sub === 'ban') {
             if (!executor.permissions.has(PermissionFlagsBits.BanMembers)) {
-                return interaction.reply({ content: isEn ? "❌ You don't have permission to ban members." : "❌ Tu n'as pas la permission de bannir des membres.", ephemeral: true });
+                return interaction.reply({ content: isEn ? "❌ You don't have permission to ban members." : "❌ Tu n'as pas la permission de bannir des membres.", flags: 64 });
             }
 
             const targetUser = interaction.options.getUser('membre');
             const reason = interaction.options.getString('raison') || defaultReason;
 
-            if (targetUser.id === interaction.user.id) return interaction.reply({ content: isEn ? "❌ You cannot ban yourself." : "❌ Tu ne peux pas te bannir toi-même.", ephemeral: true });
-            if (targetUser.id === client.user.id) return interaction.reply({ content: isEn ? "❌ I cannot ban myself." : "❌ Je ne peux pas me bannir moi-même.", ephemeral: true });
-            if (targetUser.id === guild.ownerId) return interaction.reply({ content: isEn ? "❌ Cannot ban the server owner." : "❌ Impossible de bannir le propriétaire du serveur.", ephemeral: true });
+            if (targetUser.id === interaction.user.id) return interaction.reply({ content: isEn ? "❌ You cannot ban yourself." : "❌ Tu ne peux pas te bannir toi-même.", flags: 64 });
+            if (targetUser.id === client.user.id) return interaction.reply({ content: isEn ? "❌ I cannot ban myself." : "❌ Je ne peux pas me bannir moi-même.", flags: 64 });
+            if (targetUser.id === guild.ownerId) return interaction.reply({ content: isEn ? "❌ Cannot ban the server owner." : "❌ Impossible de bannir le propriétaire du serveur.", flags: 64 });
 
             const targetMember = await guild.members.fetch(targetUser.id).catch(() => null);
             if (targetMember) {
                 if (executor.id !== guild.ownerId && targetMember.roles.highest.position >= executor.roles.highest.position) {
-                    return interaction.reply({ content: isEn ? "❌ This member has a role higher than or equal to yours." : "❌ Ce membre a un rôle supérieur ou égal au tien.", ephemeral: true });
+                    return interaction.reply({ content: isEn ? "❌ This member has a role higher than or equal to yours." : "❌ Ce membre a un rôle supérieur ou égal au tien.", flags: 64 });
                 }
                 if (!targetMember.bannable) {
-                    return interaction.reply({ content: isEn ? "❌ I lack sufficient permissions to ban this member." : "❌ Le bot n'a pas les permissions suffisantes pour bannir ce membre.", ephemeral: true });
+                    return interaction.reply({ content: isEn ? "❌ I lack sufficient permissions to ban this member." : "❌ Le bot n'a pas les permissions suffisantes pour bannir ce membre.", flags: 64 });
                 }
 
                 const dmEmbed = new EmbedBuilder()
@@ -438,7 +438,7 @@ module.exports = {
                 .addFields({ name: isEn ? "📝 Reason" : "📝 Raison", value: reason })
                 .setTimestamp();
 
-            await interaction.reply({ embeds: [successEmbed], ephemeral: true });
+            await interaction.reply({ embeds: [successEmbed], flags: 64 });
 
             const logEmbed = new EmbedBuilder()
                 .setColor(0xe74c3c)
@@ -459,23 +459,23 @@ module.exports = {
         // ==========================================
         if (sub === 'kick') {
             if (!executor.permissions.has(PermissionFlagsBits.KickMembers)) {
-                return interaction.reply({ content: isEn ? "❌ You don't have permission to kick members." : "❌ Tu n'as pas la permission d'expulser des membres.", ephemeral: true });
+                return interaction.reply({ content: isEn ? "❌ You don't have permission to kick members." : "❌ Tu n'as pas la permission d'expulser des membres.", flags: 64 });
             }
 
             const targetUser = interaction.options.getUser('membre');
             const reason = interaction.options.getString('raison') || defaultReason;
 
-            if (targetUser.id === interaction.user.id) return interaction.reply({ content: isEn ? "❌ You cannot kick yourself." : "❌ Tu ne peux pas t'expulser toi-même.", ephemeral: true });
-            if (targetUser.id === guild.ownerId) return interaction.reply({ content: isEn ? "❌ Cannot kick the server owner." : "❌ Impossible d'expulser le propriétaire.", ephemeral: true });
+            if (targetUser.id === interaction.user.id) return interaction.reply({ content: isEn ? "❌ You cannot kick yourself." : "❌ Tu ne peux pas t'expulser toi-même.", flags: 64 });
+            if (targetUser.id === guild.ownerId) return interaction.reply({ content: isEn ? "❌ Cannot kick the server owner." : "❌ Impossible d'expulser le propriétaire.", flags: 64 });
 
             const targetMember = await guild.members.fetch(targetUser.id).catch(() => null);
-            if (!targetMember) return interaction.reply({ content: isEn ? "❌ This user is not on the server." : "❌ Ce membre n'est pas sur le serveur.", ephemeral: true });
+            if (!targetMember) return interaction.reply({ content: isEn ? "❌ This user is not on the server." : "❌ Ce membre n'est pas sur le serveur.", flags: 64 });
 
             if (executor.id !== guild.ownerId && targetMember.roles.highest.position >= executor.roles.highest.position) {
-                return interaction.reply({ content: isEn ? "❌ This member has a role higher than or equal to yours." : "❌ Ce membre a un rôle supérieur ou égal au tien.", ephemeral: true });
+                return interaction.reply({ content: isEn ? "❌ This member has a role higher than or equal to yours." : "❌ Ce membre a un rôle supérieur ou égal au tien.", flags: 64 });
             }
             if (!targetMember.kickable) {
-                return interaction.reply({ content: isEn ? "❌ I lack permissions to kick this member." : "❌ Permissions insuffisantes pour expulser ce membre.", ephemeral: true });
+                return interaction.reply({ content: isEn ? "❌ I lack permissions to kick this member." : "❌ Permissions insuffisantes pour expulser ce membre.", flags: 64 });
             }
 
             const dmEmbed = new EmbedBuilder()
@@ -501,7 +501,7 @@ module.exports = {
                 .addFields({ name: isEn ? "📝 Reason" : "📝 Raison", value: reason })
                 .setTimestamp();
 
-            await interaction.reply({ embeds: [successEmbed], ephemeral: true });
+            await interaction.reply({ embeds: [successEmbed], flags: 64 });
 
             const logEmbed = new EmbedBuilder()
                 .setColor(0xe67e22)
@@ -526,13 +526,13 @@ module.exports = {
             const reason = interaction.options.getString('raison') || defaultReason;
 
             const targetMember = await guild.members.fetch(targetUser.id).catch(() => null);
-            if (!targetMember) return interaction.reply({ content: isEn ? "❌ Member not found." : "❌ Membre introuvable.", ephemeral: true });
+            if (!targetMember) return interaction.reply({ content: isEn ? "❌ Member not found." : "❌ Membre introuvable.", flags: 64 });
 
             if (executor.id !== guild.ownerId && targetMember.roles.highest.position >= executor.roles.highest.position) {
-                return interaction.reply({ content: isEn ? "❌ This member has a role higher than or equal to yours." : "❌ Ce membre a un rôle supérieur ou égal au tien.", ephemeral: true });
+                return interaction.reply({ content: isEn ? "❌ This member has a role higher than or equal to yours." : "❌ Ce membre a un rôle supérieur ou égal au tien.", flags: 64 });
             }
             if (!targetMember.moderatable) {
-                return interaction.reply({ content: isEn ? "❌ Cannot timeout this member." : "❌ Impossible de mettre ce membre en sourdine.", ephemeral: true });
+                return interaction.reply({ content: isEn ? "❌ Cannot timeout this member." : "❌ Impossible de mettre ce membre en sourdine.", flags: 64 });
             }
 
             await targetMember.timeout(minutes * 60 * 1000, `[By ${interaction.user.tag}] ${reason}`);
@@ -548,7 +548,7 @@ module.exports = {
                 .addFields({ name: isEn ? "📝 Reason" : "📝 Raison", value: reason })
                 .setTimestamp();
 
-            await interaction.reply({ embeds: [successEmbed], ephemeral: true });
+            await interaction.reply({ embeds: [successEmbed], flags: 64 });
 
             const logEmbed = new EmbedBuilder()
                 .setColor(0xf1c40f)
@@ -572,10 +572,10 @@ module.exports = {
             const reason = interaction.options.getString('raison') || (isEn ? 'Timeout lifted' : 'Sanction levée');
 
             const targetMember = await guild.members.fetch(targetUser.id).catch(() => null);
-            if (!targetMember) return interaction.reply({ content: isEn ? "❌ Member not found." : "❌ Membre introuvable.", ephemeral: true });
+            if (!targetMember) return interaction.reply({ content: isEn ? "❌ Member not found." : "❌ Membre introuvable.", flags: 64 });
 
             if (!targetMember.communicationDisabledUntilTimestamp || targetMember.communicationDisabledUntilTimestamp < Date.now()) {
-                return interaction.reply({ content: isEn ? "⚠️ This member is not currently timed out." : "⚠️ Ce membre n'est actuellement pas mute.", ephemeral: true });
+                return interaction.reply({ content: isEn ? "⚠️ This member is not currently timed out." : "⚠️ Ce membre n'est actuellement pas mute.", flags: 64 });
             }
 
             await targetMember.timeout(null, `[By ${interaction.user.tag}] ${reason}`);
@@ -590,7 +590,7 @@ module.exports = {
                 )
                 .setTimestamp();
 
-            await interaction.reply({ embeds: [successEmbed], ephemeral: true });
+            await interaction.reply({ embeds: [successEmbed], flags: 64 });
 
             const logEmbed = new EmbedBuilder()
                 .setColor(0x2ecc71)
@@ -612,9 +612,9 @@ module.exports = {
             const reason = interaction.options.getString('raison') || defaultReason;
             const member = await guild.members.fetch(targetUser.id).catch(() => null);
 
-            if (targetUser.id === interaction.user.id) return interaction.reply({ content: isEn ? "❌ You cannot warn yourself." : "❌ Auto-warn interdit.", ephemeral: true });
+            if (targetUser.id === interaction.user.id) return interaction.reply({ content: isEn ? "❌ You cannot warn yourself." : "❌ Auto-warn interdit.", flags: 64 });
             if (member && member.permissions.has(PermissionFlagsBits.Administrator)) {
-                return interaction.reply({ content: isEn ? "❌ Cannot warn a server Administrator." : "❌ Impossible d'avertir un administrateur.", ephemeral: true });
+                return interaction.reply({ content: isEn ? "❌ Cannot warn a server Administrator." : "❌ Impossible d'avertir un administrateur.", flags: 64 });
             }
 
             const warns = warnStore.addWarn(guild.id, targetUser.id, reason, interaction.user.tag);
@@ -648,7 +648,7 @@ module.exports = {
                 )
                 .setTimestamp();
 
-            await interaction.reply({ embeds: [successEmbed], ephemeral: true });
+            await interaction.reply({ embeds: [successEmbed], flags: 64 });
 
             const logEmbed = new EmbedBuilder()
                 .setColor(0xe67e22)
@@ -675,7 +675,7 @@ module.exports = {
             if (list.length === 0) {
                 return interaction.reply({
                     content: isEn ? `ℹ️ **${targetUser.tag}** has no warnings.` : `ℹ️ **${targetUser.tag}** n'a aucun avertissement.`,
-                    ephemeral: true
+                    flags: 64
                 });
             }
 
@@ -700,7 +700,7 @@ module.exports = {
                 });
             });
 
-            return interaction.reply({ embeds: [embed], ephemeral: true });
+            return interaction.reply({ embeds: [embed], flags: 64 });
         }
 
         // ==========================================
@@ -721,7 +721,7 @@ module.exports = {
                 )
                 .setTimestamp();
 
-            return interaction.reply({ embeds: [embed], ephemeral: true });
+            return interaction.reply({ embeds: [embed], flags: 64 });
         }
 
         // ==========================================
@@ -729,14 +729,14 @@ module.exports = {
         // ==========================================
         if (sub === 'purge') {
             if (!executor.permissions.has(PermissionFlagsBits.ManageMessages)) {
-                return interaction.reply({ content: isEn ? "❌ You don't have permission to manage messages." : "❌ Tu n'as pas la permission de gérer les messages.", ephemeral: true });
+                return interaction.reply({ content: isEn ? "❌ You don't have permission to manage messages." : "❌ Tu n'as pas la permission de gérer les messages.", flags: 64 });
             }
 
             const amount = interaction.options.getInteger('nombre');
             const filterUser = interaction.options.getUser('utilisateur');
             const channel = interaction.channel;
 
-            await interaction.deferReply({ ephemeral: true });
+            await interaction.deferReply({ flags: 64 });
 
             const messages = await channel.messages.fetch({ limit: 100 });
             const twoWeeksAgo = Date.now() - 14 * 24 * 60 * 60 * 1000;
@@ -785,10 +785,10 @@ module.exports = {
         // ==========================================
         if (sub === 'lockdown') {
             if (!executor.permissions.has(PermissionFlagsBits.Administrator)) {
-                return interaction.reply({ content: isEn ? "❌ Only Administrators can trigger server lockdown." : "❌ Seuls les administrateurs peuvent déclencher le lockdown.", ephemeral: true });
+                return interaction.reply({ content: isEn ? "❌ Only Administrators can trigger server lockdown." : "❌ Seuls les administrateurs peuvent déclencher le lockdown.", flags: 64 });
             }
 
-            await interaction.deferReply({ ephemeral: true });
+            await interaction.deferReply({ flags: 64 });
             const reason = interaction.options.getString('raison') || (isEn ? "Emergency security measure" : "Mesure de sécurité");
             const res = await store.lockGuild(guild);
 
@@ -832,10 +832,10 @@ module.exports = {
         // ==========================================
         if (sub === 'unlock') {
             if (!executor.permissions.has(PermissionFlagsBits.Administrator)) {
-                return interaction.reply({ content: isEn ? "❌ Only Administrators can lift server lockdown." : "❌ Seuls les administrateurs peuvent lever le lockdown.", ephemeral: true });
+                return interaction.reply({ content: isEn ? "❌ Only Administrators can lift server lockdown." : "❌ Seuls les administrateurs peuvent lever le lockdown.", flags: 64 });
             }
 
-            await interaction.deferReply({ ephemeral: true });
+            await interaction.deferReply({ flags: 64 });
             const res = await store.unlockGuild(guild);
 
             if (!res.wasLocked) {
@@ -876,7 +876,7 @@ module.exports = {
         // ==========================================
         if (sub === 'unban') {
             if (!executor.permissions.has(PermissionFlagsBits.BanMembers)) {
-                return interaction.reply({ content: isEn ? "❌ You don't have permission to unban members." : "❌ Tu n'as pas la permission de débannir des membres.", ephemeral: true });
+                return interaction.reply({ content: isEn ? "❌ You don't have permission to unban members." : "❌ Tu n'as pas la permission de débannir des membres.", flags: 64 });
             }
 
             const userId = interaction.options.getString('utilisateur_id').replace(/[<@!>]/g, '').trim();
@@ -885,7 +885,7 @@ module.exports = {
             if (!/^\d{17,20}$/.test(userId)) {
                 return interaction.reply({
                     content: isEn ? "❌ Invalid Discord user ID format (must be 17–20 digits)." : "❌ Identifiant Discord invalide (doit contenir 17 à 20 chiffres).",
-                    ephemeral: true
+                    flags: 64
                 });
             }
 
@@ -894,7 +894,7 @@ module.exports = {
                 if (!bannedUser) {
                     return interaction.reply({
                         content: isEn ? `⚠️ No banned user found with ID \`${userId}\`.` : `⚠️ Aucun membre banni trouvé avec l'identifiant \`${userId}\`.`,
-                        ephemeral: true
+                        flags: 64
                     });
                 }
 
@@ -927,7 +927,7 @@ module.exports = {
 
             } catch (err) {
                 console.error("Erreur unban:", err.message);
-                return interaction.reply({ content: isEn ? `❌ Error while unbanning: ${err.message}` : `❌ Erreur lors du débannissement : ${err.message}`, ephemeral: true });
+                return interaction.reply({ content: isEn ? `❌ Error while unbanning: ${err.message}` : `❌ Erreur lors du débannissement : ${err.message}`, flags: 64 });
             }
         }
 
@@ -936,7 +936,7 @@ module.exports = {
         // ==========================================
         if (sub === 'slowmode') {
             if (!executor.permissions.has(PermissionFlagsBits.ManageChannels)) {
-                return interaction.reply({ content: isEn ? "❌ You don't have permission to manage channels." : "❌ Tu n'as pas la permission de gérer les salons.", ephemeral: true });
+                return interaction.reply({ content: isEn ? "❌ You don't have permission to manage channels." : "❌ Tu n'as pas la permission de gérer les salons.", flags: 64 });
             }
 
             const seconds = interaction.options.getInteger('secondes');
@@ -975,7 +975,7 @@ module.exports = {
                 return sendModLog(guild, logEmbed, client);
 
             } catch (err) {
-                return interaction.reply({ content: isEn ? `❌ Failed to update slowmode: ${err.message}` : `❌ Impossible de modifier le slowmode : ${err.message}`, ephemeral: true });
+                return interaction.reply({ content: isEn ? `❌ Failed to update slowmode: ${err.message}` : `❌ Impossible de modifier le slowmode : ${err.message}`, flags: 64 });
             }
         }
 
@@ -984,7 +984,7 @@ module.exports = {
         // ==========================================
         if (sub === 'renew') {
             if (!executor.permissions.has(PermissionFlagsBits.ManageChannels)) {
-                return interaction.reply({ content: isEn ? "❌ You don't have permission to manage channels." : "❌ Tu n'as pas la permission de gérer les salons.", ephemeral: true });
+                return interaction.reply({ content: isEn ? "❌ You don't have permission to manage channels." : "❌ Tu n'as pas la permission de gérer les salons.", flags: 64 });
             }
 
             const targetChannel = interaction.options.getChannel('salon') || interaction.channel;
@@ -992,7 +992,7 @@ module.exports = {
             try {
                 await interaction.reply({
                     content: isEn ? "⏳ Renewing channel..." : "⏳ Renouvellement du salon en cours...",
-                    ephemeral: true
+                    flags: 64
                 });
 
                 const pos = targetChannel.position;
@@ -1029,7 +1029,7 @@ module.exports = {
                 return sendModLog(guild, logEmbed, client);
 
             } catch (err) {
-                return interaction.followUp({ content: isEn ? `❌ Renewal failed: ${err.message}` : `❌ Échec du renouvellement : ${err.message}`, ephemeral: true }).catch(() => {});
+                return interaction.followUp({ content: isEn ? `❌ Renewal failed: ${err.message}` : `❌ Échec du renouvellement : ${err.message}`, flags: 64 }).catch(() => {});
             }
         }
 
@@ -1097,7 +1097,7 @@ module.exports = {
             if (!executor.permissions.has(PermissionFlagsBits.ManageChannels)) {
                 return interaction.reply({
                     content: isEn ? "❌ You don't have permission to manage channels." : "❌ Tu n'as pas la permission de gérer les salons.",
-                    ephemeral: true
+                    flags: 64
                 });
             }
 
@@ -1119,7 +1119,7 @@ module.exports = {
             await targetChannel.send({ embeds: [embed] }).catch(() => {});
             await interaction.reply({
                 content: isEn ? `🔒 ${targetChannel} is now locked.` : `🔒 ${targetChannel} est désormais verrouillé.`,
-                ephemeral: true
+                flags: 64
             });
 
             return sendModLog(guild, new EmbedBuilder()
@@ -1140,7 +1140,7 @@ module.exports = {
             if (!executor.permissions.has(PermissionFlagsBits.ManageChannels)) {
                 return interaction.reply({
                     content: isEn ? "❌ You don't have permission to manage channels." : "❌ Tu n'as pas la permission de gérer les salons.",
-                    ephemeral: true
+                    flags: 64
                 });
             }
 
@@ -1160,7 +1160,7 @@ module.exports = {
             await targetChannel.send({ embeds: [embed] }).catch(() => {});
             await interaction.reply({
                 content: isEn ? `🔓 ${targetChannel} is now unlocked.` : `🔓 ${targetChannel} est désormais déverrouillé.`,
-                ephemeral: true
+                flags: 64
             });
 
             return sendModLog(guild, new EmbedBuilder()

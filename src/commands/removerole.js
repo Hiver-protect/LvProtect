@@ -55,7 +55,7 @@ module.exports = {
                 content: isEn 
                     ? "❌ I don't have the `Manage Roles` permission." 
                     : "❌ Je n'ai pas la permission `Gérer les rôles` (`Manage Roles`).", 
-                ephemeral: true 
+                flags: 64 
             });
         }
 
@@ -65,7 +65,7 @@ module.exports = {
                 content: isEn 
                     ? `❌ The role ${role} is higher than or equal to my highest role.` 
                     : `❌ Le rôle ${role} est supérieur ou égal à mon rôle le plus élevé.`, 
-                ephemeral: true 
+                flags: 64 
             });
         }
 
@@ -75,7 +75,7 @@ module.exports = {
                 content: isEn 
                     ? `❌ You cannot remove a role higher than or equal to your highest role (${role}).` 
                     : `❌ Vous ne pouvez pas retirer un rôle supérieur ou égal au vôtre (${role}).`, 
-                ephemeral: true 
+                flags: 64 
             });
         }
 
@@ -84,7 +84,7 @@ module.exports = {
         if (!targetMember) {
             return interaction.reply({ 
                 content: isEn ? "❌ Target member not found on this server." : "❌ Ce membre est introuvable sur le serveur.", 
-                ephemeral: true 
+                flags: 64 
             });
         }
 
@@ -92,7 +92,7 @@ module.exports = {
         if (!targetMember.roles.cache.has(role.id)) {
             return interaction.reply({ 
                 content: isEn ? `⚠️ ${targetMember} does not possess the role ${role}.` : `⚠️ ${targetMember} ne possède pas le rôle ${role}.`, 
-                ephemeral: true 
+                flags: 64 
             });
         }
 
@@ -137,7 +137,7 @@ module.exports = {
                 content: isEn 
                     ? `❌ Failed to remove role: ${err.message}` 
                     : `❌ Impossible de retirer ce rôle : ${err.message}`, 
-                ephemeral: true 
+                flags: 64 
             });
         }
     }

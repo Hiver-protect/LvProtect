@@ -35,7 +35,7 @@ module.exports = {
         const amount = interaction.options.getInteger('amount', true);
         const targetUser = interaction.options.getUser('user');
 
-        await interaction.deferReply({ ephemeral: true });
+        await interaction.deferReply({ flags: 64 });
 
         try {
             const fetched = await interaction.channel.messages.fetch({ limit: 100 });

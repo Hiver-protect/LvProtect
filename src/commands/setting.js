@@ -465,7 +465,7 @@ module.exports = {
         if (!interaction.inGuild() || !interaction.guild) {
             return interaction.reply({
                 content: '❌ Cette commande est utilisable uniquement dans un serveur. / This command can only be used in a server.',
-                ephemeral: true
+                flags: 64
             }).catch(() => { });
         }
 
@@ -514,7 +514,7 @@ module.exports = {
                     content: isEn
                         ? '❌ This setting could not be applied. Please try again.'
                         : '❌ Ce réglage n’a pas pu être appliqué. Réessayez.',
-                    ephemeral: true
+                    flags: 64
                 };
                 try {
                     if (i.replied || i.deferred) await i.followUp(payload);
@@ -705,9 +705,9 @@ module.exports = {
             // La modale venant d'un bouton du panneau, on met à jour le panneau avec le token frais de la modale
             if (submitted.isFromMessage?.()) {
                 await submitted.update(nextView);
-                await submitted.followUp({ content: confirmation, ephemeral: true });
+                await submitted.followUp({ content: confirmation, flags: 64 });
             } else {
-                await submitted.reply({ content: confirmation, ephemeral: true });
+                await submitted.reply({ content: confirmation, flags: 64 });
                 await interaction.editReply(nextView).catch(() => { });
             }
         };
@@ -725,7 +725,7 @@ module.exports = {
                     content: isEnNow
                         ? '🔑 **ShieldGuard Permissions:**\n• Only server Administrators have access to this dashboard.\n• All operations are secured via Discord native Slash Commands.'
                         : '🔑 **Permissions ShieldGuard :**\n• Seuls les administrateurs ont accès au panneau de commande.\n• Toutes les interactions sont gérées par les Slash Commands sécurisées de Discord.',
-                    ephemeral: true
+                    flags: 64
                 });
             }
 
@@ -836,7 +836,7 @@ module.exports = {
             await i.editReply(await renderView());
 
             if (notice) {
-                await i.followUp({ content: notice, ephemeral: true }).catch(() => { });
+                await i.followUp({ content: notice, flags: 64 }).catch(() => { });
             }
         };
 
@@ -853,7 +853,7 @@ module.exports = {
                     content: isEn
                         ? "❌ Only the administrator who opened this panel can interact with it."
                         : "❌ Seul l'administrateur ayant ouvert ce panneau peut l'utiliser.",
-                    ephemeral: true
+                    flags: 64
                 }).catch(() => { });
             }
 

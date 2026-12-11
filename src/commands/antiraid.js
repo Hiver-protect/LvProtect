@@ -91,7 +91,7 @@ module.exports = {
                 content: isEn
                     ? '🟡 Anti-Raid & Anti-Nuke shields paused (maintenance mode). Run `/antiraid max` to re-enable.'
                     : '🟡 Boucliers Anti-Raid & Anti-Nuke mis en pause (maintenance). Lancez `/antiraid max` pour réactiver.',
-                ephemeral: true
+                flags: 64
             });
         }
 
@@ -103,7 +103,7 @@ module.exports = {
                 content: isEn
                     ? `✅ Anti-Raid enabled with a threshold of **${joins} joins / 10s**.`
                     : `✅ Anti-Raid activé avec un seuil de **${joins} arrivées / 10s**.`,
-                ephemeral: true
+                flags: 64
             });
         }
 

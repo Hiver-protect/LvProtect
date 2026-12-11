@@ -146,7 +146,7 @@ module.exports = {
                     content: isEn
                         ? '❌ Invalid duration! Use formats like `30s`, `15m`, `2h`, `3d`, `1w` (between 10s and 30 days).'
                         : '❌ Durée invalide ! Utilisez un format comme `30s`, `15m`, `2h`, `3j`, `1w` (entre 10s et 30 jours).',
-                    ephemeral: true
+                    flags: 64
                 });
             }
 
@@ -164,7 +164,7 @@ module.exports = {
                 content: isEn
                     ? `🎉 Giveaway **\`${gw.id}\`** launched in ${channel}!`
                     : `🎉 Giveaway **\`${gw.id}\`** lancé dans ${channel} !`,
-                ephemeral: true
+                flags: 64
             });
         }
 
@@ -174,12 +174,12 @@ module.exports = {
             if (!gw) {
                 return interaction.reply({
                     content: isEn ? `❌ Active giveaway \`${id}\` not found.` : `❌ Giveaway actif \`${id}\` introuvable.`,
-                    ephemeral: true
+                    flags: 64
                 });
             }
             return interaction.reply({
                 content: isEn ? `✅ Giveaway \`${id}\` ended and winners drawn!` : `✅ Giveaway \`${id}\` terminé et gagnant(s) tiré(s) !`,
-                ephemeral: true
+                flags: 64
             });
         }
 
@@ -189,14 +189,14 @@ module.exports = {
             if (!res) {
                 return interaction.reply({
                     content: isEn ? `❌ Ended giveaway \`${id}\` not found.` : `❌ Giveaway terminé \`${id}\` introuvable.`,
-                    ephemeral: true
+                    flags: 64
                 });
             }
             return interaction.reply({
                 content: res.winner
                     ? (isEn ? `🔄 Rerolled! New winner: <@${res.winner}>` : `🔄 Nouveau gagnant tiré : <@${res.winner}>`)
                     : (isEn ? '⚠️ No participants available to reroll.' : '⚠️ Aucun participant disponible pour un nouveau tirage.'),
-                ephemeral: true
+                flags: 64
             });
         }
 
@@ -205,7 +205,7 @@ module.exports = {
             if (!list.length) {
                 return interaction.reply({
                     content: isEn ? '📭 No giveaways created on this server yet.' : '📭 Aucun giveaway enregistré sur ce serveur.',
-                    ephemeral: true
+                    flags: 64
                 });
             }
 
@@ -223,7 +223,7 @@ module.exports = {
                         .setDescription(lines.join('\n'))
                         .setTimestamp()
                 ],
-                ephemeral: true
+                flags: 64
             });
         }
     }

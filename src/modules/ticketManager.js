@@ -254,7 +254,7 @@ module.exports = {
                 content: isEn
                     ? '❌ **Configuration Error:** Tickets are not configured yet.\nAn administrator can run `/ticket auto-setup` to set everything up in 1 click.'
                     : '❌ **Erreur de configuration :** Le système de tickets n\'est pas encore configuré.\nUn administrateur peut lancer `/ticket auto-setup` pour tout créer en 1 clic.',
-                ephemeral: true
+                flags: 64
             });
         }
 
@@ -272,7 +272,7 @@ module.exports = {
                 content: isEn
                     ? `⚠️ You already reached the limit of **${maxAllowed}** open ticket(s): ${list}`
                     : `⚠️ Tu as déjà atteint la limite de **${maxAllowed}** ticket(s) ouvert(s) : ${list}`,
-                ephemeral: true
+                flags: 64
             });
         }
 
@@ -330,7 +330,7 @@ module.exports = {
                 content: isEn
                     ? '❌ Ticket category is missing. Ask an Admin to run `/ticket auto-setup`.'
                     : '❌ La catégorie des tickets est introuvable. Un admin doit exécuter `/ticket auto-setup`.',
-                ephemeral: true
+                flags: 64
             });
         }
 
@@ -345,13 +345,13 @@ module.exports = {
                 content: isEn
                     ? `⚠️ You already have ${openTickets.size} open ticket(s): ${openTickets.map(c => `<#${c.id}>`).join(', ')}`
                     : `⚠️ Tu as déjà ${openTickets.size} ticket(s) ouvert(s) : ${openTickets.map(c => `<#${c.id}>`).join(', ')}`,
-                ephemeral: true
+                flags: 64
             });
         }
 
         await interaction.reply({
             content: isEn ? '⏳ Creating your private support ticket...' : '⏳ Création de votre ticket privé en cours...',
-            ephemeral: true
+            flags: 64
         });
 
         try {
@@ -526,7 +526,7 @@ module.exports = {
         if (!isStaffMember(interaction.member, tConf, null, interaction.channel)) {
             return interaction.reply({
                 content: isEn ? '❌ Only staff members can claim a ticket.' : '❌ Seuls les membres du staff peuvent prendre en charge un ticket.',
-                ephemeral: true
+                flags: 64
             });
         }
 
@@ -534,7 +534,7 @@ module.exports = {
         if (channel.topic && (channel.topic.includes('Claimed:') || channel.topic.includes('Pris en charge par'))) {
             return interaction.reply({
                 content: isEn ? '⚠️ This ticket is already claimed.' : '⚠️ Ce ticket est déjà pris en charge.',
-                ephemeral: true
+                flags: 64
             });
         }
 
@@ -574,7 +574,7 @@ module.exports = {
         if (!isStaffMember(interaction.member, tConf, null, interaction.channel)) {
             return interaction.reply({
                 content: isEn ? '❌ Only staff members can unclaim a ticket.' : '❌ Seuls les membres du staff peuvent libérer un ticket.',
-                ephemeral: true
+                flags: 64
             });
         }
 
@@ -605,7 +605,7 @@ module.exports = {
         if (!isStaffMember(interaction.member, tConf, null, interaction.channel)) {
             return interaction.reply({
                 content: isEn ? '❌ Only staff members can lock/unlock a ticket.' : '❌ Seuls les membres du staff peuvent verrouiller/déverrouiller un ticket.',
-                ephemeral: true
+                flags: 64
             });
         }
 
@@ -644,7 +644,7 @@ module.exports = {
         if (!isStaffMember(interaction.member, tConf, null, interaction.channel)) {
             return interaction.reply({
                 content: isEn ? '❌ Only staff members can rename a ticket.' : '❌ Seuls les membres du staff peuvent renommer un ticket.',
-                ephemeral: true
+                flags: 64
             });
         }
 
@@ -733,7 +733,7 @@ module.exports = {
                 content: isEn
                     ? '❌ Only the ticket creator or staff members can close this ticket.'
                     : '❌ Seul le créateur du ticket ou un membre du staff peut fermer ce ticket.',
-                ephemeral: true
+                flags: 64
             });
         }
 
@@ -767,7 +767,7 @@ module.exports = {
         await interaction.message.delete().catch(() => null);
         await interaction.reply({
             content: isEn ? '✅ Ticket closure cancelled.' : '✅ Fermeture annulée.',
-            ephemeral: true
+            flags: 64
         });
     },
 
@@ -782,14 +782,14 @@ module.exports = {
                 content: isEn
                     ? '❌ Only the ticket creator or staff can confirm closure.'
                     : '❌ Seul le créateur du ticket ou un membre du staff peut confirmer la fermeture.',
-                ephemeral: true
+                flags: 64
             });
         }
 
         if (closingChannels.has(channel.id)) {
             return interaction.reply({
                 content: isEn ? '⏳ This ticket is already closing.' : '⏳ Ce ticket est déjà en cours de fermeture.',
-                ephemeral: true
+                flags: 64
             });
         }
         closingChannels.add(channel.id);
@@ -866,7 +866,7 @@ module.exports = {
         const isEn = getLanguage(interaction.guild?.id) === 'en';
         await interaction.reply({
             content: isEn ? '⏳ Generating full transcript...' : '⏳ Génération de la transcription complète...',
-            ephemeral: true
+            flags: 64
         });
 
         try {
@@ -879,13 +879,13 @@ module.exports = {
                     ? '📂 Here is the complete transcript of this ticket:'
                     : '📂 Voici la transcription complète de ce ticket :',
                 files: [attachment],
-                ephemeral: true
+                flags: 64
             });
         } catch (error) {
             console.error('Erreur export logs:', error);
             await interaction.followUp({
                 content: isEn ? '❌ Unable to export ticket logs.' : '❌ Impossible d\'exporter les logs du ticket.',
-                ephemeral: true
+                flags: 64
             });
         }
     },
@@ -957,7 +957,7 @@ module.exports = {
         if (!interaction.member?.permissions?.has(PermissionsBitField.Flags.ManageChannels)) {
             return interaction.reply({
                 content: isEn ? '❌ Manage Channels permission required.' : '❌ Permission Gérer les salons requise.',
-                ephemeral: true
+                flags: 64
             });
         }
 
@@ -1094,7 +1094,7 @@ module.exports = {
                     content: isEn
                         ? `✅ Live ticket panel updated in <#${conf.panelChannelId}>!`
                         : `✅ Panneau de tickets mis à jour en direct dans <#${conf.panelChannelId}> !`,
-                    ephemeral: true
+                    flags: 64
                 });
             }
             // Sinon déploie directement dans le salon actuel
@@ -1110,7 +1110,7 @@ module.exports = {
                 content: isEn
                     ? `🚀 Ticket panel deployed in ${interaction.channel}! Future edits will sync automatically.`
                     : `🚀 Panneau de tickets déployé dans ${interaction.channel} ! Les prochaines modifications se synchroniseront automatiquement.`,
-                ephemeral: true
+                flags: 64
             }).catch(() => {});
         }
     },
@@ -1159,10 +1159,10 @@ module.exports = {
                 content: synced
                     ? (isEn ? '✅ Changes saved & live panel synced!' : '✅ Modifications enregistrées et panneau en direct synchronisé !')
                     : (isEn ? '✅ Changes saved! Click **🚀 Publish** when ready.' : '✅ Modifications enregistrées ! Clique sur **🚀 Publier** pour déployer.'),
-                ephemeral: true
+                flags: 64
             }).catch(() => {});
         }
 
-        return interaction.reply({ ...view, ephemeral: true });
+        return interaction.reply({ ...view, flags: 64 });
     }
 };

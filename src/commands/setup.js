@@ -133,6 +133,6 @@ module.exports = {
                 .setURL(`${WEB_URL}/#dashboard/${guild.id}`)
         );
 
-        return interaction.reply({ embeds: [embed], components: [row], ephemeral: true });
+        return interaction.reply({ embeds: [embed], components: [row], flags: 64 });
     }
 };

@@ -240,13 +240,13 @@ module.exports = {
             if (uSub.tier === 'starter') {
                 return interaction.reply({
                     content: `🔒 Vous n'avez pas encore d'abonnement **Premium (3 serveurs)** ou **VIP Elite (10 serveurs)** lié à votre compte.\n⚡ Rendez-vous sur ${getWebBaseUrl()}/#premium (-25% pendant 3 mois) !`,
-                    ephemeral: true
+                    flags: 64
                 });
             }
 
             if (action === 'assign' || action === 'unassign') {
                 if (!isAdmin) {
-                    return interaction.reply({ content: '❌ Seul un Administrateur du serveur peut assigner ou retirer un abonnement ici.', ephemeral: true });
+                    return interaction.reply({ content: '❌ Seul un Administrateur du serveur peut assigner ou retirer un abonnement ici.', flags: 64 });
                 }
                 try {
                     const updated = subManager.assignGuildToUser(interaction.user.id, interaction.guildId, action === 'assign');
@@ -254,10 +254,10 @@ module.exports = {
                         content: action === 'assign'
                             ? `✅ **${updated.plan.badge}** activé sur **${interaction.guild.name}** ! Slots utilisés : \`${updated.assignedGuilds.length}/${updated.maxServers}\`.`
                             : `ℹ️ Abonnement retiré de **${interaction.guild.name}**. Slots utilisés : \`${updated.assignedGuilds.length}/${updated.maxServers}\`.`,
-                        ephemeral: true
+                        flags: 64
                     });
                 } catch (e) {
-                    return interaction.reply({ content: `❌ ${e.message}`, ephemeral: true });
+                    return interaction.reply({ content: `❌ ${e.message}`, flags: 64 });
                 }
             }
 
@@ -278,15 +278,15 @@ module.exports = {
                 )
                 .setFooter({ text: 'ShieldGuard v7.0 • Gestion Multi-Serveurs' })
                 .setTimestamp();
-            return interaction.reply({ embeds: [embed], ephemeral: true });
+            return interaction.reply({ embeds: [embed], flags: 64 });
         }
 
         if (sub === 'aimod') {
             if (!subManager.hasFeature(interaction.guildId, 'ai_mod')) {
-                return interaction.reply({ content: '⚡ L\'**Auto-Modération IA Temps Réel** nécessite le plan **Premium** ou **VIP Elite**.', ephemeral: true });
+                return interaction.reply({ content: '⚡ L\'**Auto-Modération IA Temps Réel** nécessite le plan **Premium** ou **VIP Elite**.', flags: 64 });
             }
             if (!isAdmin) {
-                return interaction.reply({ content: '❌ Permission Administrateur requise.', ephemeral: true });
+                return interaction.reply({ content: '❌ Permission Administrateur requise.', flags: 64 });
             }
             const activeOpt = interaction.options.getBoolean('active');
             const sensOpt = interaction.options.getString('sensibilite');
@@ -313,17 +313,17 @@ module.exports = {
                     { name: `📊 Détections Live (${st.blocked} bloqués)`, value: catLines, inline: false }
                 )
                 .setTimestamp();
-            return interaction.reply({ embeds: [embed], ephemeral: true });
+            return interaction.reply({ embeds: [embed], flags: 64 });
         }
 
         if (sub === 'scan') {
             if (!subManager.hasFeature(interaction.guildId, 'global_banlist')) {
-                return interaction.reply({ content: '👑 Le **Scanner Global Banlist Inter-Serveurs** nécessite le plan **VIP Elite**.', ephemeral: true });
+                return interaction.reply({ content: '👑 Le **Scanner Global Banlist Inter-Serveurs** nécessite le plan **VIP Elite**.', flags: 64 });
             }
             if (!isAdmin) {
-                return interaction.reply({ content: '❌ Permission Administrateur requise.', ephemeral: true });
+                return interaction.reply({ content: '❌ Permission Administrateur requise.', flags: 64 });
             }
-            await interaction.deferReply({ ephemeral: true });
+            await interaction.deferReply({ flags: 64 });
             const report = await globalBanlist.scanGuildMembers(interaction.guild);
             const matchTxt = report.bannedMatches.length
                 ? report.bannedMatches.slice(0, 10).map(m => `🚨 **${m.tag}** (\`${m.userId}\`) — \`${m.category}\` (${m.severity.toUpperCase()}) : *${m.reason}*`).join('\n')
@@ -349,10 +349,10 @@ module.exports = {
 
         if (sub === 'branding') {
             if (!subManager.hasFeature(interaction.guildId, 'custom_branding')) {
-                return interaction.reply({ content: '👑 Le **Branding Personnalisé** nécessite le plan **VIP Elite**.', ephemeral: true });
+                return interaction.reply({ content: '👑 Le **Branding Personnalisé** nécessite le plan **VIP Elite**.', flags: 64 });
             }
             if (!isAdmin) {
-                return interaction.reply({ content: '❌ Permission Administrateur requise.', ephemeral: true });
+                return interaction.reply({ content: '❌ Permission Administrateur requise.', flags: 64 });
             }
             const col = interaction.options.getString('couleur');
             const footer = interaction.options.getString('footer');
@@ -362,7 +362,7 @@ module.exports = {
             if (col) {
                 const cleanHex = col.trim().startsWith('#') ? col.trim() : `#${col.trim()}`;
                 if (!/^#[0-9a-fA-F]{6}$/.test(cleanHex)) {
-                    return interaction.reply({ content: '❌ Couleur invalide. Utilisez un code hexadécimal à 6 caractères (ex: `#F5C443`).', ephemeral: true });
+                    return interaction.reply({ content: '❌ Couleur invalide. Utilisez un code hexadécimal à 6 caractères (ex: `#F5C443`).', flags: 64 });
                 }
                 updateConfig(interaction.guildId, 'customBotColor', cleanHex);
                 changes.push(`🎨 Couleur : \`${cleanHex}\``);
@@ -387,17 +387,17 @@ module.exports = {
                 .setDescription(changes.length ? changes.join('\n') : 'Aucun paramètre modifié. Utilisez les options `couleur`, `footer` ou `pseudo`.')
                 .setFooter({ text: cfg.customBotFooter || 'ShieldGuard VIP Elite' })
                 .setTimestamp();
-            return interaction.reply({ embeds: [embed], ephemeral: true });
+            return interaction.reply({ embeds: [embed], flags: 64 });
         }
 
         if (sub === 'backup') {
             if (!subManager.hasFeature(interaction.guildId, 'auto_backup_6h')) {
-                return interaction.reply({ content: '⚡ Les **Backups Cloud Automatiques** nécessitent le plan **Premium** ou **VIP Elite**.', ephemeral: true });
+                return interaction.reply({ content: '⚡ Les **Backups Cloud Automatiques** nécessitent le plan **Premium** ou **VIP Elite**.', flags: 64 });
             }
             if (!isAdmin) {
-                return interaction.reply({ content: '❌ Permission Administrateur requise.', ephemeral: true });
+                return interaction.reply({ content: '❌ Permission Administrateur requise.', flags: 64 });
             }
-            await interaction.deferReply({ ephemeral: true });
+            await interaction.deferReply({ flags: 64 });
             const snap = await backupManager.createBackup(interaction.guild, interaction.user.tag);
             const isVip = subManager.hasFeature(interaction.guildId, 'auto_backup_1h');
             const embed = new EmbedBuilder()
@@ -417,13 +417,13 @@ module.exports = {
             if (!isAdmin) {
                 return interaction.reply({
                     content: isEn ? '❌ Only a server Administrator can activate a license key.' : '❌ Seul un Administrateur du serveur peut activer une clé de licence.',
-                    ephemeral: true
+                    flags: 64
                 });
             }
             const key = interaction.options.getString('key', true);
             const res = subManager.redeemLicenseKey(interaction.guildId, key, interaction.user.tag);
             if (!res.ok) {
-                return interaction.reply({ content: `❌ ${res.error}`, ephemeral: true });
+                return interaction.reply({ content: `❌ ${res.error}`, flags: 64 });
             }
             const embed = new EmbedBuilder()
                 .setColor(res.subscription.tier === 'vip' ? 0xF5C443 : 0x2ECC71)
@@ -437,7 +437,7 @@ module.exports = {
 
         if (sub === 'recap') {
             if (!subManager.hasFeature(interaction.guildId, 'priority_support')) {
-                return interaction.reply({ content: '👑 Cette fonction nécessite le plan **VIP Elite**.', ephemeral: true });
+                return interaction.reply({ content: '👑 Cette fonction nécessite le plan **VIP Elite**.', flags: 64 });
             }
             const title = interaction.options.getString('title', true).slice(0, 120);
             const rawNotes = interaction.options.getString('notes', true);
@@ -464,7 +464,7 @@ module.exports = {
 
             if (targetCh && targetCh.id !== interaction.channelId && targetCh.isTextBased()) {
                 await targetCh.send({ embeds: [embed] }).catch(() => {});
-                return interaction.reply({ content: `✅ Résumé de réunion publié dans <#${targetCh.id}> !`, ephemeral: true });
+                return interaction.reply({ content: `✅ Résumé de réunion publié dans <#${targetCh.id}> !`, flags: 64 });
             }
             return interaction.reply({ embeds: [embed] });
         }
@@ -473,7 +473,7 @@ module.exports = {
         if (!subManager.isBotOwner(interaction.user.id)) {
             return interaction.reply({
                 content: '🔒 Commande strictement réservée au Fondateur ShieldGuard.',
-                ephemeral: true
+                flags: 64
             });
         }
 
@@ -483,7 +483,7 @@ module.exports = {
             const rec = subManager.generateLicenseKey(tier, days, interaction.user.tag);
             return interaction.reply({
                 content: `🔑 **Clé générée (${tier.toUpperCase()})** :\n\`\`\`${rec.key}\`\`\`\n⏳ Durée : **${days === 0 ? 'À vie' : `${days} jours`}**\n💡 Utilisez \`/premium activate key:${rec.key}\` ou le Dashboard Web.`,
-                ephemeral: true
+                flags: 64
             });
         }
 
@@ -496,15 +496,15 @@ module.exports = {
             });
             return interaction.reply({
                 content: `✅ Plan **${next.plan.badge}** attribué à **${interaction.guild.name}** (${days === 0 ? 'À vie' : `${days} jours`}).`,
-                ephemeral: true
+                flags: 64
             });
         }
 
         if (sub === 'revoke') {
             const key = interaction.options.getString('key', true);
             const res = subManager.revokeLicenseKey(key);
-            if (!res.ok) return interaction.reply({ content: `❌ ${res.error}`, ephemeral: true });
-            return interaction.reply({ content: `🗑️ Clé \`${res.key.key}\` révoquée et supprimée définitivement.`, ephemeral: true });
+            if (!res.ok) return interaction.reply({ content: `❌ ${res.error}`, flags: 64 });
+            return interaction.reply({ content: `🗑️ Clé \`${res.key.key}\` révoquée et supprimée définitivement.`, flags: 64 });
         }
     }
 };

@@ -116,7 +116,7 @@ module.exports = {
 
         // 1. SETUP
         if (sub === 'setup') {
-            await interaction.deferReply({ ephemeral: true });
+            await interaction.deferReply({ flags: 64 });
 
             try {
                 let category = interaction.options.getChannel('categorie');
@@ -212,7 +212,7 @@ module.exports = {
                         )
                         .setTimestamp()
                 ],
-                ephemeral: true
+                flags: 64
             });
         }
 
@@ -227,7 +227,7 @@ module.exports = {
                 content: isEn
                     ? `🎛️ Permanent Voice Control Panel deployed in ${targetChannel}!`
                     : `🎛️ Panneau permanent de contrôle vocal envoyé dans ${targetChannel} !`,
-                ephemeral: true
+                flags: 64
             });
         }
 
@@ -240,7 +240,7 @@ module.exports = {
                 content: isEn
                     ? '🔇 Automatic Private Voice system has been disabled.'
                     : '🔇 Le système de salons vocaux privés automatiques a été désactivé.',
-                ephemeral: true
+                flags: 64
             });
         }
 
@@ -263,7 +263,7 @@ module.exports = {
                 .setFooter({ text: 'ShieldGuard TempVoice Core' })
                 .setTimestamp();
 
-            return interaction.reply({ embeds: [embed], ephemeral: true });
+            return interaction.reply({ embeds: [embed], flags: 64 });
         }
     }
 };

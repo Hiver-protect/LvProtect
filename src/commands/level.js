@@ -202,7 +202,7 @@ module.exports = {
 
         if (sub === 'style') {
             if (!isAdmin) {
-                return interaction.reply({ content: isEn ? '❌ Administrator permission required.' : '❌ Permission Administrateur requise.', ephemeral: true });
+                return interaction.reply({ content: isEn ? '❌ Administrator permission required.' : '❌ Permission Administrateur requise.', flags: 64 });
             }
             await interaction.deferReply();
             const theme = interaction.options.getString('theme', true);
@@ -321,7 +321,7 @@ module.exports = {
             if (!top.length) {
                 return interaction.reply({
                     content: isEn ? '📭 No XP activity recorded on this server yet!' : '📭 Aucune activité XP enregistrée sur ce serveur pour le moment !',
-                    ephemeral: true
+                    flags: 64
                 });
             }
 
@@ -343,7 +343,7 @@ module.exports = {
         if (!isAdmin) {
             return interaction.reply({
                 content: isEn ? '❌ Only server Administrators can configure the XP system.' : '❌ Seuls les administrateurs peuvent configurer le système de niveaux.',
-                ephemeral: true
+                flags: 64
             });
         }
 
@@ -362,24 +362,24 @@ module.exports = {
 
                 return interaction.reply({
                     embeds: [styledEmbed(client, { title: isEn ? '🎁 Level Role Rewards' : '🎁 Rôles Récompenses par Niveau', description: text })],
-                    ephemeral: true
+                    flags: 64
                 });
             }
 
             if (!lvl) {
-                return interaction.reply({ content: isEn ? '❌ Please specify a level number.' : '❌ Veuillez spécifier un palier de niveau.', ephemeral: true });
+                return interaction.reply({ content: isEn ? '❌ Please specify a level number.' : '❌ Veuillez spécifier un palier de niveau.', flags: 64 });
             }
 
             if (action === 'add') {
-                if (!role) return interaction.reply({ content: isEn ? '❌ Please specify a role.' : '❌ Veuillez spécifier un rôle.', ephemeral: true });
+                if (!role) return interaction.reply({ content: isEn ? '❌ Please specify a role.' : '❌ Veuillez spécifier un rôle.', flags: 64 });
                 if (role.managed || role.position >= guild.members.me.roles.highest.position) {
-                    return interaction.reply({ content: isEn ? '❌ Role is managed or above my highest role.' : '❌ Ce rôle est géré par une intégration ou au-dessus de mon rôle.', ephemeral: true });
+                    return interaction.reply({ content: isEn ? '❌ Role is managed or above my highest role.' : '❌ Ce rôle est géré par une intégration ou au-dessus de mon rôle.', flags: 64 });
                 }
                 rewards[String(lvl)] = role.id;
                 updateConfig(guild.id, 'levelRewards', rewards);
                 return interaction.reply({
                     content: isEn ? `✅ Members reaching **Level ${lvl}** will automatically receive ${role}!` : `✅ Les membres atteignant le **Niveau ${lvl}** recevront automatiquement ${role} !`,
-                    ephemeral: true
+                    flags: 64
                 });
             }
 
@@ -388,7 +388,7 @@ module.exports = {
                 updateConfig(guild.id, 'levelRewards', rewards);
                 return interaction.reply({
                     content: isEn ? `🗑️ Removed role reward for **Level ${lvl}**.` : `🗑️ Récompense retirée pour le **Niveau ${lvl}**.`,
-                    ephemeral: true
+                    flags: 64
                 });
             }
         }
@@ -401,7 +401,7 @@ module.exports = {
                 content: chan
                     ? (isEn ? `✅ Level-up announcements will be posted in ${chan}.` : `✅ Les annonces de niveau seront envoyées dans ${chan}.`)
                     : (isEn ? '✅ Level-up announcements set back to active chat channels.' : '✅ Les annonces de niveau s\'afficheront dans le salon actif.'),
-                ephemeral: true
+                flags: 64
             });
         }
 
@@ -413,7 +413,7 @@ module.exports = {
                 content: enable
                     ? (isEn ? '🟢 XP & Leveling system **enabled**!' : '🟢 Système d\'XP et de niveaux **activé** !')
                     : (isEn ? '🔴 XP & Leveling system **disabled**.' : '🔴 Système d\'XP et de niveaux **désactivé**.'),
-                ephemeral: true
+                flags: 64
             });
         }
 
@@ -423,7 +423,7 @@ module.exports = {
             levelManager.resetUser(guild.id, target.id);
             return interaction.reply({
                 content: isEn ? `🧹 XP and level reset for **${target.tag}**.` : `🧹 XP et niveau réinitialisés pour **${target.tag}**.`,
-                ephemeral: true
+                flags: 64
             });
         }
 
@@ -445,7 +445,7 @@ module.exports = {
                 content: chan
                     ? (isEn ? `💤 AFK Voice Channel set to ${chan}${discordSyncNote}. Members in this channel won't earn voice XP/coins.` : `💤 Salon vocal AFK défini sur ${chan}${discordSyncNote}. Les membres dans ce salon ne gagneront ni XP ni coins vocaux.`)
                     : (isEn ? `✅ AFK Voice Channel cleared${discordSyncNote}.` : `✅ Salon vocal AFK désactivé${discordSyncNote}.`),
-                ephemeral: true
+                flags: 64
             });
         }
 
@@ -460,7 +460,7 @@ module.exports = {
                 content: enable
                     ? (isEn ? `🎙️ Voice XP **enabled** (\`${effectiveRate} XP/min\`, excluding AFK channel & deafened users)!` : `🎙️ XP Vocal **activé** (\`${effectiveRate} XP/min\`, hors salon AFK et membres sourds) !`)
                     : (isEn ? '🔇 Voice XP **disabled**.' : '🔇 XP Vocal **désactivé**.'),
-                ephemeral: true
+                flags: 64
             });
         }
     }

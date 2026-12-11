@@ -238,7 +238,7 @@ module.exports = {
                             .setDescription(display)
                             .setTimestamp()
                     ],
-                    ephemeral: true
+                    flags: 64
                 });
             }
 
@@ -247,14 +247,14 @@ module.exports = {
                     content: isEn
                         ? '❌ Only the **Server Owner** can add or remove users from the Security Whitelist.'
                         : '❌ Seul le **Propriétaire du serveur** peut ajouter ou retirer des membres de la liste blanche de sécurité.',
-                    ephemeral: true
+                    flags: 64
                 });
             }
 
             if (!target) {
                 return interaction.reply({
                     content: isEn ? '❌ Please specify a member.' : '❌ Veuillez spécifier un membre.',
-                    ephemeral: true
+                    flags: 64
                 });
             }
 
@@ -265,7 +265,7 @@ module.exports = {
                     content: isEn
                         ? `✅ **${target.tag}** has been added to the ServerGuard Whitelist.`
                         : `✅ **${target.tag}** a été ajouté à la liste blanche ServerGuard.`,
-                    ephemeral: true
+                    flags: 64
                 });
             }
 
@@ -276,7 +276,7 @@ module.exports = {
                     content: isEn
                         ? `🗑️ **${target.tag}** has been removed from the ServerGuard Whitelist.`
                         : `🗑️ **${target.tag}** a été retiré de la liste blanche ServerGuard.`,
-                    ephemeral: true
+                    flags: 64
                 });
             }
         }
@@ -317,7 +317,7 @@ module.exports = {
                 .setFooter({ text: 'ShieldGuard ServerGuard Engine', iconURL: client.user.displayAvatarURL() })
                 .setTimestamp();
 
-            return interaction.reply({ embeds: [embed], ephemeral: true });
+            return interaction.reply({ embeds: [embed], flags: 64 });
         }
     }
 };

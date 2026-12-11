@@ -76,7 +76,7 @@ module.exports = {
             if (!top.length) {
                 return interaction.reply({
                     content: isEn ? '📭 No invite activity tracked yet on this server.' : '📭 Aucune invitation enregistrée sur ce serveur pour le moment.',
-                    ephemeral: true
+                    flags: 64
                 });
             }
 
@@ -98,13 +98,13 @@ module.exports = {
 
         if (sub === 'reset') {
             if (!interaction.member.permissions.has(PermissionFlagsBits.Administrator)) {
-                return interaction.reply({ content: isEn ? '❌ Administrator permission required.' : '❌ Permission Administrateur requise.', ephemeral: true });
+                return interaction.reply({ content: isEn ? '❌ Administrator permission required.' : '❌ Permission Administrateur requise.', flags: 64 });
             }
             const target = interaction.options.getUser('membre');
             inviteTracker.resetUserInvites(guild.id, target.id);
             return interaction.reply({
                 content: isEn ? `🧹 Invite stats reset for **${target.tag}**.` : `🧹 Statistiques d'invitations réinitialisées pour **${target.tag}**.`,
-                ephemeral: true
+                flags: 64
             });
         }
     }

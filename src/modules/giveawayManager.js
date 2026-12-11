@@ -173,10 +173,10 @@ async function handleJoinButton(interaction) {
     const isEn = getLanguage(interaction.guildId) === 'en';
 
     if (!gw) {
-        return interaction.reply({ content: isEn ? '❌ Giveaway not found.' : '❌ Giveaway introuvable.', ephemeral: true });
+        return interaction.reply({ content: isEn ? '❌ Giveaway not found.' : '❌ Giveaway introuvable.', flags: 64 });
     }
     if (gw.ended) {
-        return interaction.reply({ content: isEn ? '⏱️ This giveaway has already ended.' : '⏱️ Ce giveaway est déjà terminé.', ephemeral: true });
+        return interaction.reply({ content: isEn ? '⏱️ This giveaway has already ended.' : '⏱️ Ce giveaway est déjà terminé.', flags: 64 });
     }
 
     if (gw.requiredRoleId && !interaction.member.roles.cache.has(gw.requiredRoleId)) {
@@ -184,7 +184,7 @@ async function handleJoinButton(interaction) {
             content: isEn
                 ? `🔒 You must have the <@&${gw.requiredRoleId}> role to enter this giveaway.`
                 : `🔒 Vous devez posséder le rôle <@&${gw.requiredRoleId}> pour participer à ce concours.`,
-            ephemeral: true
+            flags: 64
         });
     }
 
@@ -206,7 +206,7 @@ async function handleJoinButton(interaction) {
         content: alreadyIn
             ? (isEn ? '👋 You left this giveaway.' : '👋 Vous vous êtes retiré de ce concours.')
             : (isEn ? `🎉 You are now entered in **${gw.prize}**! Good luck!` : `🎉 Votre participation pour **${gw.prize}** est validée ! Bonne chance !`),
-        ephemeral: true
+        flags: 64
     });
 }
 

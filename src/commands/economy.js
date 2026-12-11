@@ -208,7 +208,7 @@ module.exports = {
         if (!cfg.enabled && !['config', 'give', 'set'].includes(sub)) {
             return interaction.reply({
                 content: isEn ? '🔴 The economy system is currently disabled on this server.' : '🔴 Le système d\'économie est actuellement désactivé sur ce serveur.',
-                ephemeral: true
+                flags: 64
             });
         }
 
@@ -243,7 +243,7 @@ module.exports = {
                     content: isEn
                         ? `⏳ You already claimed your daily reward! Come back in **${formatDuration(res.remainingMs)}**.`
                         : `⏳ Tu as déjà réclamé ta récompense quotidienne ! Reviens dans **${formatDuration(res.remainingMs)}**.`,
-                    ephemeral: true
+                    flags: 64
                 });
             }
             const embed = styledEmbed(client, {
@@ -265,7 +265,7 @@ module.exports = {
                     content: isEn
                         ? `⏳ You need to rest! You can work again in **${formatDuration(res.remainingMs)}**.`
                         : `⏳ Repose-toi un peu ! Tu pourras retravailler dans **${formatDuration(res.remainingMs)}**.`,
-                    ephemeral: true
+                    flags: 64
                 });
             }
             const embed = styledEmbed(client, {
@@ -284,14 +284,14 @@ module.exports = {
             if (target.bot || target.id === interaction.user.id) {
                 return interaction.reply({
                     content: isEn ? '❌ You cannot transfer currency to yourself or a bot.' : '❌ Impossible de transférer à vous-même ou à un bot.',
-                    ephemeral: true
+                    flags: 64
                 });
             }
             const res = economyManager.transferCoins(guild.id, interaction.user.id, target.id, amount);
             if (!res.ok) {
                 return interaction.reply({
                     content: isEn ? '❌ Insufficient wallet balance for this transfer.' : '❌ Solde insuffisant dans votre portefeuille.',
-                    ephemeral: true
+                    flags: 64
                 });
             }
             return interaction.reply({
@@ -305,7 +305,7 @@ module.exports = {
             const raw = interaction.options.getString('montant').trim().toLowerCase();
             const val = raw === 'all' ? 'all' : parseInt(raw, 10);
             if (val !== 'all' && (!Number.isFinite(val) || val <= 0)) {
-                return interaction.reply({ content: isEn ? '❌ Invalid amount.' : '❌ Montant invalide.', ephemeral: true });
+                return interaction.reply({ content: isEn ? '❌ Invalid amount.' : '❌ Montant invalide.', flags: 64 });
             }
             const res = sub === 'deposit'
                 ? economyManager.deposit(guild.id, interaction.user.id, val)
@@ -313,14 +313,14 @@ module.exports = {
             if (!res.ok) {
                 return interaction.reply({
                     content: isEn ? '❌ Insufficient funds.' : '❌ Fonds insuffisants.',
-                    ephemeral: true
+                    flags: 64
                 });
             }
             return interaction.reply({
                 content: sub === 'deposit'
                     ? (isEn ? `🏦 Deposited **${res.amount.toLocaleString()} ${sym}** into your bank! (Bank: \`${res.wallet.bank.toLocaleString()}\` ${sym})` : `🏦 **${res.amount.toLocaleString()} ${sym}** déposés en banque ! (Banque : \`${res.wallet.bank.toLocaleString()}\` ${sym})`)
                     : (isEn ? `👛 Withdrew **${res.amount.toLocaleString()} ${sym}** from your bank! (Wallet: \`${res.wallet.balance.toLocaleString()}\` ${sym})` : `👛 **${res.amount.toLocaleString()} ${sym}** retirés de la banque ! (Portefeuille : \`${res.wallet.balance.toLocaleString()}\` ${sym})`),
-                ephemeral: true
+                flags: 64
             });
         }
 
@@ -329,7 +329,7 @@ module.exports = {
             if (!top.length) {
                 return interaction.reply({
                     content: isEn ? '📭 No economy activity recorded yet!' : '📭 Aucune activité économique enregistrée pour le moment !',
-                    ephemeral: true
+                    flags: 64
                 });
             }
             const lines = top.map((e, i) => {
@@ -348,7 +348,7 @@ module.exports = {
         if (!isAdmin) {
             return interaction.reply({
                 content: isEn ? '❌ Administrator permission required.' : '❌ Permission Administrateur requise.',
-                ephemeral: true
+                flags: 64
             });
         }
 
@@ -360,7 +360,7 @@ module.exports = {
                 content: isEn
                     ? `✅ Added **+${amount.toLocaleString()} ${sym} ${cur}** to ${target} (New wallet: \`${w.balance.toLocaleString()}\` ${sym}).`
                     : `✅ **+${amount.toLocaleString()} ${sym} ${cur}** ajoutés à ${target} (Nouveau solde : \`${w.balance.toLocaleString()}\` ${sym}).`,
-                ephemeral: true
+                flags: 64
             });
         }
 
@@ -372,7 +372,7 @@ module.exports = {
                 content: isEn
                     ? `✅ Set ${target}'s wallet to **${w.balance.toLocaleString()} ${sym} ${cur}**.`
                     : `✅ Solde de ${target} défini à **${w.balance.toLocaleString()} ${sym} ${cur}**.`,
-                ephemeral: true
+                flags: 64
             });
         }
 
@@ -394,7 +394,7 @@ module.exports = {
                 content: isEn
                     ? `✅ Economy updated: **${next.enabled ? 'ON' : 'OFF'}** • ${next.currencySymbol} **${next.currencyName}** • Daily: \`${next.dailyAmount}\` • Voice: \`${next.voiceCoinsPerMin}/min\`.`
                     : `✅ Économie mise à jour : **${next.enabled ? 'ON' : 'OFF'}** • ${next.currencySymbol} **${next.currencyName}** • Daily : \`${next.dailyAmount}\` • Vocal : \`${next.voiceCoinsPerMin}/min\`.`,
-                ephemeral: true
+                flags: 64
             });
         }
     }

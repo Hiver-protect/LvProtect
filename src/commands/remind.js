@@ -81,7 +81,7 @@ module.exports = {
                     content: isEn
                         ? '❌ Invalid duration! Use formats like `30s`, `15m`, `2h`, `1d`.'
                         : '❌ Durée invalide ! Utilisez un format comme `30s`, `15m`, `2h`, `1j`.',
-                    ephemeral: true
+                    flags: 64
                 });
             }
 
@@ -105,10 +105,10 @@ module.exports = {
                                 `🆔 **ID :** \`${rem.id}\``
                         })
                     ],
-                    ephemeral: true
+                    flags: 64
                 });
             } catch (err) {
-                return interaction.reply({ content: `❌ ${err.message}`, ephemeral: true });
+                return interaction.reply({ content: `❌ ${err.message}`, flags: 64 });
             }
         }
 
@@ -117,14 +117,14 @@ module.exports = {
             if (!list.length) {
                 return interaction.reply({
                     content: isEn ? '📭 You have no active reminders.' : '📭 Vous n\'avez aucun rappel actif.',
-                    ephemeral: true
+                    flags: 64
                 });
             }
 
             const lines = list.map(r => `• **\`${r.id}\`** — <t:${Math.floor(r.remindAt / 1000)}:R>\n  └ ${r.message.slice(0, 120)}`);
             return interaction.reply({
                 embeds: [styledEmbed(client, { title: isEn ? '⏰ Your Active Reminders' : '⏰ Vos Rappels Actifs', description: lines.join('\n\n') })],
-                ephemeral: true
+                flags: 64
             });
         }
 
@@ -135,7 +135,7 @@ module.exports = {
                 content: ok
                     ? (isEn ? `🗑️ Reminder \`${id}\` cancelled.` : `🗑️ Rappel \`${id}\` annulé.`)
                     : (isEn ? `❌ Reminder \`${id}\` not found.` : `❌ Rappel \`${id}\` introuvable.`),
-                ephemeral: true
+                flags: 64
             });
         }
     }

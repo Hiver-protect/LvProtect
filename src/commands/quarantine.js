@@ -75,9 +75,9 @@ module.exports = {
 
         if (sub === 'setup') {
             if (!interaction.member.permissions.has(PermissionFlagsBits.Administrator)) {
-                return interaction.reply({ content: isEn ? '❌ Administrator permission required.' : '❌ Permission Administrateur requise.', ephemeral: true });
+                return interaction.reply({ content: isEn ? '❌ Administrator permission required.' : '❌ Permission Administrateur requise.', flags: 64 });
             }
-            await interaction.deferReply({ ephemeral: true });
+            await interaction.deferReply({ flags: 64 });
             try {
                 const res = await quarantineManager.setupQuarantine(guild, client);
                 return interaction.editReply({
@@ -101,12 +101,12 @@ module.exports = {
             const reason = interaction.options.getString('raison') || (isEn ? 'Suspicious activity / Staff review' : 'Activité suspecte / Vérification staff');
             const member = await guild.members.fetch(targetUser.id).catch(() => null);
 
-            if (!member) return interaction.reply({ content: isEn ? '❌ Member not found.' : '❌ Membre introuvable.', ephemeral: true });
+            if (!member) return interaction.reply({ content: isEn ? '❌ Member not found.' : '❌ Membre introuvable.', flags: 64 });
             if (member.id === guild.ownerId || (interaction.user.id !== guild.ownerId && member.roles.highest.position >= interaction.member.roles.highest.position)) {
-                return interaction.reply({ content: isEn ? '❌ Cannot quarantine a member with an equal or higher role.' : '❌ Impossible d\'isoler un membre ayant un rôle supérieur ou égal au vôtre.', ephemeral: true });
+                return interaction.reply({ content: isEn ? '❌ Cannot quarantine a member with an equal or higher role.' : '❌ Impossible d\'isoler un membre ayant un rôle supérieur ou égal au vôtre.', flags: 64 });
             }
 
-            await interaction.deferReply({ ephemeral: true });
+            await interaction.deferReply({ flags: 64 });
             try {
                 const res = await quarantineManager.quarantineMember(guild, member, interaction.user.tag, reason);
                 await interaction.editReply({
@@ -134,9 +134,9 @@ module.exports = {
         if (sub === 'release') {
             const targetUser = interaction.options.getUser('membre');
             const member = await guild.members.fetch(targetUser.id).catch(() => null);
-            if (!member) return interaction.reply({ content: isEn ? '❌ Member not found.' : '❌ Membre introuvable.', ephemeral: true });
+            if (!member) return interaction.reply({ content: isEn ? '❌ Member not found.' : '❌ Membre introuvable.', flags: 64 });
 
-            await interaction.deferReply({ ephemeral: true });
+            await interaction.deferReply({ flags: 64 });
             const res = await quarantineManager.releaseMember(guild, member, interaction.user.tag);
 
             await interaction.editReply({
@@ -161,12 +161,12 @@ module.exports = {
         if (sub === 'list') {
             const list = quarantineManager.listQuarantined(guild.id);
             if (!list.length) {
-                return interaction.reply({ content: isEn ? '✅ No members are currently quarantined.' : '✅ Aucun membre n\'est actuellement en quarantaine.', ephemeral: true });
+                return interaction.reply({ content: isEn ? '✅ No members are currently quarantined.' : '✅ Aucun membre n\'est actuellement en quarantaine.', flags: 64 });
             }
             const lines = list.map(q => `• <@${q.userId}> (\`${q.userTag}\`) — <t:${Math.floor(q.since / 1000)}:R>\n  └ 📝 ${q.reason}`);
             return interaction.reply({
                 embeds: [styledEmbed(client, { color: COLORS.WARNING, title: isEn ? `🔒 Quarantined Members (${list.length})` : `🔒 Membres en Quarantaine (${list.length})`, description: lines.join('\n\n').slice(0, 3900) })],
-                ephemeral: true
+                flags: 64
             });
         }
     }

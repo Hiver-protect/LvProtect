@@ -246,11 +246,11 @@ async function handleButton(interaction, client) {
                 if (clearBefore) {
                     await interaction.user.send({ content: reportText }).catch(() => {});
                 }
-                return await interaction.followUp({ content: reportText, ephemeral: true }).catch(() => {});
+                return await interaction.followUp({ content: reportText, flags: 64 }).catch(() => {});
             } catch (bErr) {
                 return await interaction.followUp({
                     content: isEn ? `❌ Restore failed: ${bErr.message}` : `❌ Échec de la restauration : ${bErr.message}`,
-                    ephemeral: true
+                    flags: 64
                 }).catch(() => {});
             }
         }
@@ -324,7 +324,7 @@ async function handleButton(interaction, client) {
                     content: isEn
                         ? "🛡️ **Full Shield 100%** successfully activated across all defense pillars!"
                         : "🛡️ **Bouclier Full Shield 100%** activé avec succès sur l'ensemble des piliers de défense !",
-                    ephemeral: true
+                    flags: 64
                 }).catch(() => {});
             }
         }
@@ -427,9 +427,9 @@ async function handleModal(interaction, client) {
 // =========================
 function safeReply(interaction, content) {
     if (interaction.replied || interaction.deferred) {
-        return interaction.followUp({ content, ephemeral: true }).catch(() => {});
+        return interaction.followUp({ content, flags: 64 }).catch(() => {});
     }
-    return interaction.reply({ content, ephemeral: true }).catch(() => {});
+    return interaction.reply({ content, flags: 64 }).catch(() => {});
 }
 
 // =========================

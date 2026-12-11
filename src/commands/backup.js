@@ -129,7 +129,7 @@ module.exports = {
 
         // 1. CREATE
         if (sub === 'create') {
-            await interaction.deferReply({ ephemeral: true });
+            await interaction.deferReply({ flags: 64 });
             const customName = interaction.options.getString('nom');
 
             try {
@@ -179,7 +179,7 @@ module.exports = {
                     content: isEn
                         ? '📭 No backups saved yet for this server. Use `/backup create` to create one!'
                         : '📭 Aucune sauvegarde enregistrée pour ce serveur. Utilisez `/backup create` pour en créer une !',
-                    ephemeral: true
+                    flags: 64
                 });
             }
 
@@ -195,7 +195,7 @@ module.exports = {
                 .setFooter({ text: isEn ? 'Use /backup info or /backup load' : 'Utilisez /backup info ou /backup load' })
                 .setTimestamp();
 
-            return interaction.reply({ embeds: [embed], ephemeral: true });
+            return interaction.reply({ embeds: [embed], flags: 64 });
         }
 
         // 3. INFO
@@ -205,7 +205,7 @@ module.exports = {
             if (!snap) {
                 return interaction.reply({
                     content: isEn ? `❌ Backup \`${id}\` not found.` : `❌ Sauvegarde \`${id}\` introuvable.`,
-                    ephemeral: true
+                    flags: 64
                 });
             }
 
@@ -224,7 +224,7 @@ module.exports = {
                 .setFooter({ text: 'ShieldGuard v7.0 • Backup Engine' })
                 .setTimestamp();
 
-            return interaction.reply({ embeds: [embed], ephemeral: true });
+            return interaction.reply({ embeds: [embed], flags: 64 });
         }
 
         // 4. LOAD (Avec confirmation bouton)
@@ -236,7 +236,7 @@ module.exports = {
             if (!snap) {
                 return interaction.reply({
                     content: isEn ? `❌ Backup \`${id}\` not found.` : `❌ Sauvegarde \`${id}\` introuvable.`,
-                    ephemeral: true
+                    flags: 64
                 });
             }
 
@@ -245,7 +245,7 @@ module.exports = {
                     content: isEn
                         ? '❌ Only the **Server Owner** can run a destructive backup restore (`vider_avant: true`).'
                         : '❌ Seul le **Propriétaire du serveur** peut lancer une restauration avec suppression préalable (`vider_avant: true`).',
-                    ephemeral: true
+                    flags: 64
                 });
             }
 
@@ -276,7 +276,7 @@ module.exports = {
                     .setStyle(ButtonStyle.Secondary)
             );
 
-            return interaction.reply({ embeds: [warnEmbed], components: [row], ephemeral: true });
+            return interaction.reply({ embeds: [warnEmbed], components: [row], flags: 64 });
         }
 
         // 5. DELETE
@@ -286,12 +286,12 @@ module.exports = {
             if (!ok) {
                 return interaction.reply({
                     content: isEn ? `❌ Backup \`${id}\` not found.` : `❌ Sauvegarde \`${id}\` introuvable.`,
-                    ephemeral: true
+                    flags: 64
                 });
             }
             return interaction.reply({
                 content: isEn ? `🗑️ Backup \`${id}\` permanently deleted.` : `🗑️ Sauvegarde \`${id}\` supprimée définitivement.`,
-                ephemeral: true
+                flags: 64
             });
         }
     }

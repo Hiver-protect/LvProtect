@@ -123,7 +123,7 @@ module.exports = {
                     content: isEn
                         ? '🛒 The server shop is empty. Admins can add items via `/shop add` or the Web Dashboard!'
                         : '🛒 La boutique est vide. Les admins peuvent ajouter des rôles/articles via `/shop add` ou le Dashboard Web !',
-                    ephemeral: true
+                    flags: 64
                 });
             }
             const lines = shop.map((item, idx) => {
@@ -144,7 +144,7 @@ module.exports = {
             if (!cfg.enabled) {
                 return interaction.reply({
                     content: isEn ? '🔴 Economy is currently disabled.' : '🔴 L\'économie est désactivée.',
-                    ephemeral: true
+                    flags: 64
                 });
             }
             const query = interaction.options.getString('article');
@@ -161,7 +161,7 @@ module.exports = {
                     role_hierarchy: isEn ? '❌ My role is not high enough to assign this role.' : '❌ Mon rôle n\'est pas assez haut pour attribuer ce rôle.',
                     role_missing: isEn ? '❌ Linked role no longer exists.' : '❌ Le rôle lié n\'existe plus.'
                 };
-                return interaction.reply({ content: map[res.error] || '❌ Erreur lors de l\'achat.', ephemeral: true });
+                return interaction.reply({ content: map[res.error] || '❌ Erreur lors de l\'achat.', flags: 64 });
             }
             const embed = styledEmbed(client, {
                 color: COLORS.SUCCESS,
@@ -177,7 +177,7 @@ module.exports = {
         if (!isAdmin) {
             return interaction.reply({
                 content: isEn ? '❌ Administrator permission required.' : '❌ Permission Administrateur requise.',
-                ephemeral: true
+                flags: 64
             });
         }
 
@@ -187,13 +187,13 @@ module.exports = {
                 if (role.managed || role.permissions.any(DANGEROUS_PERMISSIONS)) {
                     return interaction.reply({
                         content: isEn ? '🛡️ Blocked: cannot sell a role with dangerous/admin permissions.' : '🛡️ Bloqué : impossible de vendre un rôle avec des permissions dangereuses/admin.',
-                        ephemeral: true
+                        flags: 64
                     });
                 }
                 if (role.position >= guild.members.me.roles.highest.position) {
                     return interaction.reply({
                         content: isEn ? '❌ This role is higher than my highest role.' : '❌ Ce rôle est au-dessus de mon rôle le plus élevé.',
-                        ephemeral: true
+                        flags: 64
                     });
                 }
             }
@@ -205,12 +205,12 @@ module.exports = {
                 emoji: interaction.options.getString('emoji') || '🎁',
                 stock: interaction.options.getInteger('stock') ?? -1
             });
-            if (!res.ok) return interaction.reply({ content: `❌ ${res.error}`, ephemeral: true });
+            if (!res.ok) return interaction.reply({ content: `❌ ${res.error}`, flags: 64 });
             return interaction.reply({
                 content: isEn
                     ? `✅ Added **${res.item.emoji} ${res.item.name}** (\`${res.item.price.toLocaleString()}\` ${sym}) to the shop!`
                     : `✅ **${res.item.emoji} ${res.item.name}** (\`${res.item.price.toLocaleString()}\` ${sym}) ajouté à la boutique !`,
-                ephemeral: true
+                flags: 64
             });
         }
 
@@ -218,11 +218,11 @@ module.exports = {
             const query = interaction.options.getString('article');
             const res = economyManager.removeShopItem(guild.id, query);
             if (!res.ok) {
-                return interaction.reply({ content: isEn ? '❌ Item not found.' : '❌ Article introuvable.', ephemeral: true });
+                return interaction.reply({ content: isEn ? '❌ Item not found.' : '❌ Article introuvable.', flags: 64 });
             }
             return interaction.reply({
                 content: isEn ? `🗑️ Removed **${query}** from the shop.` : `🗑️ **${query}** supprimé de la boutique.`,
-                ephemeral: true
+                flags: 64
             });
         }
     }

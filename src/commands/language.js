@@ -104,7 +104,7 @@ module.exports = {
                 content: isFr 
                     ? "✅ **Langue définie sur Français !** Tous les menus et systèmes s'affichent désormais en français."
                     : "✅ **Language set to English!** All panels, alerts, and commands will now display in English.",
-                ephemeral: true
+                flags: 64
             });
         }
 
@@ -115,7 +115,7 @@ module.exports = {
         return await interaction.reply({
             embeds: [embed],
             components: [row],
-            ephemeral: true
+            flags: 64
         });
     },
 

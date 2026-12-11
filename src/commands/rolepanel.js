@@ -95,13 +95,13 @@ module.exports = {
             if (r.id === guild.id || r.managed) {
                 return interaction.reply({
                     content: isEn ? `❌ Role ${r} cannot be self-assigned.` : `❌ Le rôle ${r} ne peut pas être auto-attribué.`,
-                    ephemeral: true
+                    flags: 64
                 });
             }
             if (r.position >= me.roles.highest.position) {
                 return interaction.reply({
                     content: isEn ? `❌ Role ${r} is above my highest role.` : `❌ Le rôle ${r} est au-dessus de mon rôle le plus élevé.`,
-                    ephemeral: true
+                    flags: 64
                 });
             }
             const DANGEROUS_PERMISSIONS = [
@@ -121,7 +121,7 @@ module.exports = {
                     content: isEn
                         ? `🚨 Security block: Role ${r} has dangerous staff permissions and cannot be put on a public self-role panel!`
                         : `🚨 Blocage sécurité : Le rôle ${r} possède des permissions administratives dangereuses et ne peut pas être placé sur un panneau public !`,
-                    ephemeral: true
+                    flags: 64
                 });
             }
             roles.push(r);
@@ -158,7 +158,7 @@ module.exports = {
             content: isEn
                 ? `✅ Interactive role panel deployed in ${targetChannel} (${roles.length} role(s))!`
                 : `✅ Panneau de rôles interactif déployé dans ${targetChannel} (${roles.length} rôle(s)) !`,
-            ephemeral: true
+            flags: 64
         });
     }
 };

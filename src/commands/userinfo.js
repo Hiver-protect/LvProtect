@@ -71,6 +71,6 @@ module.exports = {
                 { name: isEn ? '🏷️ Roles' : '🏷️ Rôles', value: roles || (isEn ? '*None*' : '*Aucun*'), inline: false }
             );
 
-        return interaction.reply({ embeds: [embed], ephemeral: true });
+        return interaction.reply({ embeds: [embed], flags: 64 });
     }
 };

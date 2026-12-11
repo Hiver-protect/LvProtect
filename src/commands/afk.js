@@ -94,7 +94,7 @@ module.exports = {
                         : `Vous êtes désormais marqué comme **AFK**.\n📝 **Raison :** ${reason}\n\n*Votre statut se retirera automatiquement dès votre prochain message.*`
                 })
             ],
-            ephemeral: true
+            flags: 64
         });
     },
 

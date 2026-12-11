@@ -29,7 +29,7 @@ module.exports = {
     async execute(interaction) {
         const isEn = getLanguage(interaction.guildId) === 'en';
         const member = await interaction.guild.members.fetch(interaction.options.getUser('user', true).id).catch(() => null);
-        if (!member) return interaction.reply({ content: isEn ? '❌ Member not found.' : '❌ Membre introuvable.', ephemeral: true });
+        if (!member) return interaction.reply({ content: isEn ? '❌ Member not found.' : '❌ Membre introuvable.', flags: 64 });
         const nick = interaction.options.getString('nickname') || null;
         try {
             await member.setNickname(nick, `ShieldGuard /nick (${interaction.user.tag})`);
@@ -37,10 +37,10 @@ module.exports = {
                 content: nick
                     ? (isEn ? `✅ Renamed **${member.user.username}** to **${nick}**.` : `✅ **${member.user.username}** renommé en **${nick}**.`)
                     : (isEn ? `✅ Reset nickname for **${member.user.username}**.` : `✅ Pseudo réinitialisé pour **${member.user.username}**.`),
-                ephemeral: true
+                flags: 64
             });
         } catch (err) {
-            await interaction.reply({ content: `❌ ${err.message}`, ephemeral: true });
+            await interaction.reply({ content: `❌ ${err.message}`, flags: 64 });
         }
     }
 };

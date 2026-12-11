@@ -105,7 +105,7 @@ module.exports = {
                     content: isEn 
                         ? `❌ The role ${role} is higher than or equal to my highest role.` 
                         : `❌ Le rôle ${role} est supérieur ou égal à mon rôle le plus élevé.`, 
-                    ephemeral: true 
+                    flags: 64 
                 });
             }
             if (role.managed) {
@@ -113,7 +113,7 @@ module.exports = {
                     content: isEn 
                         ? `❌ The role ${role} is managed by an integration and cannot be assigned automatically.` 
                         : `❌ Le rôle ${role} est géré par une intégration externe et ne peut pas être attribué automatiquement.`, 
-                    ephemeral: true 
+                    flags: 64 
                 });
             }
             const DANGEROUS_PERMISSIONS = [
@@ -133,7 +133,7 @@ module.exports = {
                     content: isEn
                         ? `🚨 Security block: ${role} has dangerous staff permissions and cannot be used as an auto-role!`
                         : `🚨 Blocage sécurité : ${role} possède des permissions dangereuses et ne peut pas être utilisé en auto-rôle !`,
-                    ephemeral: true
+                    flags: 64
                 });
             }
 
@@ -156,7 +156,7 @@ module.exports = {
                     content: isEn 
                         ? `⚠️ The role ${role} is already configured as an auto-role for this target.` 
                         : `⚠️ Le rôle ${role} est déjà configuré comme autorole pour cette cible.`, 
-                    ephemeral: true 
+                    flags: 64 
                 });
             }
 
@@ -204,7 +204,7 @@ module.exports = {
                     content: isEn 
                         ? `⚠️ The role ${role} is not registered in the auto-roles list.` 
                         : `⚠️ Le rôle ${role} ne fait pas partie des rôles automatiques.`, 
-                    ephemeral: true 
+                    flags: 64 
                 });
             }
 

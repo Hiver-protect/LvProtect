@@ -275,7 +275,7 @@ module.exports = {
                 .setFooter({ text: 'ShieldGuard Core Security', iconURL: client.user.displayAvatarURL() })
                 .setTimestamp();
 
-            return interaction.reply({ embeds: [statusEmbed], ephemeral: true });
+            return interaction.reply({ embeds: [statusEmbed], flags: 64 });
         }
     }
 };

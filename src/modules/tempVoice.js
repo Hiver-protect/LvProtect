@@ -347,7 +347,7 @@ async function handleButton(interaction) {
             content: isEn
                 ? '❌ You must be connected to your **private voice room** first! Join the **➕ Hub** channel to create one automatically.'
                 : '❌ Vous devez d\'abord être connecté dans votre **salon vocal privé** ! Rejoignez le salon **➕ Créer un Vocal** pour en créer un automatiquement.',
-            ephemeral: true
+            flags: 64
         });
     }
 
@@ -358,12 +358,12 @@ async function handleButton(interaction) {
     // Claim spécial : autorisé si le propriétaire n'est plus dans le salon
     if (id === 'vc_claim') {
         if (meta.ownerId === interaction.user.id) {
-            return interaction.reply({ content: isEn ? '👑 You already own this voice room!' : '👑 Vous êtes déjà le propriétaire de ce salon !', ephemeral: true });
+            return interaction.reply({ content: isEn ? '👑 You already own this voice room!' : '👑 Vous êtes déjà le propriétaire de ce salon !', flags: 64 });
         }
         if (channel.members.has(meta.ownerId)) {
             return interaction.reply({
                 content: isEn ? `❌ The owner (<@${meta.ownerId}>) is still inside the room.` : `❌ Le propriétaire (<@${meta.ownerId}>) est toujours présent dans le salon.`,
-                ephemeral: true
+                flags: 64
             });
         }
         store[channel.id].ownerId = interaction.user.id;
@@ -378,7 +378,7 @@ async function handleButton(interaction) {
         }
         return interaction.reply({
             content: isEn ? '👑 You are now the owner of this private voice room!' : '👑 Vous êtes désormais le propriétaire de ce salon vocal privé !',
-            ephemeral: true
+            flags: 64
         });
     }
 
@@ -386,25 +386,25 @@ async function handleButton(interaction) {
     if (meta.ownerId !== interaction.user.id && !isAdmin) {
         return interaction.reply({
             content: isEn ? `❌ Only the room owner (<@${meta.ownerId}>) can control this room.` : `❌ Seul le propriétaire du salon (<@${meta.ownerId}>) peut utiliser ces contrôles.`,
-            ephemeral: true
+            flags: 64
         });
     }
 
     if (id === 'vc_lock') {
         await channel.permissionOverwrites.edit(interaction.guild.roles.everyone, { Connect: false });
-        return interaction.reply({ content: isEn ? '🔒 Voice room **locked**! Only permitted users can join.' : '🔒 Salon vocal **verrouillé** ! Seuls les membres autorisés peuvent rejoindre.', ephemeral: true });
+        return interaction.reply({ content: isEn ? '🔒 Voice room **locked**! Only permitted users can join.' : '🔒 Salon vocal **verrouillé** ! Seuls les membres autorisés peuvent rejoindre.', flags: 64 });
     }
     if (id === 'vc_unlock') {
         await channel.permissionOverwrites.edit(interaction.guild.roles.everyone, { Connect: true });
-        return interaction.reply({ content: isEn ? '🔓 Voice room **unlocked**! Everyone can join.' : '🔓 Salon vocal **ouvert** ! Tout le monde peut rejoindre.', ephemeral: true });
+        return interaction.reply({ content: isEn ? '🔓 Voice room **unlocked**! Everyone can join.' : '🔓 Salon vocal **ouvert** ! Tout le monde peut rejoindre.', flags: 64 });
     }
     if (id === 'vc_hide') {
         await channel.permissionOverwrites.edit(interaction.guild.roles.everyone, { ViewChannel: false });
-        return interaction.reply({ content: isEn ? '👻 Voice room **hidden** from everyone else.' : '👻 Salon vocal **caché** aux autres membres.', ephemeral: true });
+        return interaction.reply({ content: isEn ? '👻 Voice room **hidden** from everyone else.' : '👻 Salon vocal **caché** aux autres membres.', flags: 64 });
     }
     if (id === 'vc_show') {
         await channel.permissionOverwrites.edit(interaction.guild.roles.everyone, { ViewChannel: true });
-        return interaction.reply({ content: isEn ? '👁️ Voice room is now **visible** again.' : '👁️ Le salon vocal est de nouveau **visible**.', ephemeral: true });
+        return interaction.reply({ content: isEn ? '👁️ Voice room is now **visible** again.' : '👁️ Le salon vocal est de nouveau **visible**.', flags: 64 });
     }
 
     if (id === 'vc_rename') {
@@ -448,7 +448,7 @@ async function handleButton(interaction) {
         return interaction.reply({
             content: isEn ? 'Select a member to grant access to your private voice room:' : 'Sélectionnez le membre à autoriser dans votre salon vocal privé :',
             components: [row],
-            ephemeral: true
+            flags: 64
         });
     }
 
@@ -461,7 +461,7 @@ async function handleButton(interaction) {
         return interaction.reply({
             content: isEn ? 'Select a member to disconnect and block from your voice room:' : 'Sélectionnez le membre à déconnecter et bloquer de votre salon :',
             components: [row],
-            ephemeral: true
+            flags: 64
         });
     }
 
@@ -474,7 +474,7 @@ async function handleButton(interaction) {
         return interaction.reply({
             content: isEn ? 'Select a member to transfer ownership of this voice room to:' : 'Sélectionnez le membre auquel transférer la propriété de ce salon :',
             components: [row],
-            ephemeral: true
+            flags: 64
         });
     }
 }
@@ -491,18 +491,18 @@ async function handleModal(interaction) {
         const channelId = id.replace('vc_modal_rename_', '');
         const meta = store[channelId];
         const channel = interaction.guild.channels.cache.get(channelId);
-        if (!meta || !channel) return interaction.reply({ content: isEn ? '❌ Voice room not found.' : '❌ Salon introuvable.', ephemeral: true });
+        if (!meta || !channel) return interaction.reply({ content: isEn ? '❌ Voice room not found.' : '❌ Salon introuvable.', flags: 64 });
         if (meta.ownerId !== interaction.user.id && !interaction.member.permissions.has(PermissionsBitField.Flags.Administrator)) {
-            return interaction.reply({ content: isEn ? '❌ Unauthorized action.' : '❌ Action non autorisée.', ephemeral: true });
+            return interaction.reply({ content: isEn ? '❌ Unauthorized action.' : '❌ Action non autorisée.', flags: 64 });
         }
 
         const newName = interaction.fields.getTextInputValue('vc_new_name').trim().slice(0, 60);
-        if (!newName) return interaction.reply({ content: isEn ? '❌ Invalid room name.' : '❌ Nom invalide.', ephemeral: true });
+        if (!newName) return interaction.reply({ content: isEn ? '❌ Invalid room name.' : '❌ Nom invalide.', flags: 64 });
 
         await channel.setName(newName).catch(() => {});
         return interaction.reply({
             content: isEn ? `✏️ Voice room renamed to **\`${newName}\`**!` : `✏️ Salon vocal renommé en **\`${newName}\`** !`,
-            ephemeral: true
+            flags: 64
         });
     }
 
@@ -510,16 +510,16 @@ async function handleModal(interaction) {
         const channelId = id.replace('vc_modal_limit_', '');
         const meta = store[channelId];
         const channel = interaction.guild.channels.cache.get(channelId);
-        if (!meta || !channel) return interaction.reply({ content: isEn ? '❌ Voice room not found.' : '❌ Salon introuvable.', ephemeral: true });
+        if (!meta || !channel) return interaction.reply({ content: isEn ? '❌ Voice room not found.' : '❌ Salon introuvable.', flags: 64 });
         if (meta.ownerId !== interaction.user.id && !interaction.member.permissions.has(PermissionsBitField.Flags.Administrator)) {
-            return interaction.reply({ content: isEn ? '❌ Unauthorized action.' : '❌ Action non autorisée.', ephemeral: true });
+            return interaction.reply({ content: isEn ? '❌ Unauthorized action.' : '❌ Action non autorisée.', flags: 64 });
         }
 
         const limit = parseInt(interaction.fields.getTextInputValue('vc_new_limit').trim(), 10);
         if (isNaN(limit) || limit < 0 || limit > 99) {
             return interaction.reply({
                 content: isEn ? '❌ Please enter a valid number between `0` and `99`.' : '❌ Veuillez entrer un nombre valide entre `0` et `99`.',
-                ephemeral: true
+                flags: 64
             });
         }
 
@@ -528,7 +528,7 @@ async function handleModal(interaction) {
             content: limit === 0
                 ? (isEn ? '👥 User limit removed (**Unlimited**).' : '👥 Limite supprimée (**Illimité**).')
                 : (isEn ? `👥 User limit set to **${limit}** member(s).` : `👥 Limite définie à **${limit}** membre(s).`),
-            ephemeral: true
+            flags: 64
         });
     }
 }

@@ -90,6 +90,6 @@ module.exports = {
                 .setURL(SUPPORT_URL)
         );
 
-        return interaction.reply({ embeds: [embed], components: [row], ephemeral: true });
+        return interaction.reply({ embeds: [embed], components: [row], flags: 64 });
     }
 };

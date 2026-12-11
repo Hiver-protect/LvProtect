@@ -26,7 +26,7 @@ module.exports = {
         if (!bannerUrl) {
             return interaction.reply({
                 content: isEn ? `❌ **${fetched.username}** does not have a profile banner.` : `❌ **${fetched.username}** n'a pas de bannière de profil.`,
-                ephemeral: true
+                flags: 64
             });
         }
         const embed = new EmbedBuilder()

@@ -162,7 +162,7 @@ module.exports = {
                             .setDescription(text)
                             .setTimestamp()
                     ],
-                    ephemeral: true
+                    flags: 64
                 });
             }
 
@@ -170,26 +170,26 @@ module.exports = {
                 updateConfig(guild.id, 'badWords', []);
                 return interaction.reply({
                     content: isEn ? '🧹 All banned words have been cleared.' : '🧹 La liste des mots interdits a été vidée.',
-                    ephemeral: true
+                    flags: 64
                 });
             }
 
             if (!word || word.length < 2) {
                 return interaction.reply({
                     content: isEn ? '❌ Please specify a word (at least 2 characters).' : '❌ Veuillez indiquer un mot d\'au moins 2 caractères.',
-                    ephemeral: true
+                    flags: 64
                 });
             }
 
             if (action === 'add') {
                 if (list.length >= 100) {
-                    return interaction.reply({ content: isEn ? '❌ Limit of 100 banned words reached.' : '❌ Limite de 100 mots interdits atteinte.', ephemeral: true });
+                    return interaction.reply({ content: isEn ? '❌ Limit of 100 banned words reached.' : '❌ Limite de 100 mots interdits atteinte.', flags: 64 });
                 }
                 if (!list.includes(word)) list.push(word);
                 updateConfig(guild.id, 'badWords', list);
                 return interaction.reply({
                     content: isEn ? `✅ Word **\`${word}\`** added to the Auto-Mod filter.` : `✅ Le mot **\`${word}\`** a été ajouté au filtre Auto-Mod.`,
-                    ephemeral: true
+                    flags: 64
                 });
             }
 
@@ -198,7 +198,7 @@ module.exports = {
                 updateConfig(guild.id, 'badWords', list);
                 return interaction.reply({
                     content: isEn ? `🗑️ Word **\`${word}\`** removed from the Auto-Mod filter.` : `🗑️ Le mot **\`${word}\`** a été retiré du filtre Auto-Mod.`,
-                    ephemeral: true
+                    flags: 64
                 });
             }
         }
@@ -219,7 +219,7 @@ module.exports = {
                 content: enable
                     ? (isEn ? `✅ ${channel} is now exempted from Auto-Mod filters.` : `✅ ${channel} est désormais exempté des filtres Auto-Mod.`)
                     : (isEn ? `🔒 Auto-Mod bypass removed for ${channel}.` : `🔒 Exception Auto-Mod retirée pour ${channel}.`),
-                ephemeral: true
+                flags: 64
             });
         }
 
@@ -239,7 +239,7 @@ module.exports = {
                 content: enable
                     ? (isEn ? `✅ Role ${role} is now exempted from Auto-Mod filters.` : `✅ Le rôle ${role} est désormais exempté des filtres Auto-Mod.`)
                     : (isEn ? `🔒 Auto-Mod bypass removed for role ${role}.` : `🔒 Exception Auto-Mod retirée pour le rôle ${role}.`),
-                ephemeral: true
+                flags: 64
             });
         }
 
@@ -255,7 +255,7 @@ module.exports = {
                     : (isEn
                         ? `🛡️ Minimum account age set to **${days} day(s)** (Action: \`${action}\`).`
                         : `🛡️ Âge minimum du compte défini à **${days} jour(s)** (Sanction : \`${action}\`).`),
-                ephemeral: true
+                flags: 64
             });
         }
 
@@ -278,7 +278,7 @@ module.exports = {
                 .setFooter({ text: 'ShieldGuard v7.0 Auto-Mod Engine', iconURL: client.user.displayAvatarURL() })
                 .setTimestamp();
 
-            return interaction.reply({ embeds: [embed], ephemeral: true });
+            return interaction.reply({ embeds: [embed], flags: 64 });
         }
     }
 };

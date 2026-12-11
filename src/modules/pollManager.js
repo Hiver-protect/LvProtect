@@ -132,10 +132,10 @@ async function handleVoteButton(interaction) {
     const isEn = getLanguage(interaction.guildId) === 'en';
 
     if (!poll) {
-        return interaction.reply({ content: isEn ? '❌ Poll not found.' : '❌ Sondage introuvable.', ephemeral: true });
+        return interaction.reply({ content: isEn ? '❌ Poll not found.' : '❌ Sondage introuvable.', flags: 64 });
     }
     if (poll.ended) {
-        return interaction.reply({ content: isEn ? '🔒 This poll is closed.' : '🔒 Ce sondage est clôturé.', ephemeral: true });
+        return interaction.reply({ content: isEn ? '🔒 This poll is closed.' : '🔒 Ce sondage est clôturé.', flags: 64 });
     }
     if (isNaN(optIdx) || optIdx < 0 || optIdx >= poll.options.length) return;
 
@@ -157,7 +157,7 @@ async function handleVoteButton(interaction) {
         components: [buildPollRow(poll)]
     }).catch(() => {});
 
-    return interaction.reply({ content: feedback, ephemeral: true });
+    return interaction.reply({ content: feedback, flags: 64 });
 }
 
 async function endPoll(client, pollId) {

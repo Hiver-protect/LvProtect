@@ -55,7 +55,7 @@ module.exports = {
                 content: isEn
                     ? "❌ I don't have the `Manage Roles` permission."
                     : "❌ Je n'ai pas la permission `Gérer les rôles` (`Manage Roles`).",
-                ephemeral: true
+                flags: 64
             });
         }
 
@@ -65,7 +65,7 @@ module.exports = {
                 content: isEn
                     ? `❌ The role ${role} is higher than or equal to my highest role. Please place my bot role above it in Server Settings.`
                     : `❌ Le rôle ${role} est supérieur ou égal à mon rôle le plus élevé. Placez mon rôle au-dessus dans les paramètres du serveur.`,
-                ephemeral: true
+                flags: 64
             });
         }
 
@@ -75,7 +75,7 @@ module.exports = {
                 content: isEn
                     ? `❌ You cannot assign a role higher than or equal to your highest role (${role}).`
                     : `❌ Vous ne pouvez pas attribuer un rôle supérieur ou égal au vôtre (${role}).`,
-                ephemeral: true
+                flags: 64
             });
         }
 
@@ -84,7 +84,7 @@ module.exports = {
         if (!targetMember) {
             return interaction.reply({
                 content: isEn ? "❌ Target member not found on this server." : "❌ Ce membre est introuvable sur le serveur.",
-                ephemeral: true
+                flags: 64
             });
         }
 
@@ -92,7 +92,7 @@ module.exports = {
         if (targetMember.roles.cache.has(role.id)) {
             return interaction.reply({
                 content: isEn ? `⚠️ ${targetMember} already possesses the role ${role}.` : `⚠️ ${targetMember} possède déjà le rôle ${role}.`,
-                ephemeral: true
+                flags: 64
             });
         }
 
@@ -137,7 +137,7 @@ module.exports = {
                 content: isEn
                     ? `❌ Failed to assign role: ${err.message}`
                     : `❌ Impossible d'attribuer ce rôle : ${err.message}`,
-                ephemeral: true
+                flags: 64
             });
         }
     }

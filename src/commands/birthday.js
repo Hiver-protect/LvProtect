@@ -94,7 +94,7 @@ module.exports = {
             if (!res.ok) {
                 return interaction.reply({
                     content: isEn ? '❌ Invalid calendar date. Please verify the day and month.' : '❌ Date invalide. Veuillez vérifier le jour et le mois.',
-                    ephemeral: true
+                    flags: 64
                 });
             }
 
@@ -105,7 +105,7 @@ module.exports = {
                     : `Votre date d'anniversaire a été enregistrée au **${formatDate(day, month, false)}** !`,
                 color: COLORS.SUCCESS
             });
-            return interaction.reply({ embeds: [embed], ephemeral: true });
+            return interaction.reply({ embeds: [embed], flags: 64 });
         }
 
         if (sub === 'remove') {
@@ -114,7 +114,7 @@ module.exports = {
                 content: removed
                     ? (isEn ? '✅ Your birthday has been removed.' : '✅ Votre anniversaire a bien été supprimé.')
                     : (isEn ? 'ℹ️ You did not have a birthday registered.' : 'ℹ️ Vous n\'aviez aucun anniversaire enregistré.'),
-                ephemeral: true
+                flags: 64
             });
         }
 
@@ -125,7 +125,7 @@ module.exports = {
                     content: isEn
                         ? '🎂 No birthdays registered yet. Use `/birthday set` to add yours!'
                         : '🎂 Aucun anniversaire enregistré pour le moment. Utilisez `/birthday set` pour ajouter le vôtre !',
-                    ephemeral: true
+                    flags: 64
                 });
             }
 
@@ -148,7 +148,7 @@ module.exports = {
             if (!interaction.member.permissions.has(PermissionFlagsBits.Administrator)) {
                 return interaction.reply({
                     content: isEn ? '❌ Administrator permission required.' : '❌ Permission Administrateur requise.',
-                    ephemeral: true
+                    flags: 64
                 });
             }
             const channel = interaction.options.getChannel('salon');
@@ -161,7 +161,7 @@ module.exports = {
                     : `Les anniversaires seront désormais souhaités automatiquement dans ${channel}.`,
                 color: COLORS.SUCCESS
             });
-            return interaction.reply({ embeds: [embed], ephemeral: true });
+            return interaction.reply({ embeds: [embed], flags: 64 });
         }
     }
 };

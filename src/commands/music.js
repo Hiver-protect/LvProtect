@@ -180,19 +180,19 @@ module.exports = {
 
         if (sub === 'pause') {
             musicManager.pause(interaction.guildId);
-            return interaction.reply({ content: isEn ? '⏸️ Playback paused.' : '⏸️ Lecture mise en pause.', ephemeral: true });
+            return interaction.reply({ content: isEn ? '⏸️ Playback paused.' : '⏸️ Lecture mise en pause.', flags: 64 });
         }
         if (sub === 'resume') {
             musicManager.resume(interaction.guildId);
-            return interaction.reply({ content: isEn ? '▶️ Playback resumed.' : '▶️ Lecture reprise.', ephemeral: true });
+            return interaction.reply({ content: isEn ? '▶️ Playback resumed.' : '▶️ Lecture reprise.', flags: 64 });
         }
         if (sub === 'skip') {
             musicManager.skip(interaction.guildId);
-            return interaction.reply({ content: isEn ? '⏭️ Skipped!' : '⏭️ Titre suivant !', ephemeral: true });
+            return interaction.reply({ content: isEn ? '⏭️ Skipped!' : '⏭️ Titre suivant !', flags: 64 });
         }
         if (sub === 'stop') {
             musicManager.stop(interaction.guildId);
-            return interaction.reply({ content: isEn ? '⏹️ Playback stopped.' : '⏹️ Lecture arrêtée.', ephemeral: true });
+            return interaction.reply({ content: isEn ? '⏹️ Playback stopped.' : '⏹️ Lecture arrêtée.', flags: 64 });
         }
         if (sub === 'nowplaying') {
             return interaction.reply(musicManager.buildMusicPanelPayload(interaction.guild));
@@ -200,21 +200,21 @@ module.exports = {
         if (sub === 'volume') {
             const level = interaction.options.getInteger('niveau', true);
             const st = musicManager.setVolume(interaction.guildId, level);
-            return interaction.reply({ content: isEn ? `🔊 Volume set to **${st.volume}%**.` : `🔊 Volume réglé sur **${st.volume}%**.`, ephemeral: true });
+            return interaction.reply({ content: isEn ? `🔊 Volume set to **${st.volume}%**.` : `🔊 Volume réglé sur **${st.volume}%**.`, flags: 64 });
         }
         if (sub === 'shuffle') {
             const st = musicManager.shuffleQueue(interaction.guildId);
-            return interaction.reply({ content: isEn ? `🔀 Queue shuffled (**${st.queue.length}** tracks).` : `🔀 File mélangée (**${st.queue.length}** titres).`, ephemeral: true });
+            return interaction.reply({ content: isEn ? `🔀 Queue shuffled (**${st.queue.length}** tracks).` : `🔀 File mélangée (**${st.queue.length}** titres).`, flags: 64 });
         }
         if (sub === 'loop') {
             const st = musicManager.cycleLoopMode(interaction.guildId);
             const labels = { off: '🔴 Off', queue: '🔁 File complète', track: '🔂 Titre actuel' };
-            return interaction.reply({ content: `🔁 Mode boucle : **${labels[st.loopMode] || st.loopMode}**`, ephemeral: true });
+            return interaction.reply({ content: `🔁 Mode boucle : **${labels[st.loopMode] || st.loopMode}**`, flags: 64 });
         }
         if (sub === 'filter') {
             const preset = interaction.options.getString('preset', true);
             musicManager.setAudioFilter(interaction.guildId, preset);
-            return interaction.reply({ content: isEn ? `🎚️ Audio DSP filter set to **${preset}**.` : `🎚️ Filtre audio DSP appliqué : **${preset}**.`, ephemeral: true });
+            return interaction.reply({ content: isEn ? `🎚️ Audio DSP filter set to **${preset}**.` : `🎚️ Filtre audio DSP appliqué : **${preset}**.`, flags: 64 });
         }
         if (sub === '247') {
             const st = musicManager.toggle247(interaction.guildId);
