@@ -3,7 +3,12 @@ const {
     PermissionFlagsBits, 
     EmbedBuilder, 
     ChannelType,
-    PermissionsBitField
+    PermissionsBitField,
+    ContainerBuilder,
+    TextDisplayBuilder,
+    SeparatorBuilder,
+    SeparatorSpacingSize,
+    MessageFlags
 } = require('discord.js');
 const { getConfig, updateConfig } = require('../modules/guildConfig');
 const { sendSecurityLog } = require('../modules/antiraid');
@@ -167,25 +172,24 @@ module.exports = {
                     ]
                 });
 
-                await trapChannel.send({
-                    embeds: [
-                        new EmbedBuilder()
-                            .setColor(0xED4245)
-                            .setTitle('🍯 SECURITY HONEYPOT TRAP / PIÈGE DE SÉCURITÉ')
-                            .setDescription(
-                                isEn
-                                    ? '⛔ **WARNING / ATTENTION :**\n\n' +
-                                      'This channel is an automated bot, selfbot and raider trap.\n' +
-                                      '**ANY MESSAGE POSTED HERE RESULTS IN AN INSTANT PERMANENT BAN.**\n\n' +
-                                      '*If you are a legitimate human, please leave this channel and do not type here.*'
-                                    : '⛔ **ATTENTION / WARNING :**\n\n' +
-                                      'Ce salon est un piège automatisé de détection de bots et de raideurs.\n' +
-                                      '**Tout message envoyé dans ce salon entraîne un BANNISSEMENT DÉFINITIF IMMÉDIAT.**\n\n' +
-                                      '*Si vous êtes un être humain, quittez ce salon et ne postez aucun message.*'
-                            )
-                            .setFooter({ text: 'ShieldGuard Automated Anti-Raid Defense' })
-                    ]
-                });
+                const trapContainer = new ContainerBuilder()
+                    .setAccentColor(0xEF4444)
+                    .addTextDisplayComponents(
+                        new TextDisplayBuilder().setContent(
+                            isEn
+                                ? '### 🍯 SECURITY HONEYPOT • ANTI-RAID TRAP\n-# ShieldGuard v10.0 • Automated Defense'
+                                : '### 🍯 PIÈGE DE SÉCURITÉ • ANTI-RAID\n-# ShieldGuard v10.0 • Défense Automatisée'
+                        )
+                    )
+                    .addSeparatorComponents(new SeparatorBuilder().setSpacing(SeparatorSpacingSize.Small).setDivider(true))
+                    .addTextDisplayComponents(
+                        new TextDisplayBuilder().setContent(
+                            isEn
+                                ? '⛔ **WARNING:** This channel is an automated trap for selfbots, spam bots, and raiders.\n\n**ANY MESSAGE POSTED HERE RESULTS IN AN INSTANT PERMANENT BAN.**\n-# If you are a legitimate member, do not send anything here.'
+                                : '⛔ **ATTENTION :** Ce salon est un piège automatisé contre les selfbots, bots de spam et raideurs.\n\n**TOUT MESSAGE ENVOYÉ ICI ENTRAÎNE UN BANNISSEMENT DÉFINITIF IMMÉDIAT.**\n-# Si vous êtes un membre légitime, n\'écrivez rien dans ce salon.'
+                        )
+                    );
+                await trapChannel.send({ components: [trapContainer], flags: MessageFlags.IsComponentsV2 });
 
                 updateConfig(guild.id, 'honeypotChannel', trapChannel.id);
                 updateConfig(guild.id, 'honeypotAction', 'ban');
