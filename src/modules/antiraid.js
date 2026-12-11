@@ -626,7 +626,67 @@ async function handleMessageSecurity(message, client) {
         return false;
     }
 
-    if (!message.author || message.author.bot) return false;
+    if (!message.author) return false;
+
+    // ==========================================
+    // 🤖 0c. PROTECTION BOTS EXTERNES MALVEILLANTS (Raid, Spam, Pub, Mass-Ping, Caps)
+    // ==========================================
+    if (message.author.bot) {
+        if (client?.user && message.author.id === client.user.id) return false;
+        if (isAntiNukeWhitelisted(message.guild, message.author.id, client, config)) return false;
+
+        if (tokenRegex.test(content)) {
+            await message.delete().catch(() => {});
+            return true;
+        }
+
+        const botKey = `${guildId}-bot-${message.author.id}`;
+        const botTs = (webhookSpamMap.get(botKey) || []).filter(t => now - t < 5000);
+        botTs.push(now);
+        webhookSpamMap.set(botKey, botTs);
+
+        const prevBotDup = webhookDupMap.get(botKey);
+        let botDupCount = 1;
+        if (prevBotDup && prevBotDup.content === content && (now - prevBotDup.ts) < 10000) {
+            botDupCount = prevBotDup.count + 1;
+        }
+        webhookDupMap.set(botKey, { content, count: botDupCount, ts: now });
+
+        const botMassPing = /@(everyone|here)/i.test(content);
+        const botInvite = /(discord\.gg|discord\.com\/invite|discordapp\.com\/invite)\/[a-zA-Z0-9-]+/i.test(content);
+        const botScam = /(discord-gift|nitro-?free|steam-?gift|free-?nitro|discord\.gift|dlscord|discorcl)/i.test(content);
+        const botNorm = content.toLowerCase().replace(/[?\-_.*~\u200B-\u200D\uFEFF\s]+/g, '');
+        const botRaidText = /(RAID BY|VERIFICATION ANTI-RAID)/i.test(content) || /(motinterdit|raidby|verificationantiraid)/i.test(botNorm);
+        const botLetters = content.replace(/[^a-zA-ZÀ-ÿ]/g, '');
+        const botUpper = (botLetters.match(/[A-ZÀ-ÖØ-Þ]/g) || []).length;
+        const botCaps = config.antiCaps !== false && botLetters.length >= 15 && (botUpper / botLetters.length) >= 0.7;
+
+        if (botTs.length >= 4 || botDupCount >= 3 || botMassPing || botInvite || botScam || botRaidText || botCaps) {
+            await message.delete().catch(() => {});
+            const reasonLabel = botTs.length >= 4 ? 'Bot Flood/Raid' : botRaidText ? 'Raid Text' : botMassPing ? '@everyone/@here' : botScam ? 'Scam/Phishing' : botInvite ? 'Anti-Invite' : botDupCount >= 3 ? 'Duplicate Spam' : 'Anti-Caps';
+            let kickedBot = false;
+            if ((botTs.length >= 4 || botMassPing || botScam || botRaidText) && message.member?.kickable && config.antiRaid !== false) {
+                await message.member.kick(`ShieldGuard Anti-Raid: Malicious bot (${reasonLabel})`).then(() => { kickedBot = true; }).catch(() => {});
+                webhookSpamMap.delete(botKey);
+            }
+            const botEmbed = new EmbedBuilder()
+                .setColor(0xe74c3c)
+                .setTitle(isEn ? `🤖 Malicious Bot Blocked (${reasonLabel})` : `🤖 Bot Malveillant Bloqué (${reasonLabel})`)
+                .setDescription(isEn
+                    ? `External bot **${message.author.tag}** (\`${message.author.id}\`) was blocked in <#${message.channel.id}>.${kickedBot ? '\n👢 **Bot automatically kicked from the server.**' : ''}`
+                    : `Le bot externe **${message.author.tag}** (\`${message.author.id}\`) a été bloqué dans <#${message.channel.id}>.${kickedBot ? '\n👢 **Bot expulsé automatiquement du serveur.**' : ''}`)
+                .setTimestamp();
+            await sendSecurityLog(message.guild, botEmbed, client);
+            await sendAutoModNotice(
+                message.channel,
+                isEn
+                    ? `🛡️ **ShieldGuard Anti-Raid** — Rogue bot **${message.author.username}** blocked (**${reasonLabel}**).`
+                    : `🛡️ **ShieldGuard Anti-Raid** — Bot externe **${message.author.username}** bloqué (**${reasonLabel}**).`
+            );
+            return true;
+        }
+        return false;
+    }
 
     const member = message.member;
     if (!member) return false;
