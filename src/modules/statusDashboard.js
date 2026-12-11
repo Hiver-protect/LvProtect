@@ -3,7 +3,20 @@
  * @description Tableau de bord de statut ultra-clean en temps réel (Salon : 1577049234497216539)
  */
 
-const { EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle, AttachmentBuilder } = require('discord.js');
+const {
+    EmbedBuilder,
+    ActionRowBuilder,
+    ButtonBuilder,
+    ButtonStyle,
+    AttachmentBuilder,
+    ContainerBuilder,
+    TextDisplayBuilder,
+    SeparatorBuilder,
+    SeparatorSpacingSize,
+    MediaGalleryBuilder,
+    MediaGalleryItemBuilder,
+    MessageFlags
+} = require('discord.js');
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
@@ -263,36 +276,69 @@ async function refreshDashboard(client, force = false) {
             });
         } catch {}
 
+        const uptimeStamp = Math.floor((Date.now() - (client.uptime || 0)) / 1000);
+        const nowStamp = Math.floor(Date.now() / 1000);
+        const accentColor = ping < 150 ? 0x22C55E : (ping < 300 ? 0xF59E0B : 0xEF4444);
+
+        const container = new ContainerBuilder()
+            .setAccentColor(accentColor)
+            .addTextDisplayComponents(
+                new TextDisplayBuilder().setContent(
+                    `## 📡 ShieldGuard v10.0 • Statut en Temps Réel\n` +
+                    `-# 🟢 En ligne <t:${uptimeStamp}:R>  •  🔄 Actualisé <t:${nowStamp}:R>  •  Node ${process.version}`
+                )
+            )
+            .addSeparatorComponents(new SeparatorBuilder().setSpacing(SeparatorSpacingSize.Small).setDivider(true));
+
+        const files = [];
         if (pngBuf) {
-            const uptimeStamp = Math.floor((Date.now() - (client.uptime || 0)) / 1000);
-            const nowStamp = Math.floor(Date.now() / 1000);
-            const att = new AttachmentBuilder(pngBuf, { name: 'shieldguard-status.png' });
-            // Envoi en pièce jointe plein cadre (sans embed étroit) pour un affichage GRAND FORMAT net sur Discord
-            payload = {
-                content: `🟢 **ShieldGuard v10.0 • Statut Temps Réel**  •  ⏱️ En ligne <t:${uptimeStamp}:R>  •  🔄 Actualisé <t:${nowStamp}:R>`,
-                embeds: [],
-                files: [att],
-                attachments: [],
-                components
-            };
-        } else {
-            payload = { content: '', embeds: [buildStatusEmbed(client)], components };
+            files.push(new AttachmentBuilder(pngBuf, { name: 'shieldguard-status.png' }));
+            container.addMediaGalleryComponents(
+                new MediaGalleryBuilder().addItems(
+                    new MediaGalleryItemBuilder().setURL('attachment://shieldguard-status.png')
+                )
+            );
         }
+
+        container
+            .addTextDisplayComponents(
+                new TextDisplayBuilder().setContent(
+                    `🏰 **Serveurs :** \`${totalServers.toLocaleString()}\`  •  👥 **Membres :** \`${totalMembers.toLocaleString()}\`  •  ⚡ **Ping :** \`${ping} ms\`  •  🧠 **RAM :** \`${hw.botHeapMB} MB\`  •  📦 **Cmd :** \`${totalCommands}\``
+                )
+            )
+            .addSeparatorComponents(new SeparatorBuilder().setSpacing(SeparatorSpacingSize.Small).setDivider(true))
+            .addActionRowComponents(buildStatusComponents(client));
+
+        payload = {
+            components: [container],
+            files,
+            attachments: [],
+            flags: MessageFlags.IsComponentsV2
+        };
 
         const existing = await findOrRecoverMessage(channel, client);
 
         if (!existing) {
             statusMessage = await channel.send(payload);
             saveMessageId(statusMessage.id);
-            log(`✨ Dashboard PNG Live créé dans ${STATUS_CHANNEL_ID} (ID: ${statusMessage.id})`);
+            log(`✨ Dashboard Status Components V2 créé dans ${STATUS_CHANNEL_ID} (ID: ${statusMessage.id})`);
         } else {
-            await existing.edit(payload).catch(async (err) => {
-                if (err.code === 10008) {
-                    statusMessage = await channel.send(payload);
-                    saveMessageId(statusMessage.id);
-                    log(`✨ Dashboard PNG Live recréé après suppression.`);
-                }
-            });
+            const isLegacyMsg = Boolean(existing.content || existing.embeds?.length);
+            if (isLegacyMsg) {
+                await existing.delete().catch(() => {});
+                statusMessage = await channel.send(payload);
+                saveMessageId(statusMessage.id);
+                log(`✨ Ancien message statut migré vers Components V2 (ID: ${statusMessage.id})`);
+            } else {
+                await existing.edit(payload).catch(async (err) => {
+                    if (err.code === 10008 || err.code === 50006) {
+                        await existing.delete().catch(() => {});
+                        statusMessage = await channel.send(payload);
+                        saveMessageId(statusMessage.id);
+                        log(`✨ Dashboard Status Components V2 recréé après suppression.`);
+                    }
+                });
+            }
         }
     } catch (err) {
         log(`Erreur refreshDashboard: ${err.message}`);
