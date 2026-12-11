@@ -35,7 +35,7 @@ function isAntiNukeWhitelisted(guild, executorId, client, config) {
 const memoryPruner = setInterval(() => {
     const now = Date.now();
     for (const [k, arr] of recentJoins.entries()) {
-        const fresh = arr.filter(t => now - t < 60000);
+        const fresh = arr.filter(t => now - (t.time || t) < 60000);
         if (fresh.length === 0) recentJoins.delete(k);
         else recentJoins.set(k, fresh);
     }
@@ -338,7 +338,7 @@ async function handleMemberJoin(member, client) {
             risk += 20;
             reasons.push(isEn ? 'Bot-like username' : 'Pseudo généré auto');
         }
-        const recentCount = (recentJoins.get(guildId) || []).filter(t => now - t < 15000).length;
+        const recentCount = (recentJoins.get(guildId) || []).filter(t => now - (t.time || t) < 15000).length;
         if (recentCount >= 3) { risk += 20; reasons.push(isEn ? 'Join burst' : 'Pic d\'arrivées'); }
 
         if (risk >= 70) {
@@ -420,8 +420,8 @@ async function handleMemberJoin(member, client) {
     if (config.antiRaid === false) return { blocked: false };
 
     let joins = recentJoins.get(guildId) || [];
-    joins.push(now);
-    joins = joins.filter(t => now - t < 15000); // 15 secondes glissantes
+    joins.push({ time: now, memberId: member.id });
+    joins = joins.filter(t => now - (t.time || t) < 15000); // 15 secondes glissantes
     recentJoins.set(guildId, joins);
 
     const baseThreshold = config.raidThreshold || 6;
@@ -432,25 +432,51 @@ async function handleMemberJoin(member, client) {
         let blocked = false;
         const raidAction = config.raidAction || 'timeout';
 
+        // Pause native Discord des invitations (15 min) pour stopper net les vagues de raiders
+        if (typeof guild.setIncidentActions === 'function') {
+            guild.setIncidentActions({ invitesDisabledUntil: new Date(now + 15 * 60 * 1000) }).catch(() => {});
+        }
+
+        const neutralizeRaider = async (targetMember) => {
+            if (!targetMember || targetMember.user?.bot || isStaff(targetMember)) return;
+            if (raidAction === 'ban' && targetMember.bannable) {
+                await targetMember.ban({ deleteMessageSeconds: 3600, reason: "🚨 Anti-Raid: Mass join wave" }).catch(() => {});
+            } else if (raidAction === 'quarantine' && config.quarantineRole) {
+                await quarantineManager.quarantineMember(guild, targetMember, 'ShieldGuard Anti-Raid', 'Mass join wave').catch(() => {});
+            } else if (raidAction === 'timeout' && targetMember.moderatable) {
+                await targetMember.timeout(60 * 60 * 1000, "🚨 Anti-Raid: Mass join wave").catch(() => {});
+            } else if (raidAction === 'kick' && targetMember.kickable) {
+                await targetMember.kick("🚨 Anti-Raid: Preventive kick during raid").catch(() => {});
+            }
+        };
+
         if (raidAction === 'lockdown') {
             if (!lockdownStore.isLocked(guildId)) {
                 const res = await lockdownStore.lockGuild(guild);
                 actionTaken = res.alreadyLocked
-                    ? (isEn ? "🔒 Lockdown already active" : "🔒 Confinement déjà actif")
-                    : (isEn ? `🔒 Automatic emergency lockdown (${res.count} channels)` : `🔒 Confinement d'urgence automatique (${res.count} salons)`);
+                    ? (isEn ? "🔒 Lockdown + Invites Paused (15m)" : "🔒 Confinement + Invitations en pause (15m)")
+                    : (isEn ? `🔒 Emergency Lockdown (${res.count} channels) + Invites Paused` : `🔒 Confinement d'urgence (${res.count} salons) + Invitations en pause`);
             } else {
                 actionTaken = isEn ? "🔒 Lockdown already active" : "🔒 Confinement déjà actif";
             }
-        } else if (raidAction === 'quarantine' && config.quarantineRole) {
-            await quarantineManager.quarantineMember(guild, member, 'ShieldGuard Anti-Raid', 'Mass join wave').catch(() => { });
-            actionTaken = isEn ? "Automatic Quarantine" : "Quarantaine automatique";
-        } else if (raidAction === 'timeout' && member.moderatable) {
-            await member.timeout(60 * 60 * 1000, "🚨 Anti-Raid: Mass join wave").catch(() => { });
-            actionTaken = isEn ? "1h Timeout on incoming raiders" : "Timeout 1h des arrivants suspects";
-        } else if (raidAction === 'kick' && member.kickable) {
-            await member.kick("🚨 Anti-Raid: Preventive kick during raid").catch(() => { });
-            actionTaken = isEn ? "Preventive Kick" : "Expulsion préventive";
-            blocked = true;
+        } else {
+            // Balayage rétroactif de toute la vague de raiders des 15 dernières secondes
+            const waveIds = [...new Set(joins.map(j => j.memberId).filter(Boolean))];
+            for (const uid of waveIds) {
+                const m = uid === member.id ? member : (guild.members.cache.get(uid) || await guild.members.fetch(uid).catch(() => null));
+                if (m) await neutralizeRaider(m);
+            }
+            if (raidAction === 'ban') {
+                actionTaken = isEn ? `🔨 Retroactive Wave Ban (${waveIds.length}) + Invites Paused` : `🔨 Bannissement vague (${waveIds.length}) + Invitations en pause`;
+                blocked = true;
+            } else if (raidAction === 'quarantine' && config.quarantineRole) {
+                actionTaken = isEn ? `☣️ Wave Quarantine (${waveIds.length}) + Invites Paused` : `☣️ Quarantaine vague (${waveIds.length}) + Invitations en pause`;
+            } else if (raidAction === 'timeout') {
+                actionTaken = isEn ? `⏳ 1h Wave Timeout (${waveIds.length}) + Invites Paused` : `⏳ Timeout 1h vague (${waveIds.length}) + Invitations en pause`;
+            } else if (raidAction === 'kick') {
+                actionTaken = isEn ? `👢 Wave Kick (${waveIds.length}) + Invites Paused` : `👢 Expulsion vague (${waveIds.length}) + Invitations en pause`;
+                blocked = true;
+            }
         }
 
         const lastAlert = raidAlertCooldowns.get(guildId) || 0;
