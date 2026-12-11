@@ -628,14 +628,18 @@ async function handleMessageSecurity(message, client) {
                     webhookSpamMap.delete(whKey);
                 }
                 const reasonLabel = whTimestamps.length >= 4 ? 'Spam/Raid' : isDuplicate ? 'Duplicate (x3)' : hasMassPing ? '@everyone/@here' : hasInvite ? 'Anti-Invite' : hasScam ? 'Anti-Scam' : hasZalgo ? 'Anti-Zalgo' : hasManyNewlines ? 'Newline Flood' : hasManySpoilers ? 'Spoiler Flood' : hasRaidText ? 'Anti-Raid' : hasLink ? 'Anti-Link' : isMassEmoji ? 'Emoji Flood' : isCaps ? 'Anti-Caps' : 'Long Message';
-                const whEmbed = new EmbedBuilder()
-                    .setColor(0xe74c3c)
-                    .setTitle(isEn ? `🪝 Anti-Webhook (${reasonLabel})` : `🪝 Protection Anti-Webhook (${reasonLabel})`)
-                    .setDescription(isEn
-                        ? `Webhook \`${message.webhookId}\` was blocked (${reasonLabel}) in <#${message.channel.id}>.`
-                        : `Le webhook \`${message.webhookId}\` a été bloqué (${reasonLabel}) dans <#${message.channel.id}>.`)
-                    .setTimestamp();
-                await sendSecurityLog(message.guild, whEmbed, client);
+                const whLogKey = `${guildId}-whlog-${message.webhookId}`;
+                if (now - (spamCooldowns.get(whLogKey) || 0) >= 15000) {
+                    spamCooldowns.set(whLogKey, now);
+                    const whEmbed = new EmbedBuilder()
+                        .setColor(0xe74c3c)
+                        .setTitle(isEn ? `🪝 Anti-Webhook (${reasonLabel})` : `🪝 Protection Anti-Webhook (${reasonLabel})`)
+                        .setDescription(isEn
+                            ? `Webhook \`${message.webhookId}\` was blocked (${reasonLabel}) in <#${message.channel.id}>.`
+                            : `Le webhook \`${message.webhookId}\` a été bloqué (${reasonLabel}) dans <#${message.channel.id}>.`)
+                        .setTimestamp();
+                    await sendSecurityLog(message.guild, whEmbed, client);
+                }
                 await sendAutoModNotice(
                     message.channel,
                     isEn
@@ -697,14 +701,18 @@ async function handleMessageSecurity(message, client) {
                 await message.member.kick(`ShieldGuard Anti-Raid: Malicious bot (${reasonLabel})`).then(() => { kickedBot = true; }).catch(() => {});
                 webhookSpamMap.delete(botKey);
             }
-            const botEmbed = new EmbedBuilder()
-                .setColor(0xe74c3c)
-                .setTitle(isEn ? `🤖 Malicious Bot Blocked (${reasonLabel})` : `🤖 Bot Malveillant Bloqué (${reasonLabel})`)
-                .setDescription(isEn
-                    ? `External bot **${message.author.tag}** (\`${message.author.id}\`) was blocked in <#${message.channel.id}>.${kickedBot ? '\n👢 **Bot automatically kicked from the server.**' : ''}`
-                    : `Le bot externe **${message.author.tag}** (\`${message.author.id}\`) a été bloqué dans <#${message.channel.id}>.${kickedBot ? '\n👢 **Bot expulsé automatiquement du serveur.**' : ''}`)
-                .setTimestamp();
-            await sendSecurityLog(message.guild, botEmbed, client);
+            const botLogKey = `${guildId}-botlog-${message.author.id}`;
+            if (now - (spamCooldowns.get(botLogKey) || 0) >= 15000) {
+                spamCooldowns.set(botLogKey, now);
+                const botEmbed = new EmbedBuilder()
+                    .setColor(0xe74c3c)
+                    .setTitle(isEn ? `🤖 Malicious Bot Blocked (${reasonLabel})` : `🤖 Bot Malveillant Bloqué (${reasonLabel})`)
+                    .setDescription(isEn
+                        ? `External bot **${message.author.tag}** (\`${message.author.id}\`) was blocked in <#${message.channel.id}>.${kickedBot ? '\n👢 **Bot automatically kicked from the server.**' : ''}`
+                        : `Le bot externe **${message.author.tag}** (\`${message.author.id}\`) a été bloqué dans <#${message.channel.id}>.${kickedBot ? '\n👢 **Bot expulsé automatiquement du serveur.**' : ''}`)
+                    .setTimestamp();
+                await sendSecurityLog(message.guild, botEmbed, client);
+            }
             await sendAutoModNotice(
                 message.channel,
                 isEn
