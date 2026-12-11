@@ -524,8 +524,19 @@ async function sendAutoModNotice(channel, text) {
     const last = autoModNoticeCooldown.get(channel.id) || 0;
     if (now - last < 4000) return;
     autoModNoticeCooldown.set(channel.id, now);
-    const msg = await channel.send({ content: text }).catch(() => null);
-    if (msg) setTimeout(() => msg.delete().catch(() => { }), 5000);
+    try {
+        const { ContainerBuilder, TextDisplayBuilder, MessageFlags } = require('discord.js');
+        const box = new ContainerBuilder()
+            .setAccentColor(0xEF4444)
+            .addTextDisplayComponents(
+                new TextDisplayBuilder().setContent(`${text}\n-# 🛡️ ShieldGuard v10.0 • Protection Temps Réel`)
+            );
+        const msg = await channel.send({ components: [box], flags: MessageFlags.IsComponentsV2 }).catch(() => null);
+        if (msg) setTimeout(() => msg.delete().catch(() => { }), 6000);
+    } catch {
+        const msg = await channel.send({ content: text }).catch(() => null);
+        if (msg) setTimeout(() => msg.delete().catch(() => { }), 6000);
+    }
 }
 
 /**
