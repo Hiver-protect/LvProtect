@@ -7,7 +7,14 @@ const {
     EmbedBuilder,
     ActionRowBuilder,
     ButtonBuilder,
-    ButtonStyle
+    ButtonStyle,
+    ContainerBuilder,
+    SectionBuilder,
+    ThumbnailBuilder,
+    TextDisplayBuilder,
+    SeparatorBuilder,
+    SeparatorSpacingSize,
+    MessageFlags
 } = require('discord.js');
 const fs = require('fs');
 const path = require('path');
@@ -16,7 +23,7 @@ const { atomicWriteJson } = require('./guildConfig');
 const INFO_CHANNEL_ID = process.env.INFO_CHANNEL_ID || "1577049234497216536";
 const STORAGE_FILE = path.join(process.cwd(), 'data', 'bot_info_storage.json');
 const SUPPORT_URL = "https://discord.gg/xzFhXQU9WR";
-const RED_ACCENT = 0xED4245;
+const RED_ACCENT = 0x38BDF8;
 
 let infoMessage = null;
 let infoInterval = null;
@@ -63,7 +70,7 @@ function buildBotInfoEmbed(client) {
     return new EmbedBuilder()
         .setColor(RED_ACCENT)
         .setAuthor({
-            name: 'SHIELDGUARD v6.0 • PROTECTION & DASHBOARD TEMPS RÉEL',
+            name: 'SHIELDGUARD v10.0 • PROTECTION & DASHBOARD TEMPS RÉEL',
             iconURL: avatar
         })
         .setDescription(
@@ -162,6 +169,56 @@ async function findOrRecoverMessage(channel, client) {
     return null;
 }
 
+function buildBotInfoPayload(client) {
+    const totalMembers = client.guilds.cache.reduce((acc, g) => acc + (g.memberCount || 0), 0);
+    const totalServers = client.guilds.cache.size;
+    const totalCommands = client.commands.size || 53;
+    const ping = Math.max(0, Math.round(client.ws.ping));
+    const uptimeStamp = Math.floor((Date.now() - (client.uptime || 0)) / 1000);
+    const avatar = client.user?.displayAvatarURL({ extension: 'png', size: 256 });
+    const [row] = buildBotInfoComponents(client);
+
+    const headerText =
+        `## 🛡️ ShieldGuard v10.0\n` +
+        `-# Suite Tout-en-Un • Sécurité 24/7, Musique HD & Dashboard Temps Réel\n\n` +
+        `Protégez, automatisez et pilotez votre serveur Discord en direct depuis une interface moderne, rapide et 100 % bilingue **FR / EN**.`;
+
+    const container = new ContainerBuilder().setAccentColor(0x38BDF8);
+
+    if (avatar && /^https?:\/\//i.test(avatar)) {
+        container.addSectionComponents(
+            new SectionBuilder()
+                .addTextDisplayComponents(new TextDisplayBuilder().setContent(headerText))
+                .setThumbnailAccessory(new ThumbnailBuilder().setURL(avatar))
+        );
+    } else {
+        container.addTextDisplayComponents(new TextDisplayBuilder().setContent(headerText));
+    }
+
+    container
+        .addSeparatorComponents(new SeparatorBuilder().setSpacing(SeparatorSpacingSize.Small).setDivider(true))
+        .addTextDisplayComponents(
+            new TextDisplayBuilder().setContent(
+                `### 📡 Statut en Temps Réel\n` +
+                `🟢 **En ligne** <t:${uptimeStamp}:R>  •  ⚡ \`${ping} ms\`  •  🏰 \`${totalServers.toLocaleString()}\` serveurs  •  👥 \`${totalMembers.toLocaleString()}\` membres  •  📦 \`${totalCommands}\` commandes`
+            )
+        )
+        .addSeparatorComponents(new SeparatorBuilder().setSpacing(SeparatorSpacingSize.Small).setDivider(true))
+        .addTextDisplayComponents(
+            new TextDisplayBuilder().setContent(
+                `### 🧩 Systèmes Intégrés\n` +
+                `🛡️ **Protection 24/7** — Anti-Raid rétroactif, Pause Invitations, Anti-Nuke, Anti-Webhook, Honeypot & Quarantaine\n` +
+                `🎫 **Studios & Communauté** — Tickets Pro V3, Économie & Boutique, Niveaux XP, Cartes HD & Reaction Roles\n` +
+                `🎵 **Audio & Utilitaires** — Musique HD 48kHz, Radios 24/7, Vocaux Privés Auto, Logs 6 Flux & \`/nuke\`\n\n` +
+                `-# 🚀 Démarrage rapide : placez le rôle **ShieldGuard** en haut de votre serveur puis lancez \`/setup\` ou ouvrez le **Panel Web**.`
+            )
+        )
+        .addSeparatorComponents(new SeparatorBuilder().setSpacing(SeparatorSpacingSize.Small).setDivider(true))
+        .addActionRowComponents(row);
+
+    return { components: [container], flags: MessageFlags.IsComponentsV2 };
+}
+
 /**
  * Publie ou met à jour en temps réel le panneau officiel (1577049234497216536)
  */
@@ -179,26 +236,33 @@ async function publishBotInfo(client, force = false) {
         const totalMembers = client.guilds.cache.reduce((acc, g) => acc + (g.memberCount || 0), 0);
         const totalServers = client.guilds.cache.size;
         const ping = Math.round(client.ws.ping);
-        const hash = `${totalServers}-${totalMembers}-${ping}-${client.commands.size}`;
+        const hash = `v10-${totalServers}-${totalMembers}-${ping}-${client.commands.size}`;
 
         if (!force && hash === lastInfoHash && infoMessage) return;
         lastInfoHash = hash;
 
-        const embed = buildBotInfoEmbed(client);
-        const components = buildBotInfoComponents(client);
-
+        const payload = buildBotInfoPayload(client);
         const existing = await findOrRecoverMessage(channel, client);
 
         if (existing) {
-            await existing.edit({ embeds: [embed], components }).catch(async (err) => {
-                if (err.code === 10008) {
-                    infoMessage = await channel.send({ embeds: [embed], components });
-                    saveMessageId(infoMessage.id);
-                    log(`✨ Message d'infos recréé après suppression.`);
-                }
-            });
+            const isLegacyEmbed = Boolean(existing.embeds?.length);
+            if (isLegacyEmbed) {
+                await existing.delete().catch(() => {});
+                infoMessage = await channel.send(payload);
+                saveMessageId(infoMessage.id);
+                log(`✨ Ancien message d'infos migré vers Components V2 (ID: ${infoMessage.id}).`);
+            } else {
+                await existing.edit(payload).catch(async (err) => {
+                    if (err.code === 10008 || err.code === 50006) {
+                        await existing.delete().catch(() => {});
+                        infoMessage = await channel.send(payload);
+                        saveMessageId(infoMessage.id);
+                        log(`✨ Message d'infos recréé proprement.`);
+                    }
+                });
+            }
         } else {
-            infoMessage = await channel.send({ embeds: [embed], components });
+            infoMessage = await channel.send(payload);
             saveMessageId(infoMessage.id);
             log(`✨ Message d'informations officiel créé dans ${INFO_CHANNEL_ID} (ID: ${infoMessage.id})`);
         }
