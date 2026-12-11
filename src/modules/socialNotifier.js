@@ -35,7 +35,10 @@ async function fetchText(url, timeoutMs = 6000) {
     const t = setTimeout(() => ctrl.abort(), timeoutMs);
     try {
         const res = await fetch(url, {
-            headers: { 'User-Agent': 'ShieldGuard-SocialNotifier/7.0' },
+            headers: {
+                'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
+                'Accept-Language': 'fr-FR,fr;q=0.9,en;q=0.8'
+            },
             signal: ctrl.signal
         });
         if (!res.ok) return null;
@@ -133,6 +136,28 @@ async function checkFeed(feed) {
                 url: item.url || `https://store.steampowered.com/app/${appId}`,
                 color: 0x1B2838,
                 label: '🎮 Steam News'
+            };
+        } catch { return null; }
+    }
+
+    if (platform === 'tiktok') {
+        const user = target.replace(/^@/, '').replace(/^https?:\/\/(?:www\.)?tiktok\.com\/@?/i, '').split(/[/?#]/)[0];
+        if (!user) return null;
+        const raw = await fetchText(`https://www.tikwm.com/api/user/posts?unique_id=${encodeURIComponent(user)}&count=1`, 8000);
+        if (!raw) return null;
+        try {
+            const data = JSON.parse(raw);
+            const v = data?.data?.videos?.[0];
+            if (!v?.video_id) return null;
+            return {
+                id: String(v.video_id),
+                creator: v.author?.nickname || `@${user}`,
+                title: (v.title || `Nouveau TikTok de @${user}`).slice(0, 180),
+                url: `https://www.tiktok.com/@${user}/video/${v.video_id}`,
+                thumbnail: v.cover || v.origin_cover || null,
+                extra: v.play_count ? `👁️ ${Number(v.play_count).toLocaleString()} vues` : '',
+                color: 0xFE2C55,
+                label: '🎵 TikTok'
             };
         } catch { return null; }
     }
