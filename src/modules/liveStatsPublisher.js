@@ -13,7 +13,10 @@ const TARGET_BRANCH = 'live-data';
 const TARGET_FILE = 'live-stats.json';
 const DEFAULT_RENDER_URL = 'https://shield-guard-wbsite.vercel.app';
 const GITHUB_INTERVAL_MS = 60 * 1000;
-const RENDER_INTERVAL_MS = 4000;
+const RENDER_INTERVAL_MS = 1200;
+
+let activeClientRef = null;
+let fastSyncTimer = null;
 
 let githubTimer = null;
 let renderTimer = null;
@@ -221,7 +224,12 @@ async function pushToRender(client, forceFull = false) {
         }
         if (appliedAny) {
             isPublishingRender = false;
-            return await pushToRender(client, false);
+            const pushed = await pushToRender(client, false);
+            // Push de confirmation rapide (+1.2s) pour capturer les titres/pochettes résolus en asynchrone (musique)
+            if (commands.some(c => String(c.payload?.action || '').startsWith('music_'))) {
+                setTimeout(() => { pushToRender(client, false).catch(() => {}); }, 1200).unref();
+            }
+            return pushed;
         }
 
         return true;
@@ -314,11 +322,22 @@ async function publishLiveStats(client) {
     ]);
 }
 
+function triggerFastSync(delayMs = 150) {
+    if (!activeClientRef) return;
+    if (fastSyncTimer) clearTimeout(fastSyncTimer);
+    fastSyncTimer = setTimeout(() => {
+        fastSyncTimer = null;
+        if (activeClientRef) pushToRender(activeClientRef, false).catch(() => {});
+    }, delayMs);
+    if (typeof fastSyncTimer.unref === 'function') fastSyncTimer.unref();
+}
+
 function startLiveStatsPublisher(client) {
+    activeClientRef = client;
     const renderUrl = getRenderSyncUrl();
     if (renderUrl) {
         pushToRender(client).then(ok => {
-            if (ok) log(`✅ Synchro bidirectionnelle temps réel (3s) active avec ${renderUrl}`);
+            if (ok) log(`✅ Synchro bidirectionnelle ultra-rapide (${RENDER_INTERVAL_MS}ms) active avec ${renderUrl}`);
         }).catch(() => {});
 
         if (renderTimer) clearInterval(renderTimer);
@@ -346,5 +365,6 @@ function startLiveStatsPublisher(client) {
 module.exports = {
     publishLiveStats,
     pushToRender,
+    triggerFastSync,
     startLiveStatsPublisher
 };

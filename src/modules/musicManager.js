@@ -1336,6 +1336,7 @@ async function playTrackInternal(state, track, expectedToken = null) {
                 state.lastAudioError = null;
                 state.player.play(resource);
                 if (state.guild) syncVoicePanel(state.guild).catch(() => {});
+                try { require('./liveStatsPublisher').triggerFastSync(150); } catch {}
                 console.log(`[MUSIC] ▶️ Musique COMPLÈTE ${attempt.label} 48kHz 1.0x (${state.guildId}): ${track.title}${seekSec ? ` [reprise ${seekSec}s]` : ''}`);
                 return;
             } catch (e) {
@@ -1448,6 +1449,8 @@ async function playTrackInternal(state, track, expectedToken = null) {
         state.lastPlayAt = Date.now();
         state.lastAudioError = null;
         state.player.play(resource);
+        if (state.guild) syncVoicePanel(state.guild).catch(() => {});
+        try { require('./liveStatsPublisher').triggerFastSync(150); } catch {}
         console.log(`[MUSIC] ▶️ Lecture 48kHz ${track.source || 'Audio'} (${state.guildId}): ${track.title} | conn=${state.connection.state.status} | player=${state.player.state.status}`);
         // Récupère le vrai titre en cours de diffusion (ICY StreamTitle) pour les radios live
         if (isRadio) {
