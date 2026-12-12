@@ -1313,7 +1313,7 @@ async function playTrackInternal(state, track, expectedToken = null) {
 
         const ytAttempts = [];
         if (hasYoutubeCookies()) {
-            ytAttempts.push({ label: 'YouTube HD (Cookies TV/Web)', useCookies: true, playerClients: 'tv,web_embedded,web' });
+            ytAttempts.push({ label: 'YouTube HD (Cookies)', useCookies: true, playerClients: null });
         }
         ytAttempts.push({ label: 'YouTube HD (Mobile/TV)', useCookies: false, playerClients: 'android_vr,tv_embedded,ios' });
         if (!hasYoutubeCookies()) {
@@ -1341,7 +1341,7 @@ async function playTrackInternal(state, track, expectedToken = null) {
                 return;
             } catch (e) {
                 const errMsg = String(e.message || 'yt-dlp error');
-                if (/Sign in to confirm|not a bot|429|Too Many Requests|login required|cookies are no longer valid/i.test(errMsg)) {
+                if (/Sign in to confirm|not a bot|429|Too Many Requests|login required|cookies are no longer valid|page needs to be reloaded/i.test(errMsg)) {
                     botBlocked = true;
                 }
                 state.lastAudioError = errMsg.slice(0, 140);
