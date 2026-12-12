@@ -120,25 +120,25 @@ async function getLatestCommitDetails(sinceFullHash = null) {
         const range = hasSince ? `${sinceFullHash}..HEAD` : '-n 5';
 
         try {
-            // Récupère TOUS les commits des dernières 24h (jamais juste 1 seul commit isolé !)
-            const { stdout: raw24 } = await execAsync('git log --since="24 hours ago" --max-count=14 --pretty=format:"%h|||%s"');
-            const lines24 = raw24.trim().split('\n').filter(Boolean);
-            const rawLines = lines24.length >= 3
-                ? lines24
-                : (await execAsync('git log -n 10 --pretty=format:"%h|||%s"')).stdout.trim().split('\n').filter(Boolean);
-            newCommits = rawLines.map(line => {
+            // Récupère uniquement les NOUVEAUX commits depuis le dernier changelog publié (historique chronologique propre)
+            const cmd = hasSince
+                ? `git log ${sinceFullHash}..HEAD --max-count=15 --pretty=format:"%h|||%s"`
+                : 'git log -n 6 --pretty=format:"%h|||%s"';
+            const { stdout: raw } = await execAsync(cmd);
+            newCommits = raw.trim().split('\n').filter(Boolean).map(line => {
                 const [h, ...rest] = line.split('|||');
                 return parseCommit((h || '').trim(), rest.join('|||').trim());
             });
         } catch { }
 
-        // Récupère aussi les derniers commits du Dashboard Web (Hiver-protect/ShieldGuard-wbsite) des dernières 24h
+        // Récupère les nouveaux commits du Dashboard Web depuis le dernier changelog
         let webCommits = [];
         try {
+            const lastSaved = loadLastChangelogData();
+            const lastWebSha = lastSaved.lastWebHash || '';
             const ctrl = new AbortController();
             const timer = setTimeout(() => ctrl.abort(), 5000);
-            const sinceIso = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
-            const res = await fetch(`https://api.github.com/repos/Hiver-protect/ShieldGuard-wbsite/commits?since=${encodeURIComponent(sinceIso)}&per_page=8`, {
+            const res = await fetch(`https://api.github.com/repos/Hiver-protect/ShieldGuard-wbsite/commits?per_page=8`, {
                 headers: { 'User-Agent': 'ShieldGuard-Bot/10.0', 'Accept': 'application/vnd.github+json' },
                 signal: ctrl.signal
             });
@@ -146,15 +146,16 @@ async function getLatestCommitDetails(sinceFullHash = null) {
             if (res.ok) {
                 const list = await res.json();
                 if (Array.isArray(list)) {
-                    webCommits = list
-                        .map(item => {
-                            const msg = String(item?.commit?.message || '').split('\n')[0].trim();
-                            if (!msg || /^merge /i.test(msg)) return null;
-                            const parsed = parseCommit(String(item.sha || '').slice(0, 7), msg);
-                            parsed.isWeb = true;
-                            return parsed;
-                        })
-                        .filter(Boolean);
+                    for (const item of list) {
+                        const sha7 = String(item.sha || '').slice(0, 7);
+                        if (lastWebSha && sha7 === lastWebSha) break;
+                        const msg = String(item?.commit?.message || '').split('\n')[0].trim();
+                        if (!msg || /^merge /i.test(msg)) continue;
+                        const parsed = parseCommit(sha7, msg);
+                        parsed.isWeb = true;
+                        webCommits.push(parsed);
+                        if (!lastWebSha && webCommits.length >= 3) break;
+                    }
                 }
             }
         } catch { }
@@ -454,34 +455,13 @@ async function checkAndSendChangelog(client, forceSend = false) {
             catch { return '10.0.0'; }
         })();
 
-        // Envoie un NOUVEAU message si la dernière annonce date de > 30 min, sinon met à jour le message récent en direct
-        const isRecentMsg = Boolean(lastData?.lastMessageId && lastData?.lastSentAt && (Date.now() - lastData.lastSentAt) < 30 * 60 * 1000);
-        let sentMsgId = null;
-        if (isRecentMsg) {
-            try {
-                const existing = await channel.messages.fetch(lastData.lastMessageId).catch(() => null);
-                if (existing) {
-                    const isLegacy = Boolean(existing.content || existing.embeds?.length);
-                    if (isLegacy) {
-                        const fresh = await channel.send(payload);
-                        sentMsgId = fresh?.id || null;
-                        await existing.delete().catch(() => {});
-                    } else {
-                        await existing.edit(payload);
-                        sentMsgId = existing.id;
-                    }
-                }
-            } catch {}
-        }
-
-        if (!sentMsgId) {
-            const sent = await channel.send(payload);
-            sentMsgId = sent?.id || null;
-        }
+        // Publie TOUJOURS un NOUVEAU message Components V2 (vrai historique chronologique, jamais d'édition de l'ancien)
+        const sent = await channel.send(payload);
+        const sentMsgId = sent?.id || null;
 
         saveLastChangelogData({
             lastCommitHash: commitInfo.fullHash,
-            lastWebHash: latestWebSha,
+            lastWebHash: latestWebSha || lastData.lastWebHash || '',
             lastCombinedSig: combinedSig,
             lastShortHash: commitInfo.hash,
             lastReleaseVersion: pkgVer,
