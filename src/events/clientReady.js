@@ -5,28 +5,47 @@ module.exports = {
     once: true,
 
     async execute(client) {
-        // Présence Discord rotative dynamique (cycle 60s)
+        // Présence Discord Custom Status ultra-pro dynamique (cycle 30s — sans "Joue en partie classée à")
         let presenceIdx = 0;
         const updatePresence = () => {
             const membersCount = client.guilds.cache.reduce((acc, g) => acc + (g.memberCount || 0), 0);
             const guildsCount = client.guilds.cache.size;
-            const activities = [
-                { name: `/help • /setup • ShieldGuard v10.0 🛡️`, type: ActivityType.Watching },
-                { name: `${membersCount.toLocaleString()} membres sur ${guildsCount} serveur(s)`, type: ActivityType.Watching },
-                { name: `15 Playlists Master (300 hits) & 10 Radios 🎵`, type: ActivityType.Listening },
-                { name: `Économie, Boutique & XP Vocal 💰`, type: ActivityType.Competing },
-                { name: `52 Commandes • Anti-Raid IA & Panel Web 🔒`, type: ActivityType.Watching }
+            const cmdCount = client.commands?.size || 55;
+            const statuses = [
+                `🛡️ Protège ${guildsCount} serveur${guildsCount > 1 ? 's' : ''} • ${membersCount.toLocaleString('fr-FR')} membres`,
+                `⚡ Anti-Raid, Anti-Nuke & Anti-Alt Pro v10.0`,
+                `🎵 Musique HD 48kHz & 10 Radios Live 24/7 • /play`,
+                `🎫 Tickets V2, Logs 6 Flux & ${cmdCount} cmd • /help`,
+                `🌐 Dashboard Live • shield-guard-wbsite.vercel.app`
             ];
+            const stateText = statuses[presenceIdx % statuses.length];
             client.user.setPresence({
-                activities: [activities[presenceIdx % activities.length]],
+                activities: [{ name: stateText, state: stateText, type: ActivityType.Custom }],
                 status: 'online'
             });
             presenceIdx++;
         };
         updatePresence();
-        const presenceTimer = setInterval(updatePresence, 60000);
+        const presenceTimer = setInterval(updatePresence, 30000);
         if (client._intervals) client._intervals.add(presenceTimer);
         if (typeof presenceTimer.unref === 'function') presenceTimer.unref();
+
+        // Mise à jour automatique de la Bio / Description officielle de l'Application Discord
+        try {
+            const bioText =
+                `🛡️ **ShieldGuard v10.0** — Protection & All-in-One Pro\n\n` +
+                `• 🔒 Anti-Raid, Anti-Nuke, Anti-Alt & Honeypot 24/7\n` +
+                `• 🎫 Tickets V2, Logs 6 Flux & InviteLogger Pro\n` +
+                `• 🎵 Musique HD 48kHz, 15 Playlists & 10 Radios\n` +
+                `• 💎 Cartes Bienvenue/Rang PNG & Dashboard Live\n\n` +
+                `⚡ /setup • /help • 🌐 https://shield-guard-wbsite.vercel.app`;
+            if (client.application && typeof client.application.edit === 'function') {
+                await client.application.fetch().catch(() => {});
+                if (client.application.description !== bioText) {
+                    await client.application.edit({ description: bioText }).catch(() => {});
+                }
+            }
+        } catch {}
 
         const totalMembers = client.guilds.cache.reduce((acc, g) => acc + (g.memberCount || 0), 0);
         const totalGuilds = client.guilds.cache.size;
