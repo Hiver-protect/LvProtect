@@ -613,16 +613,11 @@ async function resolveSoundCloudFullTrack(searchTerm, requestedBy = 'Playlist') 
         });
 
         if (!fullCandidates.length) return null;
-        const strictNoiseRe = /\b(remix|rmx|remake|rework|funk|phonk|drill|techno|house|hardstyle|club|dj|mix|mashup|sped\s*up|slowed|slow|speed|reverb|nightcore|8d|8-d|karaoke|instrumental|edit|bootleg|flip|tribute|parody|type\s*beat|lofi|lo-fi|snippet|demo)\b/i;
-        const softNoiseRe = /\b(cover|acoustic|piano|reprise)\b/i;
-        const userAskedRemix = strictNoiseRe.test(clean) || softNoiseRe.test(clean);
-        let cleanCandidates = userAskedRemix
+        const strictNoiseRe = /\b(remix|rmx|remake|rework|funk|phonk|drill|techno|house|hardstyle|club|dj|mix|megamix|mashup|sped\s*up|speed\s*up|slowed|slow|speed|reverb|nightcore|8d|8-d|karaoke|instrumental|edit|bootleg|flip|tribute|parody|type\s*beat|lofi|lo-fi|snippet|demo|pitch|pitched|bass\s*boost|cover|acoustic|piano|reprise|live|concert|unplugged|tiktok|chipmunk)\b/i;
+        const userAskedRemix = strictNoiseRe.test(clean);
+        const cleanCandidates = userAskedRemix
             ? fullCandidates
-            : fullCandidates.filter(tr => !strictNoiseRe.test(tr.title || '') && !softNoiseRe.test(tr.title || '') && !/\b(remix|dj|beats|prod)\b/i.test(tr.user?.username || ''));
-        if (!cleanCandidates.length && !userAskedRemix) {
-            // Secondaire : tolère les versions acoustiques/live complètes si aucune version studio n'est dispo sur SoundCloud
-            cleanCandidates = fullCandidates.filter(tr => !strictNoiseRe.test(tr.title || ''));
-        }
+            : fullCandidates.filter(tr => !strictNoiseRe.test(tr.title || '') && !/\b(remix|dj|beats|prod|covers?|karaoke|nightcore)\b/i.test(tr.user?.username || ''));
         if (!cleanCandidates.length) return null;
 
         const STOP = new Set(['the', 'les', 'des', 'une', 'and', 'feat', 'official', 'audio', 'video', 'clip', 'music', 'de', 'du', 'la', 'le', 'et']);
@@ -705,7 +700,8 @@ const AUDIO_FILTERS = {
 function buildFfmpegArgs(state, seekSec = 0) {
     const args = [
         '-loglevel', 'error',
-        '-fflags', '+discardcorrupt+genpts',
+        '-analyzeduration', '2000000',
+        '-probesize', '2000000',
         '-i', 'pipe:0'
     ];
     if (seekSec > 0) {
@@ -713,20 +709,21 @@ function buildFfmpegArgs(state, seekSec = 0) {
     }
     args.push('-vn');
     const af = AUDIO_FILTERS[state?.audioFilter || 'normal'];
-    // Resampling 48kHz synchrone garanti (anti-accélération, anti-pitch drift sur flux 44.1kHz/Opus/AAC/HLS)
-    const filterChain = af ? `${af},aresample=48000:async=1:first_pts=0` : 'aresample=48000:async=1:first_pts=0';
-    args.push('-af', filterChain);
+    // Décodage 48kHz Stéréo pur sans async=1 (zéro déformation, zéro effet robotique, zéro pitch drift)
+    if (af) {
+        args.push('-af', af);
+    }
     args.push('-f', 's16le', '-ar', '48000', '-ac', '2', 'pipe:1');
     return args;
 }
 
-const BAD_VERSION_RE = /\b(sped\s*up|speed\s*up|nightcore|slowed|reverb|8d\s*audio|remix|bootleg|cover|karaoke|instrumental|chipmunk|bass\s*boost|1\s*hour|10\s*hours|looped|tiktok\s*version)\b/i;
+const BAD_VERSION_RE = /\b(sped\s*up|speed\s*up|nightcore|slowed|reverb|8d\s*audio|remix|bootleg|cover|karaoke|instrumental|chipmunk|bass\s*boost|1\s*hour|10\s*hours|looped|tiktok\s*version|pitch|pitched|mashup|live\s+at|concert)\b/i;
 
 function runYtDlpJson(args, timeoutMs = 15000) {
     return new Promise(async (resolve) => {
         const bin = await ensureYtDlpBinary();
         if (!bin) return resolve([]);
-        const cookiesFile = [path.join(process.cwd(), 'cookies.txt'), path.join(process.cwd(), 'data', 'youtube_cookies.txt')].find(p => fs.existsSync(p)) || path.join(process.cwd(), 'data', 'youtube_cookies.txt');
+        const cookiesFile = getYoutubeCookiesPath();
         const fullArgs = fs.existsSync(cookiesFile) ? ['--cookies', cookiesFile, ...args] : [...args];
         const tmpDir = path.join(process.cwd(), 'data', 'tmp');
         if (!fs.existsSync(tmpDir)) fs.mkdirSync(tmpDir, { recursive: true });
@@ -1400,7 +1397,7 @@ async function playTrackInternal(state, track, expectedToken = null) {
                     useCookies: false,
                     playerClients: null,
                     seekSec,
-                    matchFilter: 'duration >= 75',
+                    matchFilter: "duration >= 75 & duration <= 480 & title !~* '(?i)(remix|nightcore|sped.?up|slowed|cover|karaoke|instrumental|8d|reverb|bass.?boost|mashup|live|chipmunk|pitch)'",
                     maxDownloads: 1
                 });
                 if (token !== state.playToken) { cleanupAudioPipeline(state); return; }
