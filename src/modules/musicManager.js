@@ -422,7 +422,11 @@ let _ytCookiesMtime = 0;
 function getYoutubeCookiesPath() {
     const candidates = [
         path.join(process.cwd(), 'cookies.txt'),
-        path.join(process.cwd(), 'data', 'youtube_cookies.txt')
+        path.join(process.cwd(), 'youtube_cookies.txt'),
+        path.join(process.cwd(), 'www.youtube.com_cookies.txt'),
+        path.join(process.cwd(), 'data', 'youtube_cookies.txt'),
+        path.join(process.cwd(), 'data', 'cookies.txt'),
+        path.join(process.cwd(), 'data', 'www.youtube.com_cookies.txt')
     ];
     let best = null;
     let bestMtime = 0;
