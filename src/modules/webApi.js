@@ -1308,6 +1308,47 @@ async function applyGuildPatch(guild, section, body, client, actor = null) {
                 if (body.action === 'member_add_role') await member.roles.add(role, `Web Dashboard (${actor || 'Admin'})`).catch(() => {});
                 else await member.roles.remove(role, `Web Dashboard (${actor || 'Admin'})`).catch(() => {});
             }
+        } else if (body.action === 'member_dm' && body.userId && body.message) {
+            const member = guild.members.cache.get(body.userId)
+                || await guild.members.fetch(body.userId).catch(() => null);
+            const txt = String(body.message || '').trim().slice(0, 1500);
+            if (member && txt) {
+                const dmEmbed = new EmbedBuilder()
+                    .setColor(0x38BDF8)
+                    .setAuthor({ name: `${guild.name} • Message du Staff`, iconURL: guild.iconURL({ dynamic: true }) || undefined })
+                    .setDescription(txt)
+                    .setFooter({ text: `Envoyé par ${actor || 'Staff'} via ShieldGuard` })
+                    .setTimestamp();
+                await member.send({ embeds: [dmEmbed] }).catch(() => {});
+            }
+        } else if (body.action === 'members_bulk_action' && Array.isArray(body.userIds) && body.op) {
+            const ids = body.userIds.map(String).filter(Boolean).slice(0, 25);
+            const reason = String(body.reason || '').trim().slice(0, 200) || `Action groupée Web (${actor || 'Admin'})`;
+            const op = String(body.op);
+            for (const uid of ids) {
+                const member = guild.members.cache.get(uid) || await guild.members.fetch(uid).catch(() => null);
+                if (!member) continue;
+                if (op === 'ban' && member.bannable) {
+                    await member.ban({ reason, deleteMessageSeconds: body.purgeMessages ? 86400 : 0 }).catch(() => {});
+                } else if (op === 'kick' && member.kickable) {
+                    await member.kick(reason).catch(() => {});
+                } else if (op === 'timeout' && member.moderatable) {
+                    const mins = Math.min(10080, Math.max(1, parseInt(body.minutes, 10) || 10));
+                    await member.timeout(mins * 60 * 1000, reason).catch(() => {});
+                } else if (op === 'untimeout' && member.moderatable) {
+                    await member.timeout(null, reason).catch(() => {});
+                } else if (op === 'quarantine') {
+                    await quarantineManager.quarantineMember(member, reason, actor || 'Web Dashboard').catch(() => {});
+                } else if (op === 'release_quarantine') {
+                    await quarantineManager.releaseMember(member, reason).catch(() => {});
+                } else if (op === 'add_role' && body.roleId) {
+                    const role = guild.roles.cache.get(body.roleId);
+                    const me = guild.members.me;
+                    if (role && !role.managed && !isDangerousRole(role) && me && me.roles.highest.position > role.position) {
+                        await member.roles.add(role, reason).catch(() => {});
+                    }
+                }
+            }
         } else if (body.action === 'channel_create' && body.name) {
             const cleanName = String(body.name).trim().slice(0, 40);
             if (cleanName) {
