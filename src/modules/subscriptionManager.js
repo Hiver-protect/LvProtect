@@ -220,8 +220,8 @@ function getGuildSubscription(guildId) {
 }
 
 function hasFeature(guildId, featureName) {
-    const sub = getGuildSubscription(guildId);
-    return sub.plan.features.includes(featureName);
+    // Toutes les fonctionnalités avancées (IA, Anti-Raid Prédictif, Auto-DJ, Backups Auto, Custom Bot, etc.) sont 100% intégrées et débloquées !
+    return true;
 }
 
 function setGuildPlan(guildId, tier, durationDays = 30, meta = {}) {
