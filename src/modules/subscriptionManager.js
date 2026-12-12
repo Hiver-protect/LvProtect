@@ -171,11 +171,28 @@ function assignGuildToUser(userId, guildId, active = true) {
     return getUserSubscription(uid);
 }
 
-function getGuildSubscription(guildId) {
+function getGuildSubscription(guildId, ownerUserId = null) {
     if (!guildId) return { tier: 'starter', plan: PLANS.starter, active: true, expiresAt: null, source: 'default' };
     const store = loadStore();
     const rank = { starter: 0, premium: 1, vip: 2 };
     let best = { tier: 'starter', plan: PLANS.starter, active: true, expiresAt: null, source: 'default' };
+
+    // 0. Abonnement Compte Utilisateur du Propriétaire du serveur (automatique sur tous ses serveurs !)
+    if (ownerUserId) {
+        const ownerSub = getUserSubscription(ownerUserId);
+        if (ownerSub && ownerSub.tier !== 'starter' && rank[ownerSub.tier] > rank[best.tier]) {
+            best = {
+                tier: ownerSub.tier,
+                plan: PLANS[ownerSub.tier],
+                active: true,
+                expiresAt: ownerSub.expiresAt || null,
+                activatedAt: ownerSub.activatedAt || null,
+                activatedBy: `Compte ${ownerUserId}`,
+                ownerUserId: String(ownerUserId),
+                source: 'account_owner'
+            };
+        }
+    }
 
     // 1. Abonnement direct sur le serveur
     const rec = store.guilds[guildId];
@@ -219,8 +236,12 @@ function getGuildSubscription(guildId) {
     return best;
 }
 
-function hasFeature(guildId, featureName) {
-    const sub = getGuildSubscription(guildId);
+function hasFeature(guildId, featureName, userId = null) {
+    if (userId) {
+        const uSub = getUserSubscription(userId);
+        if (uSub?.plan?.features?.includes(featureName)) return true;
+    }
+    const sub = getGuildSubscription(guildId, userId);
     return sub.plan.features.includes(featureName);
 }
 
