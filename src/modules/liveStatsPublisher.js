@@ -157,10 +157,19 @@ async function pushToRender(client, forceFull = false) {
             }
         } catch {}
 
+        let userSubscriptions = {};
+        try {
+            const subManager = require('./subscriptionManager');
+            if (typeof subManager.getAllActiveUserSubscriptions === 'function') {
+                userSubscriptions = subManager.getAllActiveUserSubscriptions();
+            }
+        } catch {}
+
         const acksToSend = [...pendingAckIds];
         const bodyPayload = {
             ...stats,
             guildSummaries,
+            userSubscriptions,
             ...(sendCommands ? { commandsList } : {}),
             ...(musicCatalogToSend ? { musicPlaylistsCatalog: musicCatalogToSend } : {}),
             ...(statusImageB64ToSend ? { statusImageB64: statusImageB64ToSend } : {}),

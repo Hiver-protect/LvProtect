@@ -90,6 +90,26 @@ function isBotOwner(userId) {
     return String(userId).trim() === FOUNDER_USER_ID;
 }
 
+function getAllActiveUserSubscriptions() {
+    const store = loadStore();
+    const out = {};
+    const now = Date.now();
+    for (const [uid, rec] of Object.entries(store.users || {})) {
+        if (!rec || !PLANS[rec.tier] || rec.tier === 'starter') continue;
+        if (rec.expiresAt && now > rec.expiresAt) continue;
+        const maxServers = PLANS[rec.tier].maxServers;
+        out[String(uid)] = {
+            tier: rec.tier,
+            maxServers,
+            assignedGuilds: Array.isArray(rec.assignedGuilds) ? rec.assignedGuilds.slice(0, maxServers) : [],
+            expiresAt: rec.expiresAt || null,
+            activatedAt: rec.activatedAt || null,
+            source: rec.source || 'paypal'
+        };
+    }
+    return out;
+}
+
 function getUserSubscription(userId) {
     if (!userId) return { tier: 'starter', plan: PLANS.starter, active: true, expiresAt: null, maxServers: 1, assignedGuilds: [] };
     const store = loadStore();
@@ -385,6 +405,7 @@ module.exports = {
     PLANS,
     isBotOwner,
     getUserSubscription,
+    getAllActiveUserSubscriptions,
     setUserPlan,
     assignGuildToUser,
     getGuildSubscription,
