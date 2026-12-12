@@ -11,7 +11,16 @@ const {
     ButtonBuilder,
     ButtonStyle,
     StringSelectMenuBuilder,
-    StringSelectMenuOptionBuilder
+    StringSelectMenuOptionBuilder,
+    ContainerBuilder,
+    TextDisplayBuilder,
+    SeparatorBuilder,
+    SeparatorSpacingSize,
+    SectionBuilder,
+    ThumbnailBuilder,
+    MediaGalleryBuilder,
+    MediaGalleryItemBuilder,
+    MessageFlags
 } = require('discord.js');
 const { getConfig, updateConfig, atomicWriteJson } = require('./guildConfig');
 const { getLanguage } = require('./i18n');
@@ -346,6 +355,75 @@ function buildTicketPanel(guild, client, override = {}) {
         components.push(new ActionRowBuilder().addComponents(select));
     }
 
+    // ✨ STYLE MODERNE DISCORD COMPONENTS V2 (Container lumineux avec barre latérale, séparateurs, galerie & contrôles intégrés)
+    if (!override.forceLegacyEmbed && (conf.panelLayout === 'v2' || conf.useComponentsV2 === true)) {
+        const accentColor = parseHexColor(conf.panelColor, 0x22C55E);
+        const titleText = (conf.panelTitle || defaultTitle).replace(/\{server\}/gi, guild.name).slice(0, 200);
+        const footerText = (conf.panelFooter || (isEn
+            ? `ShieldGuard Tickets v10.0 • Secure Support System`
+            : `ShieldGuard Tickets v10.0 • Billetterie Sécurisée 24/7`)).replace(/\{server\}/gi, guild.name);
+
+        let thumbUrl = null;
+        if (conf.panelThumbnail === 'auto') {
+            thumbUrl = guild.iconURL({ extension: 'png', size: 256 }) || client?.user?.displayAvatarURL?.({ extension: 'png', size: 256 }) || null;
+        } else if (conf.panelThumbnail && conf.panelThumbnail !== 'none' && isValidUrl(conf.panelThumbnail)) {
+            thumbUrl = conf.panelThumbnail;
+        }
+
+        const headerText =
+            `## ${titleText}\n` +
+            `🟢 **${isEn ? 'Support Online' : 'Support en ligne'}**  •  📂 **${conf.categories.length}** ${isEn ? 'categories' : 'catégories'}  •  🔒 **${isEn ? 'Private & Archived' : 'Privé & Archivé'}**`;
+
+        const container = new ContainerBuilder().setAccentColor(accentColor);
+
+        if (thumbUrl) {
+            container.addSectionComponents(
+                new SectionBuilder()
+                    .addTextDisplayComponents(new TextDisplayBuilder().setContent(headerText))
+                    .setThumbnailAccessory(new ThumbnailBuilder({ media: { url: thumbUrl } }))
+            );
+        } else {
+            container.addTextDisplayComponents(new TextDisplayBuilder().setContent(headerText));
+        }
+
+        container
+            .addSeparatorComponents(new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Small))
+            .addTextDisplayComponents(new TextDisplayBuilder().setContent(rawDesc.slice(0, 1200)));
+
+        if (conf.panelBanner && isValidUrl(conf.panelBanner)) {
+            container.addMediaGalleryComponents(
+                new MediaGalleryBuilder().addItems(
+                    new MediaGalleryItemBuilder().setURL(conf.panelBanner)
+                )
+            );
+        }
+
+        container
+            .addSeparatorComponents(new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Small))
+            .addTextDisplayComponents(
+                new TextDisplayBuilder().setContent(
+                    `### ${isEn ? '📂 Available Categories' : '📂 Catégories Disponibles'}\n` +
+                    `${categoryLines.slice(0, 1800)}\n\n` +
+                    `${guideBlock}`
+                )
+            )
+            .addSeparatorComponents(new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Small));
+
+        for (const row of components) {
+            container.addActionRowComponents(row);
+        }
+
+        container.addTextDisplayComponents(
+            new TextDisplayBuilder().setContent(`-# 🛡️ ${footerText} • ${guild.name}`)
+        );
+
+        return {
+            components: [container],
+            flags: MessageFlags.IsComponentsV2,
+            allowedMentions: { parse: [] }
+        };
+    }
+
     return { embeds: [embed], components };
 }
 
@@ -355,7 +433,7 @@ function buildTicketPanel(guild, client, override = {}) {
 function buildCustomizerView(guild, client) {
     const isEn = getLanguage(guild.id) === 'en';
     const conf = getTicketConfig(guild.id);
-    const preview = buildTicketPanel(guild, client);
+    const preview = buildTicketPanel(guild, client, { forceLegacyEmbed: true });
 
     const statusEmbed = new EmbedBuilder()
         .setColor(COLORS.INFO)
@@ -458,7 +536,18 @@ async function syncLivePanel(guild, client) {
     if (!msg) return false;
 
     const panelPayload = buildTicketPanel(guild, client);
-    await msg.edit(panelPayload).catch(() => {});
+    try {
+        await msg.edit(panelPayload);
+    } catch {
+        // Migration transparente Embed classique <-> Components V2 (Discord interdit l'edit direct entre les 2 formats)
+        try {
+            const fresh = await channel.send(panelPayload);
+            if (fresh?.id) {
+                updateTicketConfig(guild.id, { panelMessageId: fresh.id, panelChannelId: channel.id });
+                await msg.delete().catch(() => {});
+            }
+        } catch {}
+    }
     return true;
 }
 

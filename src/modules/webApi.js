@@ -900,7 +900,7 @@ async function applyGuildPatch(guild, section, body, client, actor = null) {
             updateConfig(guildId, 'automodBypassRoles', body.automodBypassRoles.slice(0, 30));
         }
     } else if (section === 'tickets') {
-        const allowed = ['categoryId', 'supportRoleId', 'logChannelId', 'panelStyle', 'panelTitle', 'panelDescription', 'panelColor', 'panelBanner', 'panelThumbnail', 'panelFooter', 'welcomeMessage', 'maxTicketsPerUser', 'categories'];
+        const allowed = ['categoryId', 'supportRoleId', 'logChannelId', 'panelStyle', 'panelLayout', 'useComponentsV2', 'panelTitle', 'panelDescription', 'panelColor', 'panelBanner', 'panelThumbnail', 'panelFooter', 'welcomeMessage', 'maxTicketsPerUser', 'categories'];
         const patch = {};
         for (const k of allowed) {
             if (Object.prototype.hasOwnProperty.call(body, k)) patch[k] = body[k];
