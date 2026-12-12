@@ -717,15 +717,68 @@ async function applyGuildPatch(guild, section, body, client, actor = null) {
         }
         const title = String(body.title || '').trim().slice(0, 256);
         const message = String(body.message || '').trim().slice(0, 3500);
-        if (!title && !message) throw new Error('Annonce vide.');
+        const fields = Array.isArray(body.fields)
+            ? body.fields
+                .map(f => ({
+                    name: String(f?.name || '').trim().slice(0, 256),
+                    value: String(f?.value || '').trim().slice(0, 1024),
+                    inline: Boolean(f?.inline)
+                }))
+                .filter(f => f.name && f.value)
+                .slice(0, 6)
+            : [];
+        if (!title && !message && !fields.length) throw new Error('Annonce vide.');
+
         const embed = new EmbedBuilder()
-            .setColor(ticketConfig.parseHexColor(body.color, 0xED4245))
-            .setFooter({ text: `ShieldGuard • ${actor || 'Web Dashboard'}` })
-            .setTimestamp();
+            .setColor(ticketConfig.parseHexColor(body.color, 0x38BDF8))
+            .setFooter({ text: String(body.footerText || '').trim().slice(0, 120) || `ShieldGuard • ${actor || 'Web Dashboard'}` });
+        if (body.showTimestamp !== false) embed.setTimestamp();
+        if (body.authorName && String(body.authorName).trim()) {
+            const authorObj = { name: String(body.authorName).trim().slice(0, 128) };
+            if (body.authorIcon && /^https?:\/\//i.test(String(body.authorIcon).trim())) {
+                authorObj.iconURL = String(body.authorIcon).trim();
+            }
+            embed.setAuthor(authorObj);
+        }
         if (title) embed.setTitle(title);
+        if (body.titleUrl && /^https?:\/\//i.test(String(body.titleUrl).trim())) {
+            embed.setURL(String(body.titleUrl).trim());
+        }
         if (message) embed.setDescription(message.replace(/\\n/g, '\n'));
-        if (body.image && /^https?:\/\//i.test(String(body.image).trim())) embed.setImage(String(body.image).trim());
-        await channel.send({ embeds: [embed], allowedMentions: { parse: [] } });
+        if (fields.length) embed.addFields(fields);
+        if (body.thumbnail && /^https?:\/\//i.test(String(body.thumbnail).trim())) {
+            embed.setThumbnail(String(body.thumbnail).trim());
+        }
+        if (body.image && /^https?:\/\//i.test(String(body.image).trim())) {
+            embed.setImage(String(body.image).trim());
+        }
+
+        // Optional clickable Link Buttons (up to 3)
+        const components = [];
+        const rawButtons = Array.isArray(body.buttons) ? body.buttons.slice(0, 3) : [];
+        const validButtons = rawButtons
+            .map(b => ({ label: String(b?.label || '').trim().slice(0, 60), url: String(b?.url || '').trim() }))
+            .filter(b => b.label && /^https?:\/\//i.test(b.url));
+        if (validButtons.length) {
+            const { ActionRowBuilder, ButtonBuilder, ButtonStyle } = require('discord.js');
+            const row = new ActionRowBuilder().addComponents(
+                validButtons.map(b => new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel(b.label).setURL(b.url))
+            );
+            components.push(row);
+        }
+
+        // Optional safe role mention
+        let content = undefined;
+        let allowedMentions = { parse: [] };
+        if (body.mentionRoleId === 'here') {
+            content = '@here';
+            allowedMentions = { parse: ['everyone'] };
+        } else if (body.mentionRoleId && guild.roles.cache.has(body.mentionRoleId)) {
+            content = `<@&${body.mentionRoleId}>`;
+            allowedMentions = { roles: [body.mentionRoleId] };
+        }
+
+        await channel.send({ content, embeds: [embed], components, allowedMentions });
     } else if (section === 'actions' && body.action === 'create_poll') {
         const channel = guild.channels.cache.get(body.channelId);
         if (channel && channel.isTextBased() && channel.guildId === guildId) {
