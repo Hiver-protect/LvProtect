@@ -156,10 +156,20 @@ async function handleButton(interaction, client) {
         if (id === "cancel_close_ticket") return await ticketManager.cancelClose(interaction, client);
         if (id === "save_logs") return await ticketManager.saveLogs(interaction, client);
 
-        // --- GESTIONNAIRE DE VÉRIFICATION (compatible Salon & DM) ---
+        // --- GESTIONNAIRE DE VÉRIFICATION PRO (Captcha HD, Calcul Rapide, Regen, Aide & Statut) ---
         if (id === 'verify_start_panel') {
             if (!interaction.member) return;
-            return await vEngine.startVerification(interaction.member, interaction);
+            return await vEngine.startVerification(interaction.member, interaction, 'image');
+        }
+        if (id === 'verify_start_math') {
+            if (!interaction.member) return;
+            return await vEngine.startVerification(interaction.member, interaction, 'math');
+        }
+        if (id === 'verify_info_panel') {
+            return await vEngine.handleInfoButton(interaction);
+        }
+        if (id.startsWith('verify_regen_')) {
+            return await vEngine.handleRegenButton(interaction);
         }
         if (id.startsWith('verify_btn_')) {
             return await vEngine.handleButton(interaction, client);
