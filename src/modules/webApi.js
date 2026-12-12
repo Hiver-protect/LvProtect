@@ -771,31 +771,34 @@ async function applyGuildPatch(guild, section, body, client, actor = null) {
         await verificationEngine.saveConfig(guildId, patch);
         if (roleId) updateConfig(guildId, 'verifiedRole', roleId);
     } else if (section === 'premium') {
-        if (typeof body.aiModEnabled === 'boolean') updateConfig(guildId, 'aiModEnabled', body.aiModEnabled);
-        if (['low', 'medium', 'strict'].includes(body.aiModSensitivity)) updateConfig(guildId, 'aiModSensitivity', body.aiModSensitivity);
-        if (['delete', 'timeout', 'quarantine'].includes(body.aiModAction)) updateConfig(guildId, 'aiModAction', body.aiModAction);
-        if (typeof body.autoDjEnabled === 'boolean') updateConfig(guildId, 'autoDjEnabled', body.autoDjEnabled);
-        if (typeof body.predictiveAntiRaid === 'boolean') updateConfig(guildId, 'predictiveAntiRaid', body.predictiveAntiRaid);
-        if (typeof body.welcomeGifUrl === 'string') {
+        if (!subManager.hasFeature(guildId, 'ai_mod') && !subManager.hasFeature(guildId, 'auto_dj') && !subManager.hasFeature(guildId, 'custom_branding')) {
+            throw new Error('Abonnement Premium ou VIP requis pour modifier ces fonctionnalités avancées.');
+        }
+        if (typeof body.aiModEnabled === 'boolean' && subManager.hasFeature(guildId, 'ai_mod')) updateConfig(guildId, 'aiModEnabled', body.aiModEnabled);
+        if (['low', 'medium', 'strict'].includes(body.aiModSensitivity) && subManager.hasFeature(guildId, 'ai_mod')) updateConfig(guildId, 'aiModSensitivity', body.aiModSensitivity);
+        if (['delete', 'timeout', 'quarantine'].includes(body.aiModAction) && subManager.hasFeature(guildId, 'ai_mod')) updateConfig(guildId, 'aiModAction', body.aiModAction);
+        if (typeof body.autoDjEnabled === 'boolean' && subManager.hasFeature(guildId, 'auto_dj')) updateConfig(guildId, 'autoDjEnabled', body.autoDjEnabled);
+        if (typeof body.predictiveAntiRaid === 'boolean' && subManager.hasFeature(guildId, 'predictive_raid')) updateConfig(guildId, 'predictiveAntiRaid', body.predictiveAntiRaid);
+        if (typeof body.welcomeGifUrl === 'string' && subManager.hasFeature(guildId, 'gif_cards')) {
             const gif = body.welcomeGifUrl.trim();
             updateConfig(guildId, 'welcomeGifUrl', /^https?:\/\/.+/i.test(gif) ? gif.slice(0, 320) : '');
         }
-        if (Object.prototype.hasOwnProperty.call(body, 'voiceRecapChannel')) {
+        if (Object.prototype.hasOwnProperty.call(body, 'voiceRecapChannel') && subManager.hasFeature(guildId, 'voice_recap')) {
             updateConfig(guildId, 'voiceRecapChannel', body.voiceRecapChannel || null);
         }
-        if (typeof body.autoBackupEnabled === 'boolean') updateConfig(guildId, 'autoBackupEnabled', body.autoBackupEnabled);
-        if (Number(body.autoBackupHours) >= 1) updateConfig(guildId, 'autoBackupHours', Math.min(168, Math.max(1, Math.round(Number(body.autoBackupHours)))));
-        if (typeof body.htmlTranscripts === 'boolean') ticketConfig.updateTicketConfig(guildId, { htmlTranscripts: body.htmlTranscripts });
-        if (typeof body.globalBanlistEnabled === 'boolean') updateConfig(guildId, 'globalBanlistEnabled', body.globalBanlistEnabled);
-        if (typeof body.privateApiEnabled === 'boolean') updateConfig(guildId, 'privateApiEnabled', body.privateApiEnabled);
-        if (typeof body.customBotColor === 'string' && /^#[0-9a-fA-F]{6}$/.test(body.customBotColor.trim())) {
+        if (typeof body.autoBackupEnabled === 'boolean' && subManager.hasFeature(guildId, 'auto_backup')) updateConfig(guildId, 'autoBackupEnabled', body.autoBackupEnabled);
+        if (Number(body.autoBackupHours) >= 1 && subManager.hasFeature(guildId, 'auto_backup')) updateConfig(guildId, 'autoBackupHours', Math.min(168, Math.max(1, Math.round(Number(body.autoBackupHours)))));
+        if (typeof body.htmlTranscripts === 'boolean' && subManager.hasFeature(guildId, 'html_transcripts')) ticketConfig.updateTicketConfig(guildId, { htmlTranscripts: body.htmlTranscripts });
+        if (typeof body.globalBanlistEnabled === 'boolean' && subManager.hasFeature(guildId, 'global_banlist')) updateConfig(guildId, 'globalBanlistEnabled', body.globalBanlistEnabled);
+        if (typeof body.privateApiEnabled === 'boolean' && subManager.hasFeature(guildId, 'private_api')) updateConfig(guildId, 'privateApiEnabled', body.privateApiEnabled);
+        if (typeof body.customBotColor === 'string' && /^#[0-9a-fA-F]{6}$/.test(body.customBotColor.trim()) && subManager.hasFeature(guildId, 'custom_branding')) {
             updateConfig(guildId, 'customBotColor', body.customBotColor.trim());
         }
-        if (typeof body.customBotFooter === 'string') updateConfig(guildId, 'customBotFooter', body.customBotFooter.trim().slice(0, 80));
-        if (typeof body.customBotName === 'string') {
+        if (typeof body.customBotFooter === 'string' && subManager.hasFeature(guildId, 'custom_branding')) updateConfig(guildId, 'customBotFooter', body.customBotFooter.trim().slice(0, 80));
+        if (typeof body.customBotName === 'string' && subManager.hasFeature(guildId, 'custom_branding')) {
             const nick = body.customBotName.trim().slice(0, 32);
             updateConfig(guildId, 'customBotName', nick);
-            if (subManager.hasFeature(guildId, 'custom_branding') && guild.members?.me) {
+            if (guild.members?.me) {
                 await guild.members.me.setNickname(nick || null, `ShieldGuard VIP Branding (${actor || 'Admin'})`).catch(() => {});
             }
         }
