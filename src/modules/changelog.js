@@ -3,7 +3,16 @@
  * @description Diffuseur de Changelog éditorial ultra-clean (Markdown structuré, complet & lisible) dans le salon 1577049234497216538.
  */
 
-const { ActionRowBuilder, ButtonBuilder, ButtonStyle } = require('discord.js');
+const {
+    ActionRowBuilder,
+    ButtonBuilder,
+    ButtonStyle,
+    ContainerBuilder,
+    TextDisplayBuilder,
+    SeparatorBuilder,
+    SeparatorSpacingSize,
+    MessageFlags
+} = require('discord.js');
 const { exec } = require('child_process');
 const { promisify } = require('util');
 const execAsync = promisify(exec);
@@ -111,18 +120,43 @@ async function getLatestCommitDetails(sinceFullHash = null) {
         const range = hasSince ? `${sinceFullHash}..HEAD` : '-n 5';
 
         try {
-            const cmd = range.startsWith('-n')
-                ? 'git log -n 5 --pretty=format:"%h|||%s"'
-                : `git log ${range} --max-count=15 --pretty=format:"%h|||%s"`;
-            const { stdout: raw } = await execAsync(cmd);
-            newCommits = raw
-                .trim()
-                .split('\n')
-                .filter(Boolean)
-                .map(line => {
-                    const [h, ...rest] = line.split('|||');
-                    return parseCommit((h || '').trim(), rest.join('|||').trim());
-                });
+            // Récupère TOUS les commits des dernières 24h (jamais juste 1 seul commit isolé !)
+            const { stdout: raw24 } = await execAsync('git log --since="24 hours ago" --max-count=14 --pretty=format:"%h|||%s"');
+            const lines24 = raw24.trim().split('\n').filter(Boolean);
+            const rawLines = lines24.length >= 3
+                ? lines24
+                : (await execAsync('git log -n 10 --pretty=format:"%h|||%s"')).stdout.trim().split('\n').filter(Boolean);
+            newCommits = rawLines.map(line => {
+                const [h, ...rest] = line.split('|||');
+                return parseCommit((h || '').trim(), rest.join('|||').trim());
+            });
+        } catch { }
+
+        // Récupère aussi les derniers commits du Dashboard Web (Hiver-protect/ShieldGuard-wbsite) des dernières 24h
+        let webCommits = [];
+        try {
+            const ctrl = new AbortController();
+            const timer = setTimeout(() => ctrl.abort(), 5000);
+            const sinceIso = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+            const res = await fetch(`https://api.github.com/repos/Hiver-protect/ShieldGuard-wbsite/commits?since=${encodeURIComponent(sinceIso)}&per_page=8`, {
+                headers: { 'User-Agent': 'ShieldGuard-Bot/10.0', 'Accept': 'application/vnd.github+json' },
+                signal: ctrl.signal
+            });
+            clearTimeout(timer);
+            if (res.ok) {
+                const list = await res.json();
+                if (Array.isArray(list)) {
+                    webCommits = list
+                        .map(item => {
+                            const msg = String(item?.commit?.message || '').split('\n')[0].trim();
+                            if (!msg || /^merge /i.test(msg)) return null;
+                            const parsed = parseCommit(String(item.sha || '').slice(0, 7), msg);
+                            parsed.isWeb = true;
+                            return parsed;
+                        })
+                        .filter(Boolean);
+                }
+            }
         } catch { }
 
         try {
@@ -150,6 +184,7 @@ async function getLatestCommitDetails(sinceFullHash = null) {
             author: author.trim(),
             date: date.trim(),
             newCommits,
+            webCommits,
             changedModules,
             history: newCommits.map(c => `• **${c.text}**`)
         };
@@ -324,8 +359,77 @@ function getChangelogButtons() {
     );
 }
 
+function buildChangelogPayload(commitInfo, client) {
+    const botMention = client?.user?.id ? `<@${client.user.id}>` : '**ShieldGuard**';
+    const pkgVer = (() => {
+        try { return require(path.join(process.cwd(), 'package.json')).version || '10.0.0'; }
+        catch { return '10.0.0'; }
+    })();
+
+    const allCommits = [
+        ...(commitInfo.newCommits || []),
+        ...(commitInfo.webCommits || [])
+    ];
+
+    const seenTexts = new Set();
+    const grouped = new Map();
+    for (const c of allCommits) {
+        const bullet = humanizeFrenchBullet(c);
+        const dedupKey = bullet.toLowerCase().slice(0, 65);
+        if (seenTexts.has(dedupKey)) continue;
+        seenTexts.add(dedupKey);
+
+        let key;
+        if (c.isWeb) {
+            key = '🌐 Dashboard Web & Design';
+        } else if (c.type === 'fix') {
+            key = '🔧 Corrections & Stabilité';
+        } else if (c.type === 'perf') {
+            key = '⚡ Performance & Temps Réel';
+        } else {
+            key = `${c.scopeInfo[0]} ${c.scopeInfo[1]}`;
+        }
+        if (!grouped.has(key)) grouped.set(key, []);
+        if (grouped.get(key).length < 6) grouped.get(key).push(bullet);
+    }
+
+    const totalShown = [...grouped.values()].reduce((s, arr) => s + arr.length, 0);
+    const nowTs = Math.floor(Date.now() / 1000);
+
+    const container = new ContainerBuilder()
+        .setAccentColor(0x38BDF8)
+        .addTextDisplayComponents(
+            new TextDisplayBuilder().setContent(
+                `## 🚀 ShieldGuard v${pkgVer} — Journal des Mises à Jour\n` +
+                `Bonjour à tous ! 👋 **${totalShown} améliorations & correctifs** ont été déployés sur ${botMention} et le Dashboard Web (<t:${nowTs}:R>).`
+            )
+        )
+        .addSeparatorComponents(new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Small));
+
+    let charBudget = 3200;
+    for (const [catTitle, bullets] of grouped.entries()) {
+        const block = `### ${catTitle}\n${bullets.join('\n')}`;
+        if (charBudget - block.length < 200) break;
+        charBudget -= block.length;
+        container.addTextDisplayComponents(new TextDisplayBuilder().setContent(block));
+    }
+
+    container
+        .addSeparatorComponents(new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Small))
+        .addActionRowComponents(getChangelogButtons())
+        .addTextDisplayComponents(
+            new TextDisplayBuilder().setContent(`-# 🛡️ ShieldGuard v${pkgVer} • Build \`${commitInfo.hash}\` • Bot & Site Web synchronisés en direct`)
+        );
+
+    return {
+        components: [container],
+        flags: MessageFlags.IsComponentsV2,
+        allowedMentions: { parse: [] }
+    };
+}
+
 /**
- * Vérifie si un nouveau commit a été déployé et publie un changelog propre et complet
+ * Vérifie si un nouveau commit a été déployé et publie un changelog complet (Bot + Site Web) en Components V2
  */
 async function checkAndSendChangelog(client, forceSend = false) {
     try {
@@ -342,31 +446,34 @@ async function checkAndSendChangelog(client, forceSend = false) {
             return false;
         }
 
-        const fullText = buildChangelogText(commitInfo, client);
-        const chunks = splitDiscordMessages(fullText, 1950);
+        const payload = buildChangelogPayload(commitInfo, client);
         const pkgVer = (() => {
-            try { return require(path.join(process.cwd(), 'package.json')).version || '7.0.0'; }
-            catch { return '7.0.0'; }
+            try { return require(path.join(process.cwd(), 'package.json')).version || '10.0.0'; }
+            catch { return '10.0.0'; }
         })();
 
         let sentMsgId = null;
-        if (chunks.length === 1 && lastData?.lastMessageId && lastData?.lastReleaseVersion === pkgVer) {
+        if (lastData?.lastMessageId && lastData?.lastReleaseVersion === pkgVer) {
             try {
                 const existing = await channel.messages.fetch(lastData.lastMessageId).catch(() => null);
                 if (existing) {
-                    await existing.edit({ content: chunks[0], components: [getChangelogButtons()], allowedMentions: { parse: [] } });
-                    sentMsgId = existing.id;
+                    const isLegacy = Boolean(existing.content || existing.embeds?.length);
+                    if (isLegacy) {
+                        // Migration transparente de l'ancien message texte vers Components V2
+                        const fresh = await channel.send(payload);
+                        sentMsgId = fresh?.id || null;
+                        await existing.delete().catch(() => {});
+                    } else {
+                        await existing.edit(payload);
+                        sentMsgId = existing.id;
+                    }
                 }
             } catch {}
         }
 
         if (!sentMsgId) {
-            for (let i = 0; i < chunks.length; i++) {
-                const payload = { content: chunks[i], allowedMentions: { parse: [] } };
-                if (i === chunks.length - 1) payload.components = [getChangelogButtons()];
-                const sent = await channel.send(payload);
-                if (i === chunks.length - 1) sentMsgId = sent?.id || null;
-            }
+            const sent = await channel.send(payload);
+            sentMsgId = sent?.id || null;
         }
 
         saveLastChangelogData({
@@ -377,7 +484,7 @@ async function checkAndSendChangelog(client, forceSend = false) {
             lastSentAt: Date.now()
         });
 
-        console.log(`\x1b[32m[CHANGELOG]\x1b[0m ✅ Changelog v${pkgVer} (${commitInfo.hash}) publié proprement en ${chunks.length} message(s) !`);
+        console.log(`\x1b[32m[CHANGELOG]\x1b[0m ✅ Changelog complet v${pkgVer} (${commitInfo.hash}) publié en Components V2 !`);
         return true;
     } catch (err) {
         console.error(`❌ [CHANGELOG] Erreur envoi : ${err.message}`);
