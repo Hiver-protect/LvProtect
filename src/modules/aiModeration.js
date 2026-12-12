@@ -16,11 +16,12 @@ const TOXIC_PATTERNS = [
 
 const SCAM_PATTERNS = [
     { re: /\b(free\s*nitro|nitro\s*gratuit|claim\s*your\s*gift|steam\s*gift\s*50\$|airdrop\s*crypto|elon\s*musk\s*giveaway|double\s*your\s*btc|free\s*robux|robux\s*gratuit)\b/i, weight: 0.92, category: 'scam / phishing' },
-    { re: /\b(dm\s*me\s*for\s*free|envoie\s*ton\s*mot\s*de\s*passe|partage\s*ton\s*token|qr\s*code\s*verify|scan\s*to\s*claim|verify\s*your\s*wallet|seed\s*phrase)\b/i, weight: 0.88, category: 'social-engineering' },
-    { re: /\b(invest\s*\$?\d+.*profit|guaranteed\s*returns|whatsapp\s*\+\d{8,}|telegram\s*@\w+.*cash|make\s*\$?\d+\s*(a\s*day|daily)\s*from\s*home)\b/i, weight: 0.84, category: 'financial-scam' }
+    { re: /\b(dm\s*me\s*for\s*free|envoie\s*ton\s*mot\s*de\s*passe|partage\s*ton\s*token|qr\s*code\s*verify|scan\s*to\s*claim|verify\s*your\s*wallet|seed\s*phrase|recovery\s*phrase|connect\s*wallet\s*to\s*claim)\b/i, weight: 0.90, category: 'social-engineering / drainer' },
+    { re: /\b(invest\s*\$?\d+.*profit|guaranteed\s*returns|whatsapp\s*\+\d{8,}|telegram\s*@\w+.*cash|make\s*\$?\d+\s*(a\s*day|daily)\s*from\s*home)\b/i, weight: 0.84, category: 'financial-scam' },
+    { re: /\b(try\s*my\s*new\s*game.*password|test\s*mon\s*jeu.*mot\s*de\s*passe|password\s*is\s*\d{3,6}.*\.zip|decrypt\s*archive.*pass)\b/i, weight: 0.93, category: 'malware-distribution' }
 ];
 
-const PHISHING_DOMAIN_RE = /\b(?:discrod|dlscord|disc0rd|discorcl|discord-?nitro|discord-?gift|discord-?app|steancommunity|stearncommunity|steamcornmunity|free-?nitro|nitro-?drop|airdrop-?claim|robux-?free)\.[a-z]{2,12}\b/i;
+const PHISHING_DOMAIN_RE = /\b(?:discrod|dlscord|disc0rd|discorcl|discord-?nitro|discord-?gift|discord-?app|steancommunity|stearncommunity|steamcornmunity|free-?nitro|nitro-?drop|airdrop-?claim|robux-?free|wallet-?connect-?claim|metamask-?verify|grabify\.link|iplogger\.org)\.[a-z]{2,12}\b/i;
 
 const SENSITIVITY_THRESHOLDS = {
     low: 0.88,

@@ -10,6 +10,7 @@ const path = require('path');
 const os = require('os');
 const zlib = require('zlib');
 const database = require('./database');
+const cyberSecurity = require('./cyberSecurity');
 const { ChannelType, PermissionsBitField, PermissionFlagsBits, EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle } = require('discord.js');
 
 const DEFAULT_PUBLIC_WEB_URL = 'https://shield-guard-wbsite.vercel.app';
@@ -2074,7 +2075,7 @@ function readJsonBody(req) {
         req.on('end', () => {
             if (!body.trim()) return resolve({});
             try {
-                resolve(JSON.parse(body));
+                resolve(cyberSecurity.sanitizeJsonObject(JSON.parse(body)));
             } catch {
                 reject(new Error('Invalid JSON'));
             }
@@ -2088,6 +2089,7 @@ function readJsonBody(req) {
 // ==========================================
 async function handleRequest(req, res, client) {
     setCorsHeaders(req, res);
+    cyberSecurity.applySecurityHeaders(req, res, true);
     if (req.method === 'OPTIONS') {
         res.writeHead(204);
         return res.end();
@@ -2096,6 +2098,18 @@ async function handleRequest(req, res, client) {
     const host = req.headers.host || 'localhost';
     const url = new URL(req.url, `http://${host}`);
     const pathname = url.pathname;
+
+    // WAF Applicatif (bloque sondes .env/.git/wp-admin, path traversal, SQLi/XSS, scanners)
+    const wafCheck = cyberSecurity.inspectHttpRequest(req, pathname);
+    if (wafCheck.blocked) {
+        return sendJson(req, res, wafCheck.status || 403, { error: wafCheck.reason });
+    }
+
+    // Rate Limiter global par IP (protège l'API contre le flood / DDoS applicatif)
+    if (!checkRateLimit(`global:${getClientIp(req)}`, 180, 60 * 1000)) {
+        res.setHeader('Retry-After', '60');
+        return sendJson(req, res, 429, { error: 'RATE_LIMITED' });
+    }
 
     // 1. HEALTH & STATS PUBLICS
     if (req.method === 'GET' && (pathname === '/api/health' || pathname === '/api/stats')) {

@@ -16,6 +16,7 @@ const quarantineManager = require('./quarantineManager');
 const subManager = require('./subscriptionManager');
 const aiModeration = require('./aiModeration');
 const globalBanlist = require('./globalBanlist');
+const cyberSecurity = require('./cyberSecurity');
 
 // Mémoires de suivi en temps réel
 const recentJoins = new Map();          // guildId -> Array of timestamps
@@ -850,6 +851,70 @@ async function handleMessageSecurity(message, client) {
 
         await sendSecurityLog(message.guild, tokenEmbed, client);
         return true;
+    }
+
+    // ==========================================
+    // 🔐 1.5 MOTEUR CYBERSÉCURITÉ AVANCÉ (DLP Secrets, Anti-Malware, IP-Logger, Punycode, OAuth2)
+    // ==========================================
+    try {
+        const cyberRes = cyberSecurity.scanMessage(message, { isStaff: isStaff(member) });
+        if (cyberRes?.threat) {
+            await message.delete().catch(() => {});
+            cyberSecurity.recordCyberEvent(guildId, cyberRes.type, cyberRes.severity, message.author.id, cyberRes.detail);
+
+            const reasonText = isEn ? cyberRes.labelEn : cyberRes.labelFr;
+            let actionApplied = isEn ? '🗑️ Message deleted' : '🗑️ Message supprimé';
+
+            if (cyberRes.isDlp) {
+                await message.author.send({
+                    content: isEn
+                        ? `🔐 **CYBERSECURITY DLP ALERT:** You posted a sensitive secret (**${cyberRes.detail}**) in **${message.guild.name}**. Your message was instantly deleted — rotate/revoke this credential immediately!`
+                        : `🔐 **ALERTE CYBERSÉCURITÉ DLP :** Tu as publié un secret sensible (**${cyberRes.detail}**) sur **${message.guild.name}**. Ton message a été supprimé instantanément — révoque et régénère cette clé au plus vite !`
+                }).catch(() => {});
+                actionApplied = isEn ? '🗑️ Deleted + Private DLP Warning' : '🗑️ Supprimé + Alerte MP DLP';
+            } else if (cyberRes.action === 'delete_quarantine' && member?.moderatable) {
+                const qOk = await quarantineManager.quarantineMember(member, `[ShieldGuard Cyber] ${reasonText}`, client).then(() => true).catch(() => false);
+                if (qOk) {
+                    actionApplied = isEn ? '🔒 Quarantined (Malware/Stealer)' : '🔒 Mis en Quarantaine (Malware/Stealer)';
+                } else {
+                    await member.timeout(30 * 60 * 1000, `[ShieldGuard Cyber] ${reasonText}`).catch(() => {});
+                    actionApplied = isEn ? '⏱️ Timeout 30m' : '⏱️ Exclu temporairement 30m';
+                }
+            } else if (cyberRes.action === 'delete_timeout' && member?.moderatable) {
+                await member.timeout(15 * 60 * 1000, `[ShieldGuard Cyber] ${reasonText}`).catch(() => {});
+                actionApplied = isEn ? '⏱️ Timeout 15m' : '⏱️ Exclu temporairement 15m';
+            } else if (cyberRes.action === 'delete_warn') {
+                warnStore.addWarn(guildId, message.author.id, client.user.id, `[Cyber] ${reasonText}`);
+                actionApplied = isEn ? '⚠️ Deleted + Warning' : '⚠️ Supprimé + Avertissement';
+            }
+
+            const cyberEmbed = new EmbedBuilder()
+                .setColor(cyberRes.severity === 'critical' ? 0xEF4444 : 0xF59E0B)
+                .setTitle(isEn ? '🔐 ShieldGuard CyberDefense • Threat Neutralized' : '🔐 ShieldGuard CyberDéfense • Menace Neutralisée')
+                .setDescription(`**${reasonText}**`)
+                .addFields(
+                    { name: isEn ? '👤 Author' : '👤 Auteur', value: `${message.author.tag} (\`${message.author.id}\`)`, inline: true },
+                    { name: isEn ? '📍 Channel' : '📍 Salon', value: `<#${message.channel.id}>`, inline: true },
+                    { name: isEn ? '⚡ Severity' : '⚡ Gravité', value: `\`${String(cyberRes.severity || 'high').toUpperCase()}\``, inline: true },
+                    { name: isEn ? '🛡️ Action' : '🛡️ Action', value: actionApplied, inline: true },
+                    { name: isEn ? '🔎 Signature' : '🔎 Signature', value: `\`${cyberRes.type}\``, inline: true }
+                )
+                .setFooter({ text: 'ShieldGuard v10.0 • Moteur Cybersécurité & DLP' })
+                .setTimestamp();
+
+            await sendSecurityLog(message.guild, cyberEmbed, client);
+            if (!cyberRes.isDlp) {
+                await sendAutoModNotice(
+                    message.channel,
+                    isEn
+                        ? `🔐 **ShieldGuard CyberDefense** — <@${message.author.id}>: **${reasonText}**.`
+                        : `🔐 **ShieldGuard CyberDéfense** — <@${message.author.id}> : **${reasonText}**.`
+                );
+            }
+            return true;
+        }
+    } catch (cyErr) {
+        console.error('[CYBER] Erreur scanMessage:', cyErr.message);
     }
 
     // ==========================================
