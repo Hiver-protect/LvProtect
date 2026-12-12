@@ -283,15 +283,15 @@ function humanizeFrenchBullet(c) {
     ];
     for (const [re, rep] of replacements) s = s.replace(re, rep);
     s = s.replace(/\s+/g, ' ').replace(/:\s*:/g, ':').trim();
-    // Met en gras la première partie avant ":" ou "—" si présente, sinon le titre du domaine
-    const splitMatch = s.match(/^([^:—-]{3,42})\s*[:—-]\s*(.+)$/);
+    // Met en gras uniquement avant ":" ou " — " (jamais sur un tiret interne comme "yt-dlp", "1-clic" ou "ultra-rapide")
+    const splitMatch = s.match(/^([^:—]{3,42})\s*(?::|—)\s*(.+)$/);
     if (splitMatch) {
         const head = splitMatch[1].trim().replace(/^\w/, ch => ch.toUpperCase());
         const tail = splitMatch[2].trim().replace(/\.$/, '');
         return `- **${head}** : ${tail}.`;
     }
     const clean = s.replace(/\.$/, '');
-    return `- **${c.scopeInfo[1]}** : ${clean}.`;
+    return `- **${c.scopeInfo[1]}** : ${clean.charAt(0).toUpperCase() + clean.slice(1)}.`;
 }
 
 function buildChangelogText(commitInfo, client) {
@@ -436,7 +436,9 @@ async function checkAndSendChangelog(client, forceSend = false) {
         const lastData = loadLastChangelogData();
         const commitInfo = await getLatestCommitDetails(lastData.lastCommitHash || null);
 
-        if (!forceSend && lastData.lastCommitHash === commitInfo.fullHash) {
+        const latestWebSha = commitInfo.webCommits?.[0]?.hash || '';
+        const combinedSig = `${commitInfo.fullHash}|${latestWebSha}`;
+        if (!forceSend && lastData.lastCombinedSig === combinedSig) {
             return false;
         }
 
@@ -452,14 +454,15 @@ async function checkAndSendChangelog(client, forceSend = false) {
             catch { return '10.0.0'; }
         })();
 
+        // Envoie un NOUVEAU message si la dernière annonce date de > 30 min, sinon met à jour le message récent en direct
+        const isRecentMsg = Boolean(lastData?.lastMessageId && lastData?.lastSentAt && (Date.now() - lastData.lastSentAt) < 30 * 60 * 1000);
         let sentMsgId = null;
-        if (lastData?.lastMessageId && lastData?.lastReleaseVersion === pkgVer) {
+        if (isRecentMsg) {
             try {
                 const existing = await channel.messages.fetch(lastData.lastMessageId).catch(() => null);
                 if (existing) {
                     const isLegacy = Boolean(existing.content || existing.embeds?.length);
                     if (isLegacy) {
-                        // Migration transparente de l'ancien message texte vers Components V2
                         const fresh = await channel.send(payload);
                         sentMsgId = fresh?.id || null;
                         await existing.delete().catch(() => {});
@@ -478,6 +481,8 @@ async function checkAndSendChangelog(client, forceSend = false) {
 
         saveLastChangelogData({
             lastCommitHash: commitInfo.fullHash,
+            lastWebHash: latestWebSha,
+            lastCombinedSig: combinedSig,
             lastShortHash: commitInfo.hash,
             lastReleaseVersion: pkgVer,
             lastMessageId: sentMsgId,
