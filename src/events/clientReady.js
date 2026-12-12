@@ -5,6 +5,9 @@ module.exports = {
     once: true,
 
     async execute(client) {
+        // Charge la bannière officielle du bot dans le cache Discord.js pour le Dashboard Web
+        client.user?.fetch?.(true).catch(() => {});
+
         // Présence Discord Custom Status ultra-pro dynamique (cycle 30s — sans "Joue en partie classée à")
         let presenceIdx = 0;
         const updatePresence = () => {

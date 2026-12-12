@@ -294,11 +294,12 @@ function buildStatsPayload(client) {
 
     return {
         status: client?.isReady?.() ? 'online' : 'starting',
-        version: '7.0.0',
+        version: '10.0.0',
         botName: client?.user?.username || 'ShieldGuard',
         botTag: client?.user?.tag || 'ShieldGuard#0000',
         botId: client?.user?.id || process.env.DISCORD_CLIENT_ID || null,
         avatar: client?.user?.displayAvatarURL?.({ size: 256 }) || null,
+        banner: client?.user?.bannerURL?.({ size: 2048, extension: 'png' }) || null,
         servers: totalServers,
         members: totalMembers,
         channels: totalChannels,
