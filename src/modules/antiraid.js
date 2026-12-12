@@ -24,6 +24,43 @@ const messageTrackers = new Map();      // `${guildId}-${userId}` -> Array of { 
 const spamCooldowns = new Map();        // `${guildId}-${userId}` -> timestamp
 const nukeTrackers = new Map();         // `${guildId}-${userId}` -> { channels: [], roles: [], bans: [] }
 const compromisedTrackers = new Map();  // `${guildId}-${userId}` -> [{ channelId, time, imgCount, hasLink }]
+const threadTrackers = new Map();       // `${guildId}-${userId}` -> [{ threadId, time }]
+const voiceHopTrackers = new Map();     // `${guildId}-${userId}` -> [timestamps]
+const stickerTrackers = new Map();      // `${guildId}-${userId}` -> [timestamps]
+
+const HOMOGLYPH_MAP = {
+    'а': 'a', 'е': 'e', 'о': 'o', 'р': 'p', 'с': 'c', 'і': 'i', 'х': 'x', 'у': 'y',
+    'к': 'k', 'м': 'm', 'т': 't', 'н': 'h', 'в': 'b', 'ѕ': 's', 'ј': 'j', 'ԁ': 'd',
+    'А': 'A', 'Е': 'E', 'О': 'O', 'Р': 'P', 'С': 'C', 'І': 'I', 'Х': 'X', 'У': 'Y',
+    'α': 'a', 'ο': 'o', 'ε': 'e', 'ι': 'i', 'ρ': 'p', 'ϲ': 'c', 'ν': 'v'
+};
+
+/**
+ * Désobfusque un texte (supprime caractères invisibles zero-width, RTL override, homoglyphes cyrilliques/grecs & NFKC)
+ */
+function deobfuscateText(raw) {
+    return String(raw || '')
+        .normalize('NFKC')
+        .replace(/[\u200B-\u200F\u202A-\u202E\u2060-\u206F\uFEFF\u00AD]/g, '')
+        .replace(/[аеорсіхукмтнвѕјԁАЕОРСІХУαοειρϲν]/g, ch => HOMOGLYPH_MAP[ch] || ch);
+}
+
+/**
+ * Détecte le spoofing de liens Markdown : [https://discord.com](https://evil-scam.ru)
+ */
+function hasSpoofedMarkdownLink(raw) {
+    const matches = [...String(raw || '').matchAll(/\[([^\]]{4,120})\]\((https?:\/\/[^)\s]+)\)/gi)];
+    for (const m of matches) {
+        const label = m[1].trim().toLowerCase();
+        const target = m[2].trim().toLowerCase();
+        const labelDomain = label.match(/(?:https?:\/\/)?([a-z0-9-]+(?:\.[a-z0-9-]+)+)/i)?.[1];
+        const targetDomain = target.match(/https?:\/\/([a-z0-9-]+(?:\.[a-z0-9-]+)+)/i)?.[1];
+        if (labelDomain && targetDomain && labelDomain !== targetDomain && !targetDomain.endsWith('.' + labelDomain)) {
+            return { labelDomain, targetDomain };
+        }
+    }
+    return null;
+}
 
 function isAntiNukeWhitelisted(guild, executorId, client, config) {
     if (!executorId) return false;
@@ -55,6 +92,21 @@ const memoryPruner = setInterval(() => {
         const fresh = arr.filter(e => now - e.time < 30000);
         if (fresh.length === 0) compromisedTrackers.delete(k);
         else compromisedTrackers.set(k, fresh);
+    }
+    for (const [k, arr] of threadTrackers.entries()) {
+        const fresh = arr.filter(e => now - e.time < 30000);
+        if (fresh.length === 0) threadTrackers.delete(k);
+        else threadTrackers.set(k, fresh);
+    }
+    for (const [k, arr] of voiceHopTrackers.entries()) {
+        const fresh = arr.filter(t => now - t < 20000);
+        if (fresh.length === 0) voiceHopTrackers.delete(k);
+        else voiceHopTrackers.set(k, fresh);
+    }
+    for (const [k, arr] of stickerTrackers.entries()) {
+        const fresh = arr.filter(t => now - t < 15000);
+        if (fresh.length === 0) stickerTrackers.delete(k);
+        else stickerTrackers.set(k, fresh);
     }
     for (const [k, track] of nukeTrackers.entries()) {
         track.channels = track.channels.filter(t => now - t < 30000);
@@ -988,15 +1040,70 @@ async function handleMessageSecurity(message, client) {
     }
 
     // ==========================================
-    // 🎣 3. ANTI-PHISHING, SCAMS NITRO/CRYPTO, MALWARE & COMPTES PIRATÉS
+    // 🎣 3. ANTI-PHISHING, SCAMS NITRO/CRYPTO, MALWARE, TOKEN LEAK, SPOOFED LINKS & COMPTES PIRATÉS
     // ==========================================
+    const cleanContent = deobfuscateText(content);
+
+    // 3.0 Protection Anti-Fuite de Token Discord (supprime instantanément tout token exposé)
+    const tokenLeakRegex = /\b([MN][A-Za-z\d]{23,28}\.[\w-]{6}\.[\w-]{27,40}|mfa\.[\w-]{80,})\b/;
+    if (tokenLeakRegex.test(cleanContent)) {
+        await message.delete().catch(() => {});
+        await message.author.send(
+            isEn
+                ? `🚨 **URGENT (${guild.name})** — You just posted a Discord Token in public chat! ShieldGuard deleted it immediately. Change your Discord password right now to invalidate that token.`
+                : `🚨 **URGENT (${guild.name})** — Un **Token Discord** vient d'être posté dans votre message ! ShieldGuard l'a supprimé instantanément. Changez votre mot de passe Discord immédiatement pour révoquer ce token.`
+        ).catch(() => {});
+        await sendAutoModNotice(
+            message.channel,
+            isEn
+                ? `🔐 **ShieldGuard Anti-Token-Leak** — Exposed Discord token from **${message.author.username}** deleted immediately for account safety.`
+                : `🔐 **ShieldGuard Anti-Token-Leak** — Token Discord exposé par **${message.author.username}** supprimé instantanément par sécurité.`
+        );
+        return true;
+    }
+
+    // 3.0b Protection Anti-Sticker Flood (>= 3 stickers en < 8s)
+    if (config.antiSpam !== false && message.stickers?.size > 0) {
+        const sKey = `${guild.id}-${message.author.id}`;
+        const nowSt = Date.now();
+        const sArr = (stickerTrackers.get(sKey) || []).filter(t => nowSt - t < 8000);
+        sArr.push(nowSt);
+        stickerTrackers.set(sKey, sArr);
+        if (sArr.length >= 3) {
+            stickerTrackers.delete(sKey);
+            await message.delete().catch(() => {});
+            await purgeRecentMessagesByAuthor(message.channel, message.author.id).catch(() => {});
+            await applyAutoModSanction(member, isEn ? "Sticker flood spam" : "Spam massif de stickers", client);
+            await sendAutoModNotice(message.channel, isEn ? `🛑 **ShieldGuard Anti-Spam** — Sticker flood from **${message.author.username}** blocked.` : `🛑 **ShieldGuard Anti-Spam** — Spam de stickers de **${message.author.username}** bloqué.`);
+            return true;
+        }
+    }
+
+    // 3.0c Protection Liens Markdown Masqués / Spoofing ([https://discord.com](https://scam.ru))
+    const spoofed = hasSpoofedMarkdownLink(cleanContent);
+    if (config.antiLink !== false && spoofed) {
+        await message.delete().catch(() => {});
+        await purgeRecentMessagesByAuthor(message.channel, message.author.id).catch(() => {});
+        if (member?.moderatable) {
+            await member.timeout(60 * 60 * 1000, `[ShieldGuard Anti-Phishing] Lien Markdown masqué (${spoofed.labelDomain} -> ${spoofed.targetDomain})`).catch(() => {});
+        }
+        await applyAutoModSanction(member, isEn ? `Spoofed phishing link (${spoofed.labelDomain} -> ${spoofed.targetDomain})` : `Lien phishing masqué (${spoofed.labelDomain} → ${spoofed.targetDomain})`, client);
+        await sendAutoModNotice(
+            message.channel,
+            isEn
+                ? `🚨 **ShieldGuard Anti-Phishing** — Disguised link from **${message.author.username}** (\`${spoofed.labelDomain}\` → \`${spoofed.targetDomain}\`) blocked.`
+                : `🚨 **ShieldGuard Anti-Phishing** — Lien déguisé de **${message.author.username}** (\`${spoofed.labelDomain}\` → \`${spoofed.targetDomain}\`) bloqué et compte isolé.`
+        );
+        return true;
+    }
+
     const scamDomainRegex = /(disccord|discorcl|dlscord|disc0rd|discoord|discort|dicsord|discord-app|discord-nitro|discord-gift|discord-drop|discord-claim|discord-gifts|discord\.ru|disccord\.ru|free-nitro|nitro-free|nitro-gift|gift-nitro|steamcommunty|steamcommnunity|steamcornmunity|steancommunity|steamcommunity-|steam-nitro|steam-gift|mrbeast-?crypto|grabify|iplogger|2no\.co|yip\.su|leak\.sx|bit\.ly|tinyurl\.com|cutt\.ly|is\.gd|shorturl\.at)/i;
     const scamTextRegex = /((?:free|3\s*months?)\s*(?:of\s*)?(?:discord\s*)?nitro.{0,45}(?:steam|gift|claim|click|offer|welcome))|((?:mrbeast|elon\s*musk|casino|crypto|usdt|btc).{0,45}(?:bonus|promo\s*code|withdraw|withdrawal\s*success|\$2[,.]?500|\$1[,.]?000))|((?:@everyone|@here).{0,45}(?:nitro|steam\s*store|free\s*gift|crypto|withdraw|\$50|50\$))|((?:test|try)\s*my\s*(?:new\s*)?game.{0,45}(?:password|pass\s*:|\.zip|\.rar|\.exe))/i;
     const dangerousFileRegex = /\.(exe|scr|bat|cmd|vbs|msi|ps1|hta|lnk|jar|com|pif|dll|apk)$/i;
 
     const attachmentsList = [...(message.attachments?.values?.() || [])];
     const hasDangerousFile = attachmentsList.some(a => dangerousFileRegex.test(a.name || ''));
-    const hasScamContent = scamDomainRegex.test(content) || scamTextRegex.test(content);
+    const hasScamContent = scamDomainRegex.test(cleanContent) || scamTextRegex.test(cleanContent);
 
     // 3a. Blocage immédiat des fichiers malveillants (Stealers / RATs / .exe / .scr)
     if (hasDangerousFile && config.antiLink !== false) {
@@ -1110,7 +1217,7 @@ async function handleMessageSecurity(message, client) {
     // 📢 5. ANTI-PUB & INVITATIONS DÉGUISÉES
     // ==========================================
     const inviteRegex = /(discord\.(gg|io|me|li)|discordapp\.com\/invite|discord\.com\/invite|dsc\.gg|inv\.wtf|invite\.gg)\/[a-zA-Z0-9]+/i;
-    if (config.antiLink !== false && inviteRegex.test(content)) {
+    if (config.antiLink !== false && inviteRegex.test(cleanContent)) {
         await message.delete().catch(() => { });
         await applyAutoModSanction(
             member,
@@ -1587,6 +1694,84 @@ function calculateSecurityScore(guild) {
     return { score, grade, color, checks };
 }
 
+/**
+ * 7. ANTI-THREAD / FORUM RAID (bloque le spam de création de fils/forums en rafale)
+ */
+async function handleThreadCreate(thread, client) {
+    try {
+        const guild = thread?.guild;
+        if (!guild || !thread.ownerId || thread.ownerId === client.user?.id) return;
+        const config = getConfig(guild.id) || {};
+        if (config.antiRaid === false) return;
+
+        const member = guild.members.cache.get(thread.ownerId) || await guild.members.fetch(thread.ownerId).catch(() => null);
+        if (!member || isStaff(member, config)) return;
+
+        const key = `${guild.id}-${thread.ownerId}`;
+        const now = Date.now();
+        const arr = (threadTrackers.get(key) || []).filter(e => now - e.time < 15000);
+        arr.push({ threadId: thread.id, time: now });
+        threadTrackers.set(key, arr);
+
+        if (arr.length >= 3) {
+            threadTrackers.delete(key);
+            for (const entry of arr) {
+                const th = guild.channels.cache.get(entry.threadId) || await guild.channels.fetch(entry.threadId).catch(() => null);
+                if (th) await th.delete('[ShieldGuard Anti-Thread-Raid] Spam de fils bloqué').catch(() => {});
+            }
+            if (member.moderatable) {
+                await member.timeout(24 * 60 * 60 * 1000, '[ShieldGuard Anti-Thread-Raid] Création massive de fils/threads').catch(() => {});
+            }
+            const embed = new EmbedBuilder()
+                .setColor(0xEF4444)
+                .setTitle('🧵 Anti-Thread Raid Déclenché')
+                .setDescription(`${member} (\`${member.id}\`) a créé **${arr.length} fils en < 15s**.\n• **Action :** Tous les fils supprimés + Quarantaine Timeout 24h.`)
+                .setTimestamp();
+            await sendSecurityLog(guild, embed, client);
+        }
+    } catch (e) {
+        console.error('[ANTI-THREAD] Erreur:', e.message);
+    }
+}
+
+/**
+ * 8. ANTI-VOICE-HOP RAID (bloque les allers-retours vocaux en rafale)
+ */
+async function handleVoiceHopRaid(oldState, newState, client) {
+    try {
+        const guild = newState?.guild || oldState?.guild;
+        const member = newState?.member || oldState?.member;
+        if (!guild || !member || member.user?.bot) return;
+        if (oldState.channelId === newState.channelId) return;
+        const config = getConfig(guild.id) || {};
+        if (config.antiRaid === false || isStaff(member, config)) return;
+
+        const key = `${guild.id}-${member.id}`;
+        const now = Date.now();
+        const arr = (voiceHopTrackers.get(key) || []).filter(t => now - t < 10000);
+        arr.push(now);
+        voiceHopTrackers.set(key, arr);
+
+        if (arr.length >= 6) {
+            voiceHopTrackers.delete(key);
+            if (member.voice?.channelId) {
+                await member.voice.disconnect('[ShieldGuard Anti-Voice-Raid] Spam vocal détecté').catch(() => {});
+            }
+            if (member.moderatable) {
+                await member.timeout(10 * 60 * 1000, '[ShieldGuard Anti-Voice-Raid] Spam connexions/déconnexions vocales').catch(() => {});
+            }
+            const embed = new EmbedBuilder()
+                .setColor(0xF59E0B)
+                .setTitle('🔊 Anti-Voice-Hop Raid Bloqué')
+                .setDescription(`${member} (\`${member.id}\`) a effectué **6+ changements vocaux en < 10s**.\n• **Action :** Déconnecté du vocal + Timeout 10 min.`)
+                .setTimestamp();
+            await sendSecurityLog(guild, embed, client);
+        }
+    } catch (e) {
+        console.error('[ANTI-VOICE-HOP] Erreur:', e.message);
+    }
+}
+
 module.exports = {
     handleBotAdd,
     handleMemberJoin,
@@ -1596,6 +1781,9 @@ module.exports = {
     handleGuildBanAdd,
     handleMessageDelete,
     handleMessageUpdate,
+    handleThreadCreate,
+    handleVoiceHopRaid,
+    deobfuscateText,
     applyAutoModSanction,
     applyWarnEscalation,
     sendSecurityLog,
