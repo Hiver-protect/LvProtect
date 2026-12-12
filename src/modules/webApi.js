@@ -2054,6 +2054,22 @@ async function applyGuildPatch(guild, section, body, client, actor = null) {
             if (ch) {
                 await vEng.configureCaptchaChannel(ch, body.roleId || null).catch(() => {});
             }
+        } else if (body.action === 'save_serverguard') {
+            if (typeof body.enabled === 'boolean') {
+                updateConfig(guildId, 'protectServer', body.enabled);
+            }
+            if (Array.isArray(body.protectedChannels)) {
+                const chans = body.protectedChannels.filter(id => typeof id === 'string' && /^\d{17,20}$/.test(id)).slice(0, 50);
+                updateConfig(guildId, 'protectedChannels', chans);
+            }
+            if (Array.isArray(body.protectedCategories)) {
+                const cats = body.protectedCategories.filter(id => typeof id === 'string' && /^\d{17,20}$/.test(id)).slice(0, 30);
+                updateConfig(guildId, 'protectedCategories', cats);
+            }
+            if (Array.isArray(body.whitelist)) {
+                const wl = body.whitelist.filter(id => typeof id === 'string' && /^\d{17,20}$/.test(id)).slice(0, 30);
+                updateConfig(guildId, 'protectWhitelist', wl);
+            }
         }
     }
 
