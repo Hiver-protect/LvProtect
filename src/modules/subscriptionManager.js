@@ -84,6 +84,7 @@ function saveStore(data) {
 }
 
 const FOUNDER_USER_ID = '741434579570655332';
+const LIFETIME_FEATURES = ['lifetime_founder_badge', 'zero_watermark', 'beta_early_access', 'unlimited_cloud_backups', 'vip_founder_support'];
 
 function isBotOwner(userId) {
     if (!userId) return false;
@@ -94,7 +95,19 @@ function getAllActiveUserSubscriptions() {
     const store = loadStore();
     const out = {};
     const now = Date.now();
+    // Fondateur / Owner du bot : VIP Elite À Vie permanent (999 serveurs)
+    out[FOUNDER_USER_ID] = {
+        tier: 'vip',
+        isLifetime: true,
+        isFounder: true,
+        maxServers: 999,
+        assignedGuilds: Array.isArray(store.users?.[FOUNDER_USER_ID]?.assignedGuilds) ? store.users[FOUNDER_USER_ID].assignedGuilds : [],
+        expiresAt: null,
+        activatedAt: store.users?.[FOUNDER_USER_ID]?.activatedAt || 1704067200000,
+        source: 'founder'
+    };
     for (const [uid, rec] of Object.entries(store.users || {})) {
+        if (String(uid) === FOUNDER_USER_ID) continue;
         if (!rec || !PLANS[rec.tier] || rec.tier === 'starter') continue;
         if (rec.expiresAt && now > rec.expiresAt) continue;
         const isLifetime = !rec.expiresAt;
@@ -115,6 +128,21 @@ function getAllActiveUserSubscriptions() {
 function getUserSubscription(userId) {
     if (!userId) return { tier: 'starter', plan: PLANS.starter, active: true, expiresAt: null, maxServers: 1, assignedGuilds: [] };
     const store = loadStore();
+    if (isBotOwner(userId)) {
+        const rec = store.users[FOUNDER_USER_ID] || {};
+        return {
+            tier: 'vip',
+            plan: { ...PLANS.vip, name: 'Fondateur Owner', badge: '💎 Fondateur', maxServers: 999, features: [...PLANS.vip.features, ...LIFETIME_FEATURES] },
+            active: true,
+            isLifetime: true,
+            isFounder: true,
+            expiresAt: null,
+            activatedAt: rec.activatedAt || 1704067200000,
+            maxServers: 999,
+            assignedGuilds: Array.isArray(rec.assignedGuilds) ? rec.assignedGuilds : [],
+            source: 'founder'
+        };
+    }
     const rec = store.users[String(userId)];
     if (!rec || !PLANS[rec.tier] || rec.tier === 'starter') {
         return { tier: 'starter', plan: PLANS.starter, active: true, expiresAt: null, maxServers: 1, assignedGuilds: [] };
@@ -205,13 +233,12 @@ function getGuildSubscription(guildId, ownerUserId = null) {
     const rank = { starter: 0, premium: 1, vip: 2 };
     let best = { tier: 'starter', plan: PLANS.starter, active: true, expiresAt: null, source: 'default' };
 
-    // 0. Abonnement Compte Utilisateur (respecte la limite stricte : 3 serveurs pour Premium, 10 serveurs pour VIP Elite)
+    // 0. Abonnement Compte Utilisateur (Fondateur = VIP À Vie illimité ; autres = 3/5 serveurs Premium, 10/25 serveurs VIP)
     if (ownerUserId) {
         const ownerSub = getUserSubscription(ownerUserId);
         if (ownerSub && ownerSub.tier !== 'starter' && rank[ownerSub.tier] > rank[best.tier]) {
             const assigned = Array.isArray(ownerSub.assignedGuilds) ? ownerSub.assignedGuilds : [];
-            // Auto-assigne automatiquement le 1er serveur si aucun slot n'est encore utilisé
-            let isAssigned = assigned.includes(String(guildId));
+            let isAssigned = Boolean(ownerSub.isFounder) || assigned.includes(String(guildId));
             if (!isAssigned && assigned.length === 0 && ownerSub.maxServers > 0) {
                 try {
                     assignGuildToUser(ownerUserId, guildId, true);
@@ -221,15 +248,17 @@ function getGuildSubscription(guildId, ownerUserId = null) {
             if (isAssigned) {
                 best = {
                     tier: ownerSub.tier,
-                    plan: PLANS[ownerSub.tier],
+                    plan: ownerSub.plan || PLANS[ownerSub.tier],
                     active: true,
+                    isLifetime: Boolean(ownerSub.isLifetime),
+                    isFounder: Boolean(ownerSub.isFounder),
                     expiresAt: ownerSub.expiresAt || null,
                     activatedAt: ownerSub.activatedAt || null,
-                    activatedBy: `Compte ${ownerUserId}`,
+                    activatedBy: ownerSub.isFounder ? '💎 Fondateur Owner' : `Compte ${ownerUserId}`,
                     ownerUserId: String(ownerUserId),
                     maxServers: ownerSub.maxServers,
                     assignedCount: Math.max(1, assigned.length),
-                    source: 'account_slot'
+                    source: ownerSub.isFounder ? 'founder' : 'account_slot'
                 };
             }
         }
