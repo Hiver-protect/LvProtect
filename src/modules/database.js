@@ -49,8 +49,13 @@ function resolveMysqlConfig() {
         }
     }
 
-    const host = (process.env.MYSQL_HOST || process.env.DB_HOST || '').trim();
-    const port = Number(process.env.MYSQL_PORT || process.env.DB_PORT || 3306) || 3306;
+    let host = (process.env.MYSQL_HOST || process.env.DB_HOST || '').trim();
+    let port = Number(process.env.MYSQL_PORT || process.env.DB_PORT || 3306) || 3306;
+    if (host.includes(':')) {
+        const [h, p] = host.split(':');
+        host = h.trim();
+        if (Number(p)) port = Number(p);
+    }
     const user = (process.env.MYSQL_USER || process.env.DB_USER || '').trim();
     const password = (process.env.MYSQL_PASSWORD || process.env.DB_PASSWORD || '').trim();
     const database = (process.env.MYSQL_DATABASE || process.env.DB_NAME || '').trim();
@@ -85,6 +90,7 @@ async function initDatabase() {
     if (!cfg) {
         dbState.enabled = false;
         dbState.connected = false;
+        console.log('[DATABASE] ℹ️ MYSQL_HOST non configuré dans .env — mode JSON local actif (ajoutez MYSQL_HOST, MYSQL_USER, MYSQL_PASSWORD, MYSQL_DATABASE dans .env).');
         return dbState;
     }
 
