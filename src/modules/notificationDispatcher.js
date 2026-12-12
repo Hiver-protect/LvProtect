@@ -13,12 +13,12 @@ const {
 const { getConfig } = require('./guildConfig');
 
 const TYPE_META = {
-    raid:    { key: 'alertRaid',    color: 0xEF4444, badge: '🚨 ALERTE ANTI-RAID' },
-    nuke:    { key: 'alertNuke',    color: 0xDC2626, badge: '☢️ ALERTE ANTI-NUKE' },
-    ban:     { key: 'alertBans',    color: 0xF97316, badge: '🔨 BAN / SANCTION' },
-    boost:   { key: 'alertBoosts',  color: 0xF472B6, badge: '💎 NOUVEAU BOOST SERVEUR' },
-    ticket:  { key: 'alertTickets', color: 0x38BDF8, badge: '🎫 NOUVEAU TICKET OUVERT' },
-    levelup: { key: 'alertLevelUp', color: 0x22C55E, badge: '🏆 PASSAGE DE NIVEAU' }
+    raid:    { keys: ['raidAlerts', 'alertRaid'],      color: 0xEF4444, badge: '🚨 ALERTE ANTI-RAID' },
+    nuke:    { keys: ['nukeAlerts', 'alertNuke'],      color: 0xDC2626, badge: '☢️ ALERTE ANTI-NUKE' },
+    ban:     { keys: ['banKickAlerts', 'alertBans'],   color: 0xF97316, badge: '🔨 BAN / SANCTION' },
+    boost:   { keys: ['boostAlerts', 'alertBoosts'],   color: 0xF472B6, badge: '💎 NOUVEAU BOOST SERVEUR' },
+    ticket:  { keys: ['ticketAlerts', 'alertTickets'], color: 0x38BDF8, badge: '🎫 NOUVEAU TICKET OUVERT' },
+    levelup: { keys: ['levelUpAlerts', 'alertLevelUp'],color: 0x22C55E, badge: '🏆 PASSAGE DE NIVEAU' }
 };
 
 /**
@@ -33,7 +33,8 @@ async function sendNotification(guild, type, { title, description, extra = '' } 
 
         const meta = TYPE_META[type];
         if (!meta) return false;
-        if (nConf[meta.key] === false) return false;
+        const isDisabled = meta.keys.some(k => nConf[k] === false);
+        if (isDisabled) return false;
 
         const chId = nConf.channelId || gConf.advancedLogs?.security || gConf.logChannel;
         if (!chId) return false;
