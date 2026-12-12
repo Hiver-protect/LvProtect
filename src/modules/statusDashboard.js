@@ -31,7 +31,12 @@ let statusMessage = null;
 let updateInterval = null;
 let isProcessing = false;
 let lastUpdateHash = "";
+let latestStatusImage = null;
 const pingHistory = [];
+
+function getLatestStatusImage() {
+    return latestStatusImage;
+}
 
 const log = (m) => console.log(`\x1b[35m[STATUS DASHBOARD]\x1b[0m ${m}`);
 
@@ -292,6 +297,11 @@ async function refreshDashboard(client, force = false) {
 
         const files = [];
         if (pngBuf) {
+            latestStatusImage = {
+                b64: pngBuf.toString('base64'),
+                hash: currentHash,
+                updatedAt: Date.now()
+            };
             files.push(new AttachmentBuilder(pngBuf, { name: 'shieldguard-status.png' }));
             container.addMediaGalleryComponents(
                 new MediaGalleryBuilder().addItems(
@@ -378,6 +388,7 @@ module.exports = {
     startDashboard,
     refreshDashboard,
     handleRefreshButton,
-    buildStatusEmbed
+    buildStatusEmbed,
+    getLatestStatusImage
 };
 

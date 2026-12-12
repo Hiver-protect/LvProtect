@@ -25,6 +25,7 @@ let isPublishingRender = false;
 let pendingAckIds = [];
 let lastCommandsHash = null;
 let lastCatalogHash = null;
+let lastStatusImgHash = null;
 let renderBackoffUntil = 0;
 let renderBackoffLogged = false;
 const lastGuildSyncState = new Map(); // guildId -> { hash, sentAt }
@@ -146,12 +147,23 @@ async function pushToRender(client, forceFull = false) {
         const sendCommands = forceFull || cmdHash !== lastCommandsHash;
         if (sendCommands) lastCommandsHash = cmdHash;
 
+        let statusImageB64ToSend = null;
+        try {
+            const { getLatestStatusImage } = require('./statusDashboard');
+            const img = getLatestStatusImage();
+            if (img?.b64 && (forceFull || img.hash !== lastStatusImgHash)) {
+                statusImageB64ToSend = img.b64;
+                lastStatusImgHash = img.hash;
+            }
+        } catch {}
+
         const acksToSend = [...pendingAckIds];
         const bodyPayload = {
             ...stats,
             guildSummaries,
             ...(sendCommands ? { commandsList } : {}),
             ...(musicCatalogToSend ? { musicPlaylistsCatalog: musicCatalogToSend } : {}),
+            ...(statusImageB64ToSend ? { statusImageB64: statusImageB64ToSend } : {}),
             ackIds: acksToSend
         };
         const res = await fetch(url, {
