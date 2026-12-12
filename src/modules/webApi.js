@@ -2448,7 +2448,16 @@ async function handleRequest(req, res, client) {
                 premium: { weekly: 3.00, monthly: 3.74, yearly: 33.74, lifetime: 89.99 },
                 vip: { weekly: 4.49, monthly: 7.49, yearly: 67.49, lifetime: 179.99 }
             };
-            const expectedAmount = expectedAmounts[tier][billingCycle];
+            const PROMO_CODES = {
+                SHIELD10: { pct: 10, cycles: ['weekly', 'monthly', 'yearly', 'lifetime'] },
+                VIP15: { pct: 15, cycles: ['monthly', 'yearly', 'lifetime'] },
+                FOUNDER20: { pct: 20, cycles: ['lifetime'] }
+            };
+            const promoCode = String(body.promoCode || '').trim().toUpperCase();
+            const promoObj = PROMO_CODES[promoCode];
+            const discountPct = (promoObj && promoObj.cycles.includes(billingCycle)) ? promoObj.pct : 0;
+            const baseAmount = expectedAmounts[tier][billingCycle];
+            const expectedAmount = Number((baseAmount * (1 - discountPct / 100)).toFixed(2));
             const days = billingCycle === 'lifetime' ? 0 : (billingCycle === 'yearly' ? 365 : (billingCycle === 'weekly' ? 7 : 30));
 
             // Anti-rejeu : empêcher l'utilisation d'un même orderId deux fois
@@ -2498,6 +2507,8 @@ async function handleRequest(req, res, client) {
                 username: sess.user.global_name || sess.user.username,
                 tier,
                 billingCycle,
+                promoCode: discountPct > 0 ? promoCode : null,
+                discountPct,
                 amount: expectedAmount,
                 currency: 'USD',
                 verifiedStatus,
@@ -2525,8 +2536,8 @@ async function handleRequest(req, res, client) {
                         .setDescription(`Merci pour votre confiance ! Votre compte possède maintenant **${planName}** (jusqu'à **${accountSub.maxServers} serveurs**).\nChoisissez et gérez vos serveurs actifs à tout moment depuis **Mon Profil → Mes Serveurs**.`)
                         .addFields(
                             { name: '💎 Plan Compte', value: `${planName} (${accountSub.maxServers} slots)`, inline: true },
-                            { name: '💵 Montant', value: `$${expectedAmount.toFixed(2)} USD`, inline: true },
-                            { name: '⏳ Durée', value: `${days} jours`, inline: true },
+                            { name: '💵 Montant', value: `$${expectedAmount.toFixed(2)} USD${discountPct > 0 ? ` (-${discountPct}% ${promoCode})` : ''}`, inline: true },
+                            { name: '⏳ Durée', value: days === 0 ? '♾️ À Vie (Permanent)' : `${days} jours`, inline: true },
                             { name: '🔖 Référence PayPal', value: `\`${orderId}\``, inline: false }
                         )
                         .setFooter({ text: 'ShieldGuard Billing • Abonnement Multi-Serveurs' })
@@ -2539,6 +2550,20 @@ async function handleRequest(req, res, client) {
         } catch (err) {
             return sendJson(req, res, 400, { error: err.message });
         }
+    }
+
+    // 9C-ter. HISTORIQUE DES PAIEMENTS DE L'UTILISATEUR CONNECTÉ
+    if (req.method === 'GET' && pathname === '/api/billing/history') {
+        const sess = getSessionFromReq(req);
+        if (!sess?.user?.id) return sendJson(req, res, 401, { error: 'UNAUTHORIZED' });
+        const ordersPath = path.join(process.cwd(), 'data', 'billing_orders.json');
+        let orders = {};
+        try { orders = fs.existsSync(ordersPath) ? JSON.parse(fs.readFileSync(ordersPath, 'utf8') || '{}') : {}; } catch {}
+        const mine = Object.values(orders)
+            .filter(o => String(o.userId) === String(sess.user.id))
+            .sort((a, b) => (b.at || 0) - (a.at || 0))
+            .slice(0, 20);
+        return sendJson(req, res, 200, { ok: true, orders: mine });
     }
 
     // 9C. WEBHOOK BILLING STRIPE (Activation automatique Premium / VIP Elite après paiement)
