@@ -11,10 +11,10 @@ const { COLORS, DIVIDER, styledEmbed } = require('../modules/uiTheme');
 module.exports = {
     data: new SlashCommandBuilder()
         .setName('ticket')
-        .setDescription('Système complet de tickets Pro : auto-setup, studio custom, catégories et gestion')
+        .setDescription('🎫 Tickets Pro V2 : auto-setup, 6 modèles, catégories & transcripts')
         .setDescriptionLocalizations({
-            'en-US': 'Pro ticketing system: auto-setup, custom panel studio, categories and management',
-            'en-GB': 'Pro ticketing system: auto-setup, custom panel studio, categories and management'
+            'en-US': '🎫 Tickets Pro V2: auto-setup, 6 templates, categories & transcripts',
+            'en-GB': '🎫 Tickets Pro V2: auto-setup, 6 templates, categories & transcripts'
         })
         .setDefaultMemberPermissions(PermissionFlagsBits.ManageChannels)
 

@@ -10,10 +10,10 @@ const { COLORS, styledEmbed } = require('../modules/uiTheme');
 module.exports = {
     data: new SlashCommandBuilder()
         .setName('quarantine')
-        .setDescription('Isoler temporairement un membre suspect et restaurer ses rôles à la libération')
+        .setDescription('☣️ Isoler un membre suspect avec sauvegarde & restauration des rôles')
         .setDescriptionLocalizations({
-            'en-US': 'Temporarily isolate a suspicious member and restore their roles on release',
-            'en-GB': 'Temporarily isolate a suspicious member and restore their roles on release'
+            'en-US': '☣️ Isolate a suspicious member with full role backup & restore',
+            'en-GB': '☣️ Isolate a suspicious member with full role backup & restore'
         })
         .setDefaultMemberPermissions(PermissionFlagsBits.ModerateMembers)
 

@@ -17,10 +17,10 @@ const { getLanguage } = require('../modules/i18n');
 module.exports = {
     data: new SlashCommandBuilder()
         .setName('honeypot')
-        .setDescription('Configuration du salon piège anti-selfbots et raiders (Pot de Miel)')
+        .setDescription('🍯 Configurer le salon piège Pot de Miel anti-selfbots & raiders')
         .setDescriptionLocalizations({
-            'en-US': 'Configure honeypot trap channel against selfbots and raiders',
-            'en-GB': 'Configure honeypot trap channel against selfbots and raiders'
+            'en-US': '🍯 Configure Honeypot trap channel against selfbots & raiders',
+            'en-GB': '🍯 Configure Honeypot trap channel against selfbots & raiders'
         })
         .setDefaultMemberPermissions(PermissionFlagsBits.Administrator)
 

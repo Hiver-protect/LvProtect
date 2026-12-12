@@ -12,10 +12,10 @@ const { progressBar, tierBadge } = require('../modules/uiTheme');
 module.exports = {
     data: new SlashCommandBuilder()
         .setName('serverinfo')
-        .setDescription('Affiche les statistiques complètes du serveur et son statut ShieldGuard.')
+        .setDescription('🏰 Statistiques complètes du serveur et posture ShieldGuard v10.0')
         .setDescriptionLocalizations({
-            'en-US': 'Display complete server statistics and ShieldGuard status.',
-            'en-GB': 'Display complete server statistics and ShieldGuard status.'
+            'en-US': '🏰 Complete server statistics and ShieldGuard v10.0 posture',
+            'en-GB': '🏰 Complete server statistics and ShieldGuard v10.0 posture'
         }),
 
     async execute(interaction) {

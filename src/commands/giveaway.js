@@ -10,10 +10,10 @@ const { getLanguage } = require('../modules/i18n');
 module.exports = {
     data: new SlashCommandBuilder()
         .setName('giveaway')
-        .setDescription('Créer et gérer des concours (giveaways) interactifs avec tirage automatique')
+        .setDescription('🎉 Créer et gérer des giveaways interactifs (bonus Booster ×2)')
         .setDescriptionLocalizations({
-            'en-US': 'Create and manage interactive giveaways with automatic winner draws',
-            'en-GB': 'Create and manage interactive giveaways with automatic winner draws'
+            'en-US': '🎉 Create and manage interactive giveaways (Booster ×2 bonus)',
+            'en-GB': '🎉 Create and manage interactive giveaways (Booster ×2 bonus)'
         })
         .setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild)
 

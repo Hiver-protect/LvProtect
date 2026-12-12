@@ -10,10 +10,10 @@ const { getLanguage } = require('../modules/i18n');
 module.exports = {
     data: new SlashCommandBuilder()
         .setName('autoroles')
-        .setDescription('Attribution automatique de rôles lors de l\'arrivée de nouveaux membres')
+        .setDescription('🎭 Attribution automatique de rôles à l\'arrivée des membres & bots')
         .setDescriptionLocalizations({
-            'en-US': 'Automated role assignment when new members join',
-            'en-GB': 'Automated role assignment when new members join'
+            'en-US': '🎭 Automatic role assignment when new members or bots join',
+            'en-GB': '🎭 Automatic role assignment when new members or bots join'
         })
         .setDefaultMemberPermissions(PermissionFlagsBits.ManageRoles)
         

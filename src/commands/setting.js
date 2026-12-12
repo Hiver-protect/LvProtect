@@ -381,10 +381,10 @@ function buildComponentsV2Container(guild, activeTab, config, vConf, wConf, isLo
 module.exports = {
     data: new SlashCommandBuilder()
         .setName('setting')
-        .setDescription('Panneau de configuration avancé ShieldGuard synchronisé en temps réel avec le site web')
+        .setDescription('⚙️ Studio de configuration avancé synchronisé en direct avec le site web')
         .setDescriptionLocalizations({
-            'en-US': 'Advanced ShieldGuard configuration studio synced live with the Web Dashboard',
-            'en-GB': 'Advanced ShieldGuard configuration studio synced live with the Web Dashboard'
+            'en-US': '⚙️ Advanced configuration studio synced live with the Web Dashboard',
+            'en-GB': '⚙️ Advanced configuration studio synced live with the Web Dashboard'
         })
         .addStringOption(opt =>
             opt.setName('onglet')

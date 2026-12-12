@@ -9,10 +9,10 @@ const { COLORS, DIVIDER, progressBar, styledEmbed } = require('../modules/uiThem
 module.exports = {
     data: new SlashCommandBuilder()
         .setName('userinfo')
-        .setDescription('Afficher la fiche complète v7.0 d\'un membre : sécurité, économie, niveau, rôles et invitations')
+        .setDescription('👤 Fiche complète v10.0 d\'un membre : sécurité, XP, économie & rôles')
         .setDescriptionLocalizations({
-            'en-US': 'Show a member\'s full v7.0 card: security, economy, level, roles and invites',
-            'en-GB': 'Show a member\'s full v7.0 card: security, economy, level and invites'
+            'en-US': '👤 Full v10.0 member card: security, XP, economy, roles & invites',
+            'en-GB': '👤 Full v10.0 member card: security, XP, economy, roles & invites'
         })
         .addUserOption(opt =>
             opt.setName('membre')

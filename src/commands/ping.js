@@ -10,8 +10,11 @@ const { getWebBaseUrl } = require('../modules/webApi');
 module.exports = {
     data: new SlashCommandBuilder()
         .setName('ping')
-        .setDescription('Afficher la latence en direct, l\'uptime et l\'état de ShieldGuard.')
-        .setDescriptionLocalizations({ 'en-US': 'Show live latency, uptime and ShieldGuard status.', 'en-GB': 'Show live latency, uptime and ShieldGuard status.' }),
+        .setDescription('📡 Latence en direct, uptime, RAM et état système ShieldGuard v10.0')
+        .setDescriptionLocalizations({
+            'en-US': '📡 Live latency, uptime, RAM & ShieldGuard v10.0 system status',
+            'en-GB': '📡 Live latency, uptime, RAM & ShieldGuard v10.0 system status'
+        }),
 
     async execute(interaction, client) {
         const isEn = getLanguage(interaction.guildId) === 'en';

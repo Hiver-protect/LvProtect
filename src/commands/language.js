@@ -53,10 +53,10 @@ function buildLanguageButtons(guild) {
 module.exports = {
     data: new SlashCommandBuilder()
         .setName('language')
-        .setDescription('Définir ou afficher la langue de ShieldGuard sur ce serveur')
+        .setDescription('🌍 Changer la langue de ShieldGuard sur ce serveur (FR / EN)')
         .setDescriptionLocalizations({
-            'en-US': 'Set or display ShieldGuard language on this server',
-            'en-GB': 'Set or display ShieldGuard language on this server'
+            'en-US': '🌍 Change ShieldGuard language on this server (FR / EN)',
+            'en-GB': '🌍 Change ShieldGuard language on this server (FR / EN)'
         })
         .setDefaultMemberPermissions(PermissionFlagsBits.Administrator)
 

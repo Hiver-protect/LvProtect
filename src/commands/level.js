@@ -16,10 +16,10 @@ const MEDALS = ['🥇', '🥈', '🥉'];
 module.exports = {
     data: new SlashCommandBuilder()
         .setName('level')
-        .setDescription('Système d\'XP, niveaux, cartes de rang, classement Top 10 et rôles récompenses')
+        .setDescription('🏆 Système XP, cartes de rang PNG HD, Top 10 et rôles récompenses')
         .setDescriptionLocalizations({
-            'en-US': 'XP leveling system, rank cards, Top 10 leaderboard and automatic role rewards',
-            'en-GB': 'XP leveling system, rank cards, Top 10 leaderboard and automatic role rewards'
+            'en-US': '🏆 XP leveling, HD PNG rank cards, Top 10 & automatic role rewards',
+            'en-GB': '🏆 XP leveling, HD PNG rank cards, Top 10 & automatic role rewards'
         })
 
         // 1. RANK

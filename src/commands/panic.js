@@ -10,10 +10,10 @@ const { getLanguage } = require('../modules/i18n');
 module.exports = {
     data: new SlashCommandBuilder()
         .setName('panic')
-        .setDescription('Urgence Anti-Raid : active toutes les protections à 100% et verrouille le serveur.')
+        .setDescription('🆘 Urgence Anti-Raid : boucliers 100% + lockdown immédiat du serveur')
         .setDescriptionLocalizations({
-            'en-US': 'Anti-Raid Emergency: enable 100% shields and lock down server text channels.',
-            'en-GB': 'Anti-Raid Emergency: enable 100% shields and lock down server text channels.'
+            'en-US': '🆘 Anti-Raid Emergency: 100% shields + instant server lockdown',
+            'en-GB': '🆘 Anti-Raid Emergency: 100% shields + instant server lockdown'
         })
         .setDefaultMemberPermissions(PermissionFlagsBits.Administrator)
         .addBooleanOption(opt =>

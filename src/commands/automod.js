@@ -10,10 +10,10 @@ const { getLanguage } = require('../modules/i18n');
 module.exports = {
     data: new SlashCommandBuilder()
         .setName('automod')
-        .setDescription('Configuration avancée de l\'Auto-Modération (mots interdits, exceptions, âge de compte)')
+        .setDescription('🤖 Auto-Modération IA & Cybersécurité (DLP, phishing, mots interdits)')
         .setDescriptionLocalizations({
-            'en-US': 'Advanced Auto-Moderation settings (banned words, bypasses, minimum account age)',
-            'en-GB': 'Advanced Auto-Moderation settings (banned words, bypasses, minimum account age)'
+            'en-US': '🤖 AI Auto-Moderation & CyberDefense (DLP, phishing, banned words)',
+            'en-GB': '🤖 AI Auto-Moderation & CyberDefense (DLP, phishing, banned words)'
         })
         .setDefaultMemberPermissions(PermissionFlagsBits.Administrator)
 

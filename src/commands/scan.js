@@ -10,10 +10,10 @@ const { getLanguage } = require('../modules/i18n');
 module.exports = {
     data: new SlashCommandBuilder()
         .setName('scan')
-        .setDescription('Scanner complet des vulnérabilités du serveur (rôles admin, @everyone, hiérarchie).')
+        .setDescription('🔎 Scanner cybersécurité : audit vulnérabilités, rôles admin & perms')
         .setDescriptionLocalizations({
-            'en-US': 'Full server vulnerability scanner (admin roles, @everyone perms, bot hierarchy).',
-            'en-GB': 'Full server vulnerability scanner (admin roles, @everyone perms, bot hierarchy).'
+            'en-US': '🔎 Cybersecurity scanner: audit vulnerabilities, admin roles & perms',
+            'en-GB': '🔎 Cybersecurity scanner: audit vulnerabilities, admin roles & perms'
         })
         .setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild),
 

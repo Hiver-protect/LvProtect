@@ -8,10 +8,10 @@ const MEDALS = ['🥇', '🥈', '🥉'];
 module.exports = {
     data: new SlashCommandBuilder()
         .setName('invites')
-        .setDescription('Suivi des invitations en direct, statistiques anti-fake et classement Top 10')
+        .setDescription('📨 Suivi des invitations en direct, anti-fake et classement Top 10')
         .setDescriptionLocalizations({
-            'en-US': 'Live invite tracker, anti-fake statistics and Top 10 inviter leaderboard',
-            'en-GB': 'Live invite tracker, anti-fake statistics and Top 10 inviter leaderboard'
+            'en-US': '📨 Live invite tracker, anti-fake detection & Top 10 leaderboard',
+            'en-GB': '📨 Live invite tracker, anti-fake detection & Top 10 leaderboard'
         })
 
         .addSubcommand(sub =>

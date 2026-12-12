@@ -35,10 +35,10 @@ const FEATURE_CATALOG = [
 module.exports = {
     data: new SlashCommandBuilder()
         .setName('premium')
-        .setDescription('Centre de contrôle ShieldGuard Premium & VIP Elite.')
+        .setDescription('👑 Gérer votre abonnement ShieldGuard Premium, VIP Elite ou À Vie')
         .setDescriptionLocalizations({
-            'en-US': 'ShieldGuard Premium & VIP Elite Control Center.',
-            'en-GB': 'ShieldGuard Premium & VIP Elite Control Center.'
+            'en-US': '👑 Manage your ShieldGuard Premium, VIP Elite or Lifetime plan',
+            'en-GB': '👑 Manage your ShieldGuard Premium, VIP Elite or Lifetime plan'
         })
         .addSubcommand(sub =>
             sub.setName('status')

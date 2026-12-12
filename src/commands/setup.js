@@ -18,10 +18,10 @@ const WEB_URL = getWebBaseUrl();
 module.exports = {
     data: new SlashCommandBuilder()
         .setName('setup')
-        .setDescription('Configuration rapide tout-en-un du serveur (Sécurité, Logs, Bienvenue, Économie & Vocal AFK)')
+        .setDescription('⚡ Setup tout-en-un en 1 clic (Sécurité, Logs, Bienvenue & Économie)')
         .setDescriptionLocalizations({
-            'en-US': 'All-in-one quick server setup (Security, Logs, Welcome, Economy & AFK Voice)',
-            'en-GB': 'All-in-one quick server setup (Security, Logs, Welcome, Economy & AFK Voice)'
+            'en-US': '⚡ 1-click all-in-one setup (Security, Logs, Welcome & Economy)',
+            'en-GB': '⚡ 1-click all-in-one setup (Security, Logs, Welcome & Economy)'
         })
         .setDefaultMemberPermissions(PermissionFlagsBits.Administrator)
         .addChannelOption(opt =>

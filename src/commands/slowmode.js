@@ -9,10 +9,10 @@ const { getLanguage } = require('../modules/i18n');
 module.exports = {
     data: new SlashCommandBuilder()
         .setName('slowmode')
-        .setDescription('Régler rapidement le mode lent (slowmode) de ce salon (0 pour désactiver).')
+        .setDescription('⏱️ Régler rapidement le mode lent (slowmode) de ce salon (0 = OFF)')
         .setDescriptionLocalizations({
-            'en-US': 'Quickly set slowmode for this channel (0 to disable).',
-            'en-GB': 'Quickly set slowmode for this channel (0 to disable).'
+            'en-US': '⏱️ Quickly set slowmode for this channel (0 to disable)',
+            'en-GB': '⏱️ Quickly set slowmode for this channel (0 to disable)'
         })
         .setDefaultMemberPermissions(PermissionFlagsBits.ManageChannels)
         .addIntegerOption(opt =>

@@ -22,10 +22,10 @@ const DANGEROUS_PERMISSIONS = [
 module.exports = {
     data: new SlashCommandBuilder()
         .setName('shop')
-        .setDescription('Boutique personnalisée du serveur : acheter des rôles & objets avec votre monnaie')
+        .setDescription('🛒 Boutique du serveur : acheter des rôles & objets avec votre monnaie')
         .setDescriptionLocalizations({
-            'en-US': 'Custom server shop: buy roles & items with your currency',
-            'en-GB': 'Custom server shop: buy roles & items with your currency'
+            'en-US': '🛒 Server shop: buy roles & items with your server currency',
+            'en-GB': '🛒 Server shop: buy roles & items with your server currency'
         })
 
         // 1. LIST

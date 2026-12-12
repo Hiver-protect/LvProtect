@@ -12,10 +12,10 @@ const tempVoice = require('../modules/tempVoice');
 module.exports = {
     data: new SlashCommandBuilder()
         .setName('voice')
-        .setDescription('Configuration des salons vocaux privés automatiques (Join-to-Create)')
+        .setDescription('🔊 Salons vocaux privés automatiques (Join-to-Create + 10 boutons)')
         .setDescriptionLocalizations({
-            'en-US': 'Configure automatic private voice rooms (Join-to-Create)',
-            'en-GB': 'Configure automatic private voice rooms (Join-to-Create)'
+            'en-US': '🔊 Automatic private voice rooms (Join-to-Create + 10-button hub)',
+            'en-GB': '🔊 Automatic private voice rooms (Join-to-Create + 10-button hub)'
         })
         .setDefaultMemberPermissions(PermissionFlagsBits.Administrator)
 

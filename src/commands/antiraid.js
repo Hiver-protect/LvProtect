@@ -10,10 +10,10 @@ const { getLanguage } = require('../modules/i18n');
 module.exports = {
     data: new SlashCommandBuilder()
         .setName('antiraid')
-        .setDescription('Contrôler rapidement la protection Anti-Raid et Anti-Nuke du serveur.')
+        .setDescription('🚨 Contrôler l\'Anti-Raid Pro, Anti-Clones, Anti-Nuke & bouclier 24/7')
         .setDescriptionLocalizations({
-            'en-US': 'Quickly control server Anti-Raid and Anti-Nuke protection.',
-            'en-GB': 'Quickly control server Anti-Raid and Anti-Nuke protection.'
+            'en-US': '🚨 Control Anti-Raid Pro, Clone-Wave, Anti-Nuke & 24/7 shield',
+            'en-GB': '🚨 Control Anti-Raid Pro, Clone-Wave, Anti-Nuke & 24/7 shield'
         })
         .setDefaultMemberPermissions(PermissionFlagsBits.Administrator)
         .addSubcommand(sub =>

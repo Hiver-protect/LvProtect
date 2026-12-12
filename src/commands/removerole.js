@@ -9,10 +9,10 @@ const { getLanguage } = require('../modules/i18n');
 module.exports = {
     data: new SlashCommandBuilder()
         .setName('removerole')
-        .setDescription('Retirer un rôle à un membre avec traçabilité dans les logs')
+        .setDescription('🏷️ Retirer un rôle à un membre avec traçabilité dans les logs')
         .setDescriptionLocalizations({
-            'en-US': 'Remove a role from a member with audit log tracking',
-            'en-GB': 'Remove a role from a member with audit log tracking'
+            'en-US': '🏷️ Remove a role from a member with full audit log tracking',
+            'en-GB': '🏷️ Remove a role from a member with full audit log tracking'
         })
         .setDefaultMemberPermissions(PermissionFlagsBits.ManageRoles)
         .addUserOption(opt => 

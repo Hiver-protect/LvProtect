@@ -10,10 +10,10 @@ const { COLORS, statusBadge, styledEmbed } = require('../modules/uiTheme');
 module.exports = {
     data: new SlashCommandBuilder()
         .setName('starboard')
-        .setDescription('Configurer le Starboard (Hall of Fame automatique des messages ⭐)')
+        .setDescription('⭐ Configurer le Starboard (Hall of Fame automatique des messages)')
         .setDescriptionLocalizations({
-            'en-US': 'Configure automatic Starboard Hall of Fame for ⭐ starred messages',
-            'en-GB': 'Configure automatic Starboard Hall of Fame for ⭐ starred messages'
+            'en-US': '⭐ Configure automatic Starboard Hall of Fame for starred messages',
+            'en-GB': '⭐ Configure automatic Starboard Hall of Fame for starred messages'
         })
         .setDefaultMemberPermissions(PermissionFlagsBits.Administrator)
 

@@ -17,10 +17,10 @@ const SUPPORT_URL = 'https://discord.gg/xzFhXQU9WR';
 module.exports = {
     data: new SlashCommandBuilder()
         .setName('dashboard')
-        .setDescription('Ouvrir le panel web temps réel synchronisé pour gérer ce serveur')
+        .setDescription('🌐 Ouvrir le Dashboard Web temps réel synchronisé pour ce serveur')
         .setDescriptionLocalizations({
-            'en-US': 'Open the real-time synced web dashboard to manage this server',
-            'en-GB': 'Open the real-time synced web dashboard to manage this server'
+            'en-US': '🌐 Open the live-synced Web Dashboard for this server',
+            'en-GB': '🌐 Open the live-synced Web Dashboard for this server'
         })
         .setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild),
 

@@ -40,10 +40,10 @@ function recordDeletedMessage(message) {
 module.exports = {
     data: new SlashCommandBuilder()
         .setName('utility')
-        .setDescription('Outils pratiques : ping, avatar, bannière, snipe et lien d\'invitation du bot')
+        .setDescription('🧰 Outils pratiques : ping, avatar, bannière, snipe & invitation bot')
         .setDescriptionLocalizations({
-            'en-US': 'Handy community utilities: ping, avatar, banner, snipe and bot invite',
-            'en-GB': 'Handy community utilities: ping, avatar, banner, snipe and bot invite'
+            'en-US': '🧰 Handy utilities: ping, avatar, banner, snipe & bot invite link',
+            'en-GB': '🧰 Handy utilities: ping, avatar, banner, snipe & bot invite link'
         })
 
         // 1. PING

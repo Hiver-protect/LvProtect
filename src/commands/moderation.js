@@ -16,10 +16,10 @@ const sendModLog = (guild, embed, client) => sendCategoryLog(guild, 'moderation'
 module.exports = {
     data: new SlashCommandBuilder()
         .setName('moderation')
-        .setDescription('Suite complète d\'outils de modération et sanctions disciplinaires')
+        .setDescription('⚖️ Suite complète de modération : ban, kick, mute, warn & historique')
         .setDescriptionLocalizations({
-            'en-US': 'Complete moderation tools and disciplinary sanctions suite',
-            'en-GB': 'Complete moderation tools and disciplinary sanctions suite'
+            'en-US': '⚖️ Complete moderation suite: ban, kick, timeout, warn & history',
+            'en-GB': '⚖️ Complete moderation suite: ban, kick, timeout, warn & history'
         })
         .setDefaultMemberPermissions(PermissionFlagsBits.ModerateMembers)
 

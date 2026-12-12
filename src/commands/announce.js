@@ -17,10 +17,10 @@ const COLOR_PRESETS = {
 module.exports = {
     data: new SlashCommandBuilder()
         .setName('announce')
-        .setDescription('Publier des annonces officielles soignées (Embed personnalisé ou message direct)')
+        .setDescription('📢 Publier des annonces pro (Components V2, Embed ou message direct)')
         .setDescriptionLocalizations({
-            'en-US': 'Publish polished official announcements (Custom Embed or direct message)',
-            'en-GB': 'Publish polished official announcements (Custom Embed or direct message)'
+            'en-US': '📢 Publish pro announcements (Components V2, Embed or direct message)',
+            'en-GB': '📢 Publish pro announcements (Components V2, Embed or direct message)'
         })
         .setDefaultMemberPermissions(PermissionFlagsBits.ManageMessages)
 

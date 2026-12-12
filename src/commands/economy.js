@@ -21,10 +21,10 @@ function formatDuration(ms) {
 module.exports = {
     data: new SlashCommandBuilder()
         .setName('economy')
-        .setDescription('Système d\'économie complet : solde, banque, daily, travail, dons et classement')
+        .setDescription('💰 Économie complète : solde, banque, daily, travail, dons & Top 10')
         .setDescriptionLocalizations({
-            'en-US': 'Full economy system: balance, bank, daily, work, transfers and leaderboard',
-            'en-GB': 'Full economy system: balance, bank, daily, work, transfers and leaderboard'
+            'en-US': '💰 Full economy: balance, bank, daily, work, transfers & Top 10',
+            'en-GB': '💰 Full economy: balance, bank, daily, work, transfers & Top 10'
         })
 
         // 1. BALANCE

@@ -11,10 +11,10 @@ const NUM_EMOJIS = ['1️⃣', '2️⃣', '3️⃣', '4️⃣'];
 module.exports = {
     data: new SlashCommandBuilder()
         .setName('poll')
-        .setDescription('Créer un sondage interactif avec jusqu\'à 4 choix de vote.')
+        .setDescription('📊 Créer un sondage interactif pro avec jusqu\'à 6 choix de vote')
         .setDescriptionLocalizations({
-            'en-US': 'Create an interactive poll with up to 4 voting choices.',
-            'en-GB': 'Create an interactive poll with up to 4 voting choices.'
+            'en-US': '📊 Create a pro interactive poll with up to 6 voting choices',
+            'en-GB': '📊 Create a pro interactive poll with up to 6 voting choices'
         })
         .addStringOption(opt =>
             opt.setName('question')

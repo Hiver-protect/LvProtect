@@ -6,10 +6,10 @@ const { COLORS, styledEmbed } = require('../modules/uiTheme');
 module.exports = {
     data: new SlashCommandBuilder()
         .setName('autoresponder')
-        .setDescription('Créer des réponses automatiques personnalisées par mots-clés (ex: ip, site, règles)')
+        .setDescription('💬 Créer des réponses automatiques par mots-clés (ip, site, règles)')
         .setDescriptionLocalizations({
-            'en-US': 'Create custom automatic keyword replies (e.g. ip, website, rules)',
-            'en-GB': 'Create custom automatic keyword replies (e.g. ip, website, rules)'
+            'en-US': '💬 Create custom automatic keyword replies (ip, website, rules)',
+            'en-GB': '💬 Create custom automatic keyword replies (ip, website, rules)'
         })
         .setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild)
 

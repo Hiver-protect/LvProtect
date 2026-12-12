@@ -19,7 +19,11 @@ const antiAlt = require('../modules/antiAlt');
 module.exports = {
     data: new SlashCommandBuilder()
         .setName('antialt')
-        .setDescription('🕵️ Détection Double Compte & Ban Evasion (Anti-Alt Pro)')
+        .setDescription('🕵️ Anti-Alt Pro : détection double compte & Ban Evasion (score 0-100)')
+        .setDescriptionLocalizations({
+            'en-US': '🕵️ Anti-Alt Pro: alt account & Ban Evasion detection (0-100 score)',
+            'en-GB': '🕵️ Anti-Alt Pro: alt account & Ban Evasion detection (0-100 score)'
+        })
         .setDefaultMemberPermissions(PermissionsBitField.Flags.ModerateMembers)
         .addSubcommand(sub =>
             sub.setName('config')

@@ -9,10 +9,10 @@ const { getLanguage } = require('../modules/i18n');
 module.exports = {
     data: new SlashCommandBuilder()
         .setName('stats')
-        .setDescription('Compteurs de statistiques serveur en direct (Membres, Humains, Boosts)')
+        .setDescription('📈 Compteurs vocaux en direct (Membres, Humains, Bots & Boosts)')
         .setDescriptionLocalizations({
-            'en-US': 'Live server statistics voice counters (Members, Humans, Boosts)',
-            'en-GB': 'Live server statistics voice counters (Members, Humans, Boosts)'
+            'en-US': '📈 Live voice statistics counters (Members, Humans, Bots & Boosts)',
+            'en-GB': '📈 Live voice statistics counters (Members, Humans, Bots & Boosts)'
         })
         .setDefaultMemberPermissions(PermissionFlagsBits.Administrator)
 

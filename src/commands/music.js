@@ -10,10 +10,10 @@ const musicManager = require('../modules/musicManager');
 module.exports = {
     data: new SlashCommandBuilder()
         .setName('music')
-        .setDescription('Lecteur Musique & Playlists 24/7 (Spotify, YouTube, Radios & Dashboard Live).')
+        .setDescription('🎵 Studio Musique HD 48kHz, 15 Playlists, 10 Radios & Mode 24/7')
         .setDescriptionLocalizations({
-            'en-US': 'Music Player & 24/7 Playlists (Spotify, YouTube, Radios & Live Dashboard).',
-            'en-GB': 'Music Player & 24/7 Playlists (Spotify, YouTube, Radios & Live Dashboard).'
+            'en-US': '🎵 48kHz HD Music Studio, 15 Playlists, 10 Live Radios & 24/7 Mode',
+            'en-GB': '🎵 48kHz HD Music Studio, 15 Playlists, 10 Live Radios & 24/7 Mode'
         })
         .addSubcommand(sub =>
             sub.setName('play')

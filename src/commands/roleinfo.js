@@ -16,8 +16,11 @@ const DANGEROUS = [
 module.exports = {
     data: new SlashCommandBuilder()
         .setName('roleinfo')
-        .setDescription('Afficher les informations détaillées d\'un rôle du serveur.')
-        .setDescriptionLocalizations({ 'en-US': 'Display detailed information about a server role.', 'en-GB': 'Display detailed information about a server role.' })
+        .setDescription('🎭 Afficher les permissions et détails complets d\'un rôle Discord')
+        .setDescriptionLocalizations({
+            'en-US': '🎭 Display permissions and full details of a Discord role',
+            'en-GB': '🎭 Display permissions and full details of a Discord role'
+        })
         .addRoleOption(opt =>
             opt.setName('role')
                 .setDescription('Rôle à inspecter')

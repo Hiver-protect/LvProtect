@@ -10,8 +10,11 @@ const { getLanguage } = require('../modules/i18n');
 module.exports = {
     data: new SlashCommandBuilder()
         .setName('channelinfo')
-        .setDescription('Afficher les informations détaillées d\'un salon Discord.')
-        .setDescriptionLocalizations({ 'en-US': 'Display detailed information about a Discord channel.', 'en-GB': 'Display detailed information about a Discord channel.' })
+        .setDescription('📋 Afficher les détails complets d\'un salon Discord')
+        .setDescriptionLocalizations({
+            'en-US': '📋 Display detailed information about a Discord channel',
+            'en-GB': '📋 Display detailed information about a Discord channel'
+        })
         .addChannelOption(opt =>
             opt.setName('channel')
                 .setDescription('Salon à inspecter (salon actuel par défaut)')

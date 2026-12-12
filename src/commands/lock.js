@@ -9,8 +9,11 @@ const { getLanguage } = require('../modules/i18n');
 module.exports = {
     data: new SlashCommandBuilder()
         .setName('lock')
-        .setDescription('Verrouiller immédiatement ce salon textuel pour @everyone.')
-        .setDescriptionLocalizations({ 'en-US': 'Immediately lock this text channel for @everyone.', 'en-GB': 'Immediately lock this text channel for @everyone.' })
+        .setDescription('🔒 Verrouiller immédiatement ce salon textuel pour @everyone')
+        .setDescriptionLocalizations({
+            'en-US': '🔒 Immediately lock this text channel for @everyone',
+            'en-GB': '🔒 Immediately lock this text channel for @everyone'
+        })
         .setDefaultMemberPermissions(PermissionFlagsBits.ManageChannels)
         .addStringOption(opt =>
             opt.setName('reason')

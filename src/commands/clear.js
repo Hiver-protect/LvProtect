@@ -9,10 +9,10 @@ const { getLanguage } = require('../modules/i18n');
 module.exports = {
     data: new SlashCommandBuilder()
         .setName('clear')
-        .setDescription('Supprimer rapidement entre 1 et 100 messages dans ce salon.')
+        .setDescription('🧹 Supprimer rapidement entre 1 et 100 messages dans ce salon')
         .setDescriptionLocalizations({
-            'en-US': 'Quickly delete between 1 and 100 messages in this channel.',
-            'en-GB': 'Quickly delete between 1 and 100 messages in this channel.'
+            'en-US': '🧹 Quickly bulk-delete between 1 and 100 messages in this channel',
+            'en-GB': '🧹 Quickly bulk-delete between 1 and 100 messages in this channel'
         })
         .setDefaultMemberPermissions(PermissionFlagsBits.ManageMessages)
         .addIntegerOption(opt =>

@@ -13,10 +13,10 @@ const { sendCategoryLog } = require('../modules/advancedLogger');
 module.exports = {
     data: new SlashCommandBuilder()
         .setName('backup')
-        .setDescription('Sauvegarde complète et restauration du serveur (rôles, catégories, salons)')
+        .setDescription('💾 Sauvegarde & restauration complète du serveur (rôles, salons)')
         .setDescriptionLocalizations({
-            'en-US': 'Full server snapshot backup and restore (roles, categories, channels)',
-            'en-GB': 'Full server snapshot backup and restore (roles, categories, channels)'
+            'en-US': '💾 Full server snapshot backup & restore (roles, categories, channels)',
+            'en-GB': '💾 Full server snapshot backup & restore (roles, categories, channels)'
         })
         .setDefaultMemberPermissions(PermissionFlagsBits.Administrator)
 

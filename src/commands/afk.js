@@ -58,10 +58,10 @@ async function handleAfkMessage(message, client) {
 module.exports = {
     data: new SlashCommandBuilder()
         .setName('afk')
-        .setDescription('Définir votre statut AFK (absent) avec réponse automatique aux mentions')
+        .setDescription('💤 Définir votre statut AFK avec réponse auto aux mentions')
         .setDescriptionLocalizations({
-            'en-US': 'Set your AFK status with automatic mention notifications',
-            'en-GB': 'Set your AFK status with automatic mention notifications'
+            'en-US': '💤 Set your AFK status with automatic mention replies',
+            'en-GB': '💤 Set your AFK status with automatic mention replies'
         })
         .addStringOption(opt =>
             opt.setName('raison')

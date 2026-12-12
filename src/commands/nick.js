@@ -9,8 +9,11 @@ const { getLanguage } = require('../modules/i18n');
 module.exports = {
     data: new SlashCommandBuilder()
         .setName('nick')
-        .setDescription('Changer ou réinitialiser le pseudo d\'un membre sur le serveur.')
-        .setDescriptionLocalizations({ 'en-US': 'Change or reset a member\'s server nickname.', 'en-GB': 'Change or reset a member\'s server nickname.' })
+        .setDescription('✏️ Changer ou réinitialiser le pseudo d\'un membre sur le serveur')
+        .setDescriptionLocalizations({
+            'en-US': '✏️ Change or reset a member\'s server nickname',
+            'en-GB': '✏️ Change or reset a member\'s server nickname'
+        })
         .setDefaultMemberPermissions(PermissionFlagsBits.ManageNicknames)
         .addUserOption(opt =>
             opt.setName('user')

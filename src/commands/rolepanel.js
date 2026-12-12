@@ -12,10 +12,10 @@ const { getLanguage } = require('../modules/i18n');
 module.exports = {
     data: new SlashCommandBuilder()
         .setName('rolepanel')
-        .setDescription('Créer des panneaux de rôles interactifs (Reaction Roles par boutons)')
+        .setDescription('🎛️ Créer des panneaux de rôles interactifs par boutons (Reaction Roles)')
         .setDescriptionLocalizations({
-            'en-US': 'Create interactive self-assignable role button panels (Reaction Roles)',
-            'en-GB': 'Create interactive self-assignable role button panels (Reaction Roles)'
+            'en-US': '🎛️ Create interactive button role panels (Reaction Roles)',
+            'en-GB': '🎛️ Create interactive button role panels (Reaction Roles)'
         })
         .setDefaultMemberPermissions(PermissionFlagsBits.ManageRoles)
 

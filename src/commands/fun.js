@@ -41,10 +41,10 @@ const RPS_MAP = {
 module.exports = {
     data: new SlashCommandBuilder()
         .setName('fun')
-        .setDescription('Mini-jeux communautaires et commandes de divertissement')
+        .setDescription('🎮 Mini-jeux communautaires et commandes de divertissement')
         .setDescriptionLocalizations({
-            'en-US': 'Community mini-games and entertainment commands',
-            'en-GB': 'Community mini-games and entertainment commands'
+            'en-US': '🎮 Community mini-games and fun entertainment commands',
+            'en-GB': '🎮 Community mini-games and fun entertainment commands'
         })
 
         // 1. 8BALL

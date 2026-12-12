@@ -9,8 +9,11 @@ const { getLanguage } = require('../modules/i18n');
 module.exports = {
     data: new SlashCommandBuilder()
         .setName('banner')
-        .setDescription('Afficher la bannière de profil HD d\'un membre.')
-        .setDescriptionLocalizations({ 'en-US': 'Display a member\'s HD profile banner.', 'en-GB': 'Display a member\'s HD profile banner.' })
+        .setDescription('🎨 Afficher la bannière de profil HD d\'un membre')
+        .setDescriptionLocalizations({
+            'en-US': '🎨 Display a member\'s HD profile banner',
+            'en-GB': '🎨 Display a member\'s HD profile banner'
+        })
         .addUserOption(opt =>
             opt.setName('user')
                 .setDescription('Membre ciblé (vous par défaut)')

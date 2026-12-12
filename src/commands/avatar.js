@@ -9,8 +9,11 @@ const { getLanguage } = require('../modules/i18n');
 module.exports = {
     data: new SlashCommandBuilder()
         .setName('avatar')
-        .setDescription('Afficher l\'avatar HD d\'un membre.')
-        .setDescriptionLocalizations({ 'en-US': 'Display a member\'s HD avatar.', 'en-GB': 'Display a member\'s HD avatar.' })
+        .setDescription('🖼️ Afficher l\'avatar HD d\'un membre avec lien de téléchargement')
+        .setDescriptionLocalizations({
+            'en-US': '🖼️ Display a member\'s HD avatar with direct download link',
+            'en-GB': '🖼️ Display a member\'s HD avatar with direct download link'
+        })
         .addUserOption(opt =>
             opt.setName('user')
                 .setDescription('Membre ciblé (vous par défaut)')

@@ -10,10 +10,10 @@ const suggestManager = require('../modules/suggestManager');
 module.exports = {
     data: new SlashCommandBuilder()
         .setName('suggest')
-        .setDescription('Système de suggestions communautaires avec votes interactifs et validation staff')
+        .setDescription('💡 Système de suggestions communautaires avec votes & validation staff')
         .setDescriptionLocalizations({
-            'en-US': 'Community suggestions system with live voting and staff approval',
-            'en-GB': 'Community suggestions system with live voting and staff approval'
+            'en-US': '💡 Community suggestions system with live voting & staff review',
+            'en-GB': '💡 Community suggestions system with live voting & staff review'
         })
 
         // 1. SEND

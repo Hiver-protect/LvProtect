@@ -9,10 +9,10 @@ const { getLanguage } = require('../modules/i18n');
 module.exports = {
     data: new SlashCommandBuilder()
         .setName('addrole')
-        .setDescription('Attribuer un rôle à un membre avec vérification de hiérarchie')
+        .setDescription('🏷️ Attribuer un rôle à un membre avec vérification de hiérarchie')
         .setDescriptionLocalizations({
-            'en-US': 'Assign a role to a member with hierarchy validation',
-            'en-GB': 'Assign a role to a member with hierarchy validation'
+            'en-US': '🏷️ Assign a role to a member with automatic hierarchy check',
+            'en-GB': '🏷️ Assign a role to a member with automatic hierarchy check'
         })
         .setDefaultMemberPermissions(PermissionFlagsBits.ManageRoles)
         .addUserOption(opt =>

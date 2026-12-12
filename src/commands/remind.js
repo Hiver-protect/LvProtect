@@ -7,10 +7,10 @@ const { COLORS, styledEmbed } = require('../modules/uiTheme');
 module.exports = {
     data: new SlashCommandBuilder()
         .setName('remind')
-        .setDescription('Programmer et gérer des rappels personnels automatiques')
+        .setDescription('⏰ Programmer et gérer des rappels personnels automatiques')
         .setDescriptionLocalizations({
-            'en-US': 'Schedule and manage personal automatic reminders',
-            'en-GB': 'Schedule and manage personal automatic reminders'
+            'en-US': '⏰ Schedule and manage automatic personal reminders',
+            'en-GB': '⏰ Schedule and manage automatic personal reminders'
         })
 
         .addSubcommand(sub =>

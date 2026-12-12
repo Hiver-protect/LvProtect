@@ -15,10 +15,10 @@ const { EmbedBuilder } = require('discord.js');
 module.exports = {
     data: new SlashCommandBuilder()
         .setName('nuke')
-        .setDescription('Réinitialise complètement ce salon (clone + supprime l\'ancien) pour nettoyer un raid')
+        .setDescription('💥 Réinitialiser complètement ce salon (clone + supprime) anti-raid')
         .setDescriptionLocalizations({
-            'en-US': 'Completely reset this channel (clone + delete old) to wipe spam/raids',
-            'en-GB': 'Completely reset this channel (clone + delete old) to wipe spam/raids'
+            'en-US': '💥 Completely reset this channel (clone + delete) to wipe raids',
+            'en-GB': '💥 Completely reset this channel (clone + delete) to wipe raids'
         })
         .setDefaultMemberPermissions(PermissionFlagsBits.Administrator),
 

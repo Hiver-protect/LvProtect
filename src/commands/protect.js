@@ -10,10 +10,10 @@ const { getLanguage } = require('../modules/i18n');
 module.exports = {
     data: new SlashCommandBuilder()
         .setName('protect')
-        .setDescription('Protection avancée des salons, catégories, rôles et paramètres du serveur')
+        .setDescription('🛡️ ServerGuard : protection salons, catégories, rôles & rollback auto')
         .setDescriptionLocalizations({
-            'en-US': 'Advanced protection for channels, categories, roles and server settings',
-            'en-GB': 'Advanced protection for channels, categories, roles and server settings'
+            'en-US': '🛡️ ServerGuard: protect channels, categories, roles & auto-rollback',
+            'en-GB': '🛡️ ServerGuard: protect channels, categories, roles & auto-rollback'
         })
         .setDefaultMemberPermissions(PermissionFlagsBits.Administrator)
 

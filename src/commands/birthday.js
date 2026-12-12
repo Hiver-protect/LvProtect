@@ -19,10 +19,10 @@ function formatDate(day, month, isEn) {
 module.exports = {
     data: new SlashCommandBuilder()
         .setName('birthday')
-        .setDescription('Gérer les anniversaires du serveur et les célébrations automatiques')
+        .setDescription('🎂 Gérer les anniversaires du serveur et annonces automatiques')
         .setDescriptionLocalizations({
-            'en-US': 'Manage server birthdays and automatic birthday celebrations',
-            'en-GB': 'Manage server birthdays and automatic birthday celebrations'
+            'en-US': '🎂 Manage server birthdays and automatic birthday celebrations',
+            'en-GB': '🎂 Manage server birthdays and automatic birthday celebrations'
         })
 
         // 1. SET

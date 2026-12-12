@@ -21,10 +21,10 @@ const CATEGORY_META = {
 module.exports = {
     data: new SlashCommandBuilder()
         .setName('logs')
-        .setDescription('Système de logs avancés multi-catégories (Messages, Membres, Vocal, Serveur, Sécurité)')
+        .setDescription('📜 Logs avancés 6 flux live (Sécurité, Membres, Messages, Vocal...)')
         .setDescriptionLocalizations({
-            'en-US': 'Advanced multi-category logging system (Messages, Members, Voice, Server, Security)',
-            'en-GB': 'Advanced multi-category logging system (Messages, Members, Voice, Server, Security)'
+            'en-US': '📜 Advanced 6-flow live logs (Security, Members, Messages, Voice...)',
+            'en-GB': '📜 Advanced 6-flow live logs (Security, Members, Messages, Voice...)'
         })
         .setDefaultMemberPermissions(PermissionFlagsBits.Administrator)
 

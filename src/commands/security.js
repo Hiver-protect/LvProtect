@@ -113,10 +113,10 @@ function buildAuditButtons(guild) {
 module.exports = {
     data: new SlashCommandBuilder()
         .setName('security')
-        .setDescription('Audit de sécurité approfondi et score de protection du serveur')
+        .setDescription('🛡️ Audit complet de sécurité et score de défense du serveur (0-100)')
         .setDescriptionLocalizations({
-            'en-US': 'Deep server security audit and defense scoring',
-            'en-GB': 'Deep server security audit and defense scoring'
+            'en-US': '🛡️ Complete server security audit & defense score (0-100)',
+            'en-GB': '🛡️ Complete server security audit & defense score (0-100)'
         })
         .setDefaultMemberPermissions(PermissionFlagsBits.Administrator)
         
