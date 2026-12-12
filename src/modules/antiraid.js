@@ -23,6 +23,7 @@ const raidAlertCooldowns = new Map();   // guildId -> timestamp (anti-spam d'ale
 const messageTrackers = new Map();      // `${guildId}-${userId}` -> Array of { time, content }
 const spamCooldowns = new Map();        // `${guildId}-${userId}` -> timestamp
 const nukeTrackers = new Map();         // `${guildId}-${userId}` -> { channels: [], roles: [], bans: [] }
+const compromisedTrackers = new Map();  // `${guildId}-${userId}` -> [{ channelId, time, imgCount, hasLink }]
 
 function isAntiNukeWhitelisted(guild, executorId, client, config) {
     if (!executorId) return false;
@@ -49,6 +50,11 @@ const memoryPruner = setInterval(() => {
     }
     for (const [k, ts] of spamCooldowns.entries()) {
         if (now - ts > 60000) spamCooldowns.delete(k);
+    }
+    for (const [k, arr] of compromisedTrackers.entries()) {
+        const fresh = arr.filter(e => now - e.time < 30000);
+        if (fresh.length === 0) compromisedTrackers.delete(k);
+        else compromisedTrackers.set(k, fresh);
     }
     for (const [k, track] of nukeTrackers.entries()) {
         track.channels = track.channels.filter(t => now - t < 30000);
@@ -974,23 +980,106 @@ async function handleMessageSecurity(message, client) {
     }
 
     // ==========================================
-    // 🎣 3. ANTI-PHISHING, SCAMS & LIENS SUSPECTS
+    // 🎣 3. ANTI-PHISHING, SCAMS NITRO/CRYPTO, MALWARE & COMPTES PIRATÉS
     // ==========================================
-    const scamRegex = /(discorcl|dlscord|discoord|discort|discord-app|discord-nitro|free-nitro|nitro-gift|discord-drop|discord-claim|discord-gifts|steamcommunty|steamcommnunity|steam-nitro|grabify|iplogger|2no\.co|yip\.su|leak\.sx|bit\.ly|tinyurl\.com|cutt\.ly|is\.gd|shorturl\.at)/i;
-    if (config.antiLink !== false && scamRegex.test(content)) {
-        await message.delete().catch(() => { });
+    const scamDomainRegex = /(disccord|discorcl|dlscord|disc0rd|discoord|discort|dicsord|discord-app|discord-nitro|discord-gift|discord-drop|discord-claim|discord-gifts|discord\.ru|disccord\.ru|free-nitro|nitro-free|nitro-gift|gift-nitro|steamcommunty|steamcommnunity|steamcornmunity|steancommunity|steamcommunity-|steam-nitro|steam-gift|mrbeast-?crypto|grabify|iplogger|2no\.co|yip\.su|leak\.sx|bit\.ly|tinyurl\.com|cutt\.ly|is\.gd|shorturl\.at)/i;
+    const scamTextRegex = /((?:free|3\s*months?)\s*(?:of\s*)?(?:discord\s*)?nitro.{0,45}(?:steam|gift|claim|click|offer|welcome))|((?:mrbeast|elon\s*musk|casino|crypto|usdt|btc).{0,45}(?:bonus|promo\s*code|withdraw|withdrawal\s*success|\$2[,.]?500|\$1[,.]?000))|((?:@everyone|@here).{0,45}(?:nitro|steam\s*store|free\s*gift|crypto|withdraw|\$50|50\$))|((?:test|try)\s*my\s*(?:new\s*)?game.{0,45}(?:password|pass\s*:|\.zip|\.rar|\.exe))/i;
+    const dangerousFileRegex = /\.(exe|scr|bat|cmd|vbs|msi|ps1|hta|lnk|jar|com|pif|dll|apk)$/i;
+
+    const attachmentsList = [...(message.attachments?.values?.() || [])];
+    const hasDangerousFile = attachmentsList.some(a => dangerousFileRegex.test(a.name || ''));
+    const hasScamContent = scamDomainRegex.test(content) || scamTextRegex.test(content);
+
+    // 3a. Blocage immédiat des fichiers malveillants (Stealers / RATs / .exe / .scr)
+    if (hasDangerousFile && config.antiLink !== false) {
+        await message.delete().catch(() => {});
         await applyAutoModSanction(
             member,
-            isEn ? "Phishing / malicious link distribution" : "Diffusion de lien frauduleux / phishing",
+            isEn ? "Malicious executable file blocked (Stealer/RAT)" : "Fichier exécutable malveillant bloqué (Stealer/RAT)",
             client
         );
+        await sendAutoModNotice(
+            message.channel,
+            isEn
+                ? `🛡️ **ShieldGuard Anti-Malware** — Executable attachment from **${message.author.username}** blocked and deleted.`
+                : `🛡️ **ShieldGuard Anti-Malware** — Fichier exécutable potentiellement malveillant envoyé par **${message.author.username}** supprimé.`
+        );
+        return true;
+    }
 
-        const warnMsg = await message.channel.send({
-            content: isEn
-                ? `🚨 ${message.author}, malicious links, URL shorteners, and scam domains are strictly prohibited.`
-                : `🚨 ${message.author}, les liens malveillants, réducteurs d'URL ou suspects sont strictement interdits.`
-        }).catch(() => null);
-        if (warnMsg) setTimeout(() => warnMsg.delete().catch(() => { }), 5000);
+    // 3b. Détection Comptes Piratés : Scam Crypto 4-Images Multi-Salons (même SANS texte) ou Spam Liens Multi-Salons
+    const imgCount = attachmentsList.filter(a => /\.(png|jpe?g|webp|gif)$/i.test(a.name || '') || /^image\//i.test(a.contentType || '')).length;
+    const hasAnyUrl = /https?:\/\/\S+/i.test(content);
+    if (config.antiRaid !== false && (imgCount >= 3 || hasAnyUrl || hasScamContent)) {
+        const cKey = `${guild.id}-${message.author.id}`;
+        const nowTs = Date.now();
+        const prev = (compromisedTrackers.get(cKey) || []).filter(e => nowTs - e.time < 25000);
+        prev.push({ channelId: message.channel.id, time: nowTs, imgCount, hasLink: hasAnyUrl || hasScamContent });
+        compromisedTrackers.set(cKey, prev);
+
+        const uniqueChannels = new Set(prev.map(e => e.channelId));
+        const multiImgBurst = prev.filter(e => e.imgCount >= 3);
+        const multiImgChannels = new Set(multiImgBurst.map(e => e.channelId));
+        const isCompromisedCrypto4Img = multiImgChannels.size >= 2 || multiImgBurst.length >= 2;
+        const isCrossChannelLinkSpam = uniqueChannels.size >= 3 && prev.filter(e => e.hasLink).length >= 3;
+
+        if (isCompromisedCrypto4Img || isCrossChannelLinkSpam) {
+            compromisedTrackers.delete(cKey);
+            await message.delete().catch(() => {});
+            // Purge rétroactive dans TOUS les salons touchés par le compte piraté
+            for (const chId of uniqueChannels) {
+                const targetCh = guild.channels.cache.get(chId);
+                if (targetCh && targetCh.isTextBased?.()) {
+                    await purgeRecentMessagesByAuthor(targetCh, message.author.id).catch(() => {});
+                }
+            }
+            const reasonTxt = isCompromisedCrypto4Img
+                ? (isEn ? "Compromised account detected (Multi-channel 4-image Crypto/Casino scam)" : "Compte piraté détecté (Scam Crypto/Casino multi-images sur plusieurs salons)")
+                : (isEn ? "Compromised account detected (Cross-channel phishing/link spam)" : "Compte piraté détecté (Spam de liens/phishing multi-salons)");
+
+            if (member?.moderatable) {
+                await member.timeout(24 * 60 * 60 * 1000, `[ShieldGuard Anti-Scam] ${reasonTxt}`).catch(() => {});
+            }
+            await message.author.send(
+                isEn
+                    ? `🛡️ **${guild.name}** — Your account was temporarily muted (24h) because it sent a suspicious multi-channel scam burst. Please change your Discord password and enable 2FA immediately.`
+                    : `🛡️ **${guild.name}** — Votre compte a été mis en quarantaine (Timeout 24h) car il a diffusé un spam/scam sur plusieurs salons (compte probablement piraté). Changez votre mot de passe Discord et activez la double authentification (2FA) immédiatement.`
+            ).catch(() => {});
+            await sendSecurityLog(
+                guild,
+                client,
+                isEn ? "🚨 Compromised Account Neutralized" : "🚨 Compte Piraté Neutralisé (Anti-Scam)",
+                `${message.author} (\`${message.author.id}\`) — **${reasonTxt}**\n• **Salons nettoyés :** \`${uniqueChannels.size}\`\n• **Sanction :** Quarantaine Timeout 24h + purge complète des messages.`,
+                0xED4245
+            );
+            await sendAutoModNotice(
+                message.channel,
+                isEn
+                    ? `🚨 **ShieldGuard Anti-Scam** — Compromised account **${message.author.username}** neutralized (${uniqueChannels.size} channels cleaned, 24h quarantine).`
+                    : `🚨 **ShieldGuard Anti-Scam** — Compte piraté **${message.author.username}** neutralisé (${uniqueChannels.size} salons nettoyés, quarantaine 24h).`
+            );
+            return true;
+        }
+    }
+
+    // 3c. Phishing Nitro / Steam / Crypto Casino détecté directement sur le message
+    if (config.antiLink !== false && hasScamContent) {
+        await message.delete().catch(() => { });
+        await purgeRecentMessagesByAuthor(message.channel, message.author.id).catch(() => {});
+        if (member?.moderatable) {
+            await member.timeout(60 * 60 * 1000, '[ShieldGuard Anti-Phishing] Lien ou message scam Nitro/Steam/Crypto').catch(() => {});
+        }
+        await applyAutoModSanction(
+            member,
+            isEn ? "Phishing / Nitro-Steam-Crypto scam detected" : "Phishing / Arnaque Nitro, Steam ou Crypto détectée",
+            client
+        );
+        await sendAutoModNotice(
+            message.channel,
+            isEn
+                ? `🚨 **ShieldGuard Anti-Phishing** — Scam message from **${message.author.username}** deleted and account quarantined.`
+                : `🚨 **ShieldGuard Anti-Phishing** — Arnaque (Nitro/Steam/Crypto) de **${message.author.username}** supprimée et compte isolé.`
+        );
         return true;
     }
 
