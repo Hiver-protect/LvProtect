@@ -613,11 +613,12 @@ async function resolveSoundCloudFullTrack(searchTerm, requestedBy = 'Playlist') 
         });
 
         if (!fullCandidates.length) return null;
-        const strictNoiseRe = /\b(remix|rmx|remake|rework|funk|phonk|drill|techno|house|hardstyle|club|dj|mix|megamix|mashup|sped\s*up|speed\s*up|slowed|slow|speed|reverb|nightcore|8d|8-d|karaoke|instrumental|edit|bootleg|flip|tribute|parody|type\s*beat|lofi|lo-fi|snippet|demo|pitch|pitched|bass\s*boost|cover|acoustic|piano|reprise|live|concert|unplugged|tiktok|chipmunk)\b/i;
+        const strictNoiseRe = /\b(remix|rmx|r3m1x|remake|rework|funk|phonk|drill|drr11lll|techno|house|hardstyle|club|dj|mix|megamix|mashup|sped\s*up|speed\s*up|slowed|slow|speed|reverb|nightcore|8d|8-d|karaoke|instrumental|edit|bootleg|flip|tribute|parody|type\s*beat|lofi|lo-fi|snippet|demo|pitch|pitched|bass\s*boost|cover|acoustic|piano|reprise|live|concert|unplugged|tiktok|chipmunk|chopped|screwed|hdwav|5\.1)\b|c\s*&\s*s/i;
+        const isLeetspeakSpam = (title) => (String(title || '').match(/[a-zA-Z]\d+[a-zA-Z]/g) || []).length >= 2;
         const userAskedRemix = strictNoiseRe.test(clean);
         const cleanCandidates = userAskedRemix
             ? fullCandidates
-            : fullCandidates.filter(tr => !strictNoiseRe.test(tr.title || '') && !/\b(remix|dj|beats|prod|covers?|karaoke|nightcore)\b/i.test(tr.user?.username || ''));
+            : fullCandidates.filter(tr => !strictNoiseRe.test(tr.title || '') && !isLeetspeakSpam(tr.title || '') && !/\b(remix|dj|beats|prod|covers?|karaoke|nightcore)\b/i.test(tr.user?.username || ''));
         if (!cleanCandidates.length) return null;
 
         const STOP = new Set(['the', 'les', 'des', 'une', 'and', 'feat', 'official', 'audio', 'video', 'clip', 'music', 'de', 'du', 'la', 'le', 'et']);
@@ -2070,7 +2071,8 @@ function hasYoutubeCookies() {
 
 function saveYoutubeCookies(rawText) {
     const clean = String(rawText || '').trim();
-    const targetPath = getYoutubeCookiesPath();
+    // Toujours sauvegarder dans data/youtube_cookies.txt (préservé automatiquement par auto-update lors des git reset)
+    const targetPath = path.join(process.cwd(), 'data', 'youtube_cookies.txt');
     const dir = path.dirname(targetPath);
     if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
     if (!clean) {
