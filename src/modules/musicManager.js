@@ -1001,6 +1001,7 @@ async function spawnYtDlpPcmResource(state, targetUrlOrSearch, expectedToken = n
     cleanupAudioPipeline(state);
 
     const { useCookies = true, playerClients = null, seekSec = 0, matchFilter = null, maxDownloads = null } = opts;
+    const isSoundCloud = /^scsearch\d*:/i.test(String(targetUrlOrSearch || '')) || /soundcloud\.com/i.test(String(targetUrlOrSearch || ''));
     const ytArgs = [
         ...(maxDownloads ? [] : ['--no-playlist']),
         '--no-warnings',
@@ -1012,7 +1013,8 @@ async function spawnYtDlpPcmResource(state, targetUrlOrSearch, expectedToken = n
         '--extractor-retries', '5',
         '--socket-timeout', '15',
         '--buffer-size', '32K',
-        '-f', 'bestaudio/best',
+        ...(!isSoundCloud ? ['--js-runtimes', 'node', '--remote-components', 'ejs:github'] : []),
+        '-f', 'bestaudio/best/ba/b',
         '-o', '-',
         targetUrlOrSearch
     ];
