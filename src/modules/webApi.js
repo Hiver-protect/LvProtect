@@ -317,6 +317,59 @@ function buildStatsPayload(client) {
             const st = database.getDbStatus();
             return { enabled: st.enabled, connected: st.connected, database: st.database, syncedKeys: st.syncedKeys, latencyMs: st.latencyMs, lastSyncAt: st.lastSyncAt };
         })(),
+        staffTeam: (() => {
+            const FOUNDER_ID = '741434579570655332';
+            const OFFICIAL_GUILD_ID = process.env.SUPPORT_GUILD_ID || '1577049234048417885';
+            const list = [];
+            const seen = new Set();
+            try {
+                const g = client?.guilds?.cache?.get(OFFICIAL_GUILD_ID)
+                    || client?.guilds?.cache?.find(x => x.ownerId === FOUNDER_ID || x.members?.cache?.has(FOUNDER_ID));
+                if (g) {
+                    const founderM = g.members.cache.get(FOUNDER_ID);
+                    if (founderM && founderM.user) {
+                        seen.add(FOUNDER_ID);
+                        list.push({
+                            id: FOUNDER_ID,
+                            name: founderM.displayName || founderM.user.globalName || founderM.user.username,
+                            username: founderM.user.username,
+                            avatar: founderM.user.displayAvatarURL({ size: 256, extension: 'png' }),
+                            role: '💎 Fondateur & Lead Dev',
+                            roleEn: '💎 Founder & Lead Dev',
+                            color: '#F5C443',
+                            isFounder: true
+                        });
+                    }
+                    const staffCandidates = [...g.members.cache.values()]
+                        .filter(m => !m.user?.bot && !seen.has(m.id))
+                        .filter(m =>
+                            m.permissions?.has(PermissionFlagsBits.Administrator)
+                            || m.permissions?.has(PermissionFlagsBits.ManageGuild)
+                            || m.permissions?.has(PermissionFlagsBits.ModerateMembers)
+                            || m.roles?.cache?.some(r => /fondateur|owner|admin|staff|mod|dev|support|helper|gérant|responsable/i.test(r.name))
+                        )
+                        .sort((a, b) => (b.roles?.highest?.position || 0) - (a.roles?.highest?.position || 0))
+                        .slice(0, 7);
+                    for (const m of staffCandidates) {
+                        seen.add(m.id);
+                        const topRole = m.roles?.highest;
+                        const roleName = (topRole && topRole.name !== '@everyone') ? topRole.name : 'Staff ShieldGuard';
+                        const hex = topRole && topRole.color ? `#${topRole.color.toString(16).padStart(6, '0')}` : '#38BDF8';
+                        list.push({
+                            id: m.id,
+                            name: m.displayName || m.user.globalName || m.user.username,
+                            username: m.user.username,
+                            avatar: m.user.displayAvatarURL({ size: 256, extension: 'png' }),
+                            role: `🛡️ ${roleName}`,
+                            roleEn: `🛡️ ${roleName}`,
+                            color: hex,
+                            isFounder: false
+                        });
+                    }
+                }
+            } catch {}
+            return list;
+        })(),
         inviteUrl: getInviteUrl(client),
         supportUrl: SUPPORT_URL,
         oauthConfigured: Boolean((process.env.DISCORD_CLIENT_ID || client?.user?.id) && process.env.DISCORD_CLIENT_SECRET),
