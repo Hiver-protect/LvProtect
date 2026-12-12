@@ -141,7 +141,9 @@ async function awardXp(guild, member, gained, client, { source = 'message', fall
 
     const profile = all[guildId][userId];
     const mult = Math.max(1, Math.min(5, Number(config.xpMultiplier) || 1));
-    const amt = Math.max(0, Math.round((Number(gained) || 0) * mult));
+    const boosterBonusPct = member.premiumSince ? Math.max(0, Math.min(200, Number(config.boosterXpBonus) || 0)) : 0;
+    const totalMult = mult * (1 + boosterBonusPct / 100);
+    const amt = Math.max(0, Math.round((Number(gained) || 0) * totalMult));
     profile.xp = (profile.xp || 0) + amt;
     profile.totalXp = (profile.totalXp || 0) + amt;
     if (source === 'message') profile.messages = (profile.messages || 0) + 1;
@@ -217,6 +219,21 @@ async function awardXp(guild, member, gained, client, { source = 'message', fall
             if (msg && !config.levelChannel) {
                 setTimeout(() => msg.delete().catch(() => {}), 15000);
             }
+            if (config.levelUpDm && member?.user) {
+                await member.user.send({ embeds: [embed] }).catch(() => {});
+            }
+        } else if (config.levelUpDm && member?.user) {
+            const needed = xpNeededForLevel(profile.level);
+            const { bar, percent } = progressBar(profile.xp, needed, 10);
+            const embed = styledEmbed(client, {
+                color: COLORS.GOLD,
+                title: isEn ? `🎉 LEVEL UP on ${guild.name}!` : `🎉 NIVEAU SUPÉRIEUR sur ${guild.name} !`,
+                description: (isEn
+                    ? `Congratulations! You reached **Level ${profile.level}**! 🏆`
+                    : `Félicitations ! Tu viens d'atteindre le **Niveau ${profile.level}** ! 🏆`) +
+                    rewardText + `\n\n${DIVIDER}\n✨ \`${bar}\` **${percent}%** • Total: \`${profile.totalXp.toLocaleString()} XP\``
+            }).setThumbnail(member.user.displayAvatarURL({ dynamic: true }));
+            await member.user.send({ embeds: [embed] }).catch(() => {});
         }
     }
 
@@ -232,11 +249,18 @@ async function handleMessageXp(message, client) {
     const config = getConfig(guildId) || {};
     if (config.levelsEnabled === false) return;
 
+    // Exclusions anti-farm (salons & rôles sans XP)
+    const ignoredCh = Array.isArray(config.xpIgnoredChannels) ? config.xpIgnoredChannels : [];
+    if (ignoredCh.includes(message.channel?.id) || ignoredCh.includes(message.channel?.parentId)) return;
+    const ignoredRoles = Array.isArray(config.xpIgnoredRoles) ? config.xpIgnoredRoles : [];
+    if (ignoredRoles.length && message.member?.roles?.cache?.some(r => ignoredRoles.includes(r.id))) return;
+
     const userId = message.author.id;
     const key = `${guildId}-${userId}`;
     const now = Date.now();
+    const cooldownMs = Math.max(10, Math.min(300, Number(config.xpCooldownSec) || 60)) * 1000;
     const last = xpCooldowns.get(key) || 0;
-    if (now - last < 60000) return;
+    if (now - last < cooldownMs) return;
     xpCooldowns.set(key, now);
 
     const minXp = Math.max(1, Math.min(200, Number(config.msgXpMin) || 15));
@@ -282,6 +306,11 @@ function startVoiceXpWatcher(client) {
                     if (!vs.channelId) continue;
                     // Ignore le salon vocal AFK (custom ShieldGuard OU AFK natif Discord)
                     if (afkChannelId && vs.channelId === afkChannelId) continue;
+                    // Ignore salons & rôles exclus de l'XP
+                    const ignoredCh = Array.isArray(config.xpIgnoredChannels) ? config.xpIgnoredChannels : [];
+                    if (ignoredCh.includes(vs.channelId)) continue;
+                    const ignoredRoles = Array.isArray(config.xpIgnoredRoles) ? config.xpIgnoredRoles : [];
+                    if (ignoredRoles.length && member.roles?.cache?.some(r => ignoredRoles.includes(r.id))) continue;
                     // Ignore si sourd (AFK)
                     if (vs.selfDeaf || vs.serverDeaf) continue;
                     // Anti-farm : au moins 2 humains actifs dans le salon vocal (sauf si voiceSoloXp === true)

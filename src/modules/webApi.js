@@ -532,10 +532,16 @@ function buildGuildDashboardPayload(guild, client) {
             automodBypassRoles: Array.isArray(gConf.automodBypassRoles) ? gConf.automodBypassRoles : [],
             levelsEnabled: gConf.levelsEnabled !== false,
             voiceXpEnabled: gConf.voiceXpEnabled !== false,
+            voiceSoloXp: gConf.voiceSoloXp === true,
             voiceXpPerMin: gConf.voiceXpPerMin || 12,
             msgXpMin: gConf.msgXpMin || 15,
             msgXpMax: gConf.msgXpMax || 25,
+            xpCooldownSec: gConf.xpCooldownSec || 60,
+            boosterXpBonus: Number.isFinite(Number(gConf.boosterXpBonus)) ? Number(gConf.boosterXpBonus) : 25,
             xpMultiplier: gConf.xpMultiplier || 1,
+            xpIgnoredChannels: Array.isArray(gConf.xpIgnoredChannels) ? gConf.xpIgnoredChannels : [],
+            xpIgnoredRoles: Array.isArray(gConf.xpIgnoredRoles) ? gConf.xpIgnoredRoles : [],
+            levelUpDm: gConf.levelUpDm === true,
             rankCardStyle: gConf.rankCardStyle || 'sapphire',
             rankCardAccent: gConf.rankCardAccent || '',
             rankCardBg: gConf.rankCardBg || '',
@@ -861,7 +867,25 @@ async function applyGuildPatch(guild, section, body, client, actor = null) {
             const m = Number(body.xpMultiplier);
             if ([1, 1.5, 2, 3].includes(m)) updateConfig(guildId, 'xpMultiplier', m);
         }
-        if (typeof body.rankCardStyle === 'string' && ['sapphire', 'crimson', 'gold', 'emerald', 'cyber', 'minimal'].includes(body.rankCardStyle)) {
+        if (body.voiceSoloXp !== undefined) {
+            updateConfig(guildId, 'voiceSoloXp', Boolean(body.voiceSoloXp));
+        }
+        if (body.levelUpDm !== undefined) {
+            updateConfig(guildId, 'levelUpDm', Boolean(body.levelUpDm));
+        }
+        if (body.xpCooldownSec !== undefined) {
+            updateConfig(guildId, 'xpCooldownSec', Math.max(10, Math.min(300, Math.round(Number(body.xpCooldownSec) || 60))));
+        }
+        if (body.boosterXpBonus !== undefined) {
+            updateConfig(guildId, 'boosterXpBonus', Math.max(0, Math.min(200, Math.round(Number(body.boosterXpBonus) || 0))));
+        }
+        if (Array.isArray(body.xpIgnoredChannels)) {
+            updateConfig(guildId, 'xpIgnoredChannels', body.xpIgnoredChannels.map(String).filter(Boolean).slice(0, 40));
+        }
+        if (Array.isArray(body.xpIgnoredRoles)) {
+            updateConfig(guildId, 'xpIgnoredRoles', body.xpIgnoredRoles.map(String).filter(Boolean).slice(0, 40));
+        }
+        if (typeof body.rankCardStyle === 'string' && ['sapphire', 'crimson', 'gold', 'emerald', 'cyber', 'minimal', 'obsidian', 'aurora', 'sunset', 'royal'].includes(body.rankCardStyle)) {
             updateConfig(guildId, 'rankCardStyle', body.rankCardStyle);
         }
         if (typeof body.rankCardAccent === 'string') {
@@ -1582,6 +1606,45 @@ async function applyGuildPatch(guild, section, body, client, actor = null) {
                     .setFooter({ text: `ShieldGuard Économie • ${ecoCfg.currencyName || 'ShieldCoins'}` })
                     .setTimestamp();
                 await targetCh.send({ embeds: [embed] }).catch(() => {});
+            }
+        } else if (body.action === 'test_rank_card') {
+            const c = getConfig(guildId) || {};
+            const targetCh = guild.channels.cache.get(body.channelId || c.levelChannel)
+                || guild.channels.cache.find(ch => ch.isTextBased() && !ch.isThread() && ch.permissionsFor(guild.members.me)?.has('SendMessages'));
+            if (targetCh && targetCh.isTextBased()) {
+                const { AttachmentBuilder } = require('discord.js');
+                const rankCard = require('./rankCard');
+                const testMember = (body.userId && await guild.members.fetch(body.userId).catch(() => null)) || guild.members.me;
+                const prof = levelManager.getUserProfile(guildId, testMember.id);
+                const lvl = Math.max(1, prof.level || 12);
+                const needed = levelManager.xpNeededForLevel(lvl);
+                const buf = await rankCard.renderRankCard({
+                    username: testMember.displayName || testMember.user.username,
+                    avatarUrl: testMember.user.displayAvatarURL({ extension: 'png', size: 256 }),
+                    level: lvl,
+                    rank: levelManager.getUserRank(guildId, testMember.id) || 1,
+                    xp: prof.xp || Math.round(needed * 0.68),
+                    neededXp: needed,
+                    totalXp: prof.totalXp || 8920,
+                    messages: prof.messages || 342,
+                    voiceMinutes: prof.voiceMinutes || 185,
+                    coins: economyManager.getBalance(guildId, testMember.id).bank || 2450,
+                    guildName: guild.name,
+                    cardStyle: body.cardStyle || c.rankCardStyle || 'sapphire',
+                    accentColor: body.accentColor || c.rankCardAccent || null,
+                    backgroundUrl: body.backgroundUrl !== undefined ? body.backgroundUrl : (c.rankCardBg || '')
+                }).catch(() => null);
+                const customMsg = (body.levelUpMessage || c.levelUpMessage || 'Bravo {user} ! Tu viens d\'atteindre le **Niveau {level}** ! 🏆')
+                    .replace(/\{user\}/gi, `${testMember.user}`)
+                    .replace(/\{level\}/gi, String(lvl))
+                    .replace(/\{xp\}/gi, (prof.totalXp || 8920).toLocaleString())
+                    .replace(/\{server\}/gi, guild.name);
+                if (buf) {
+                    const att = new AttachmentBuilder(buf, { name: 'shieldguard-rank-preview.png' });
+                    await targetCh.send({ content: `🧪 **Aperçu Live Studio** — ${customMsg}`, files: [att] }).catch(() => {});
+                } else {
+                    await targetCh.send({ content: `🧪 **Aperçu Live Studio** — ${customMsg}` }).catch(() => {});
+                }
             }
         } else if (body.action === 'level_reward_add' && body.level && body.roleId) {
             const lvl = Math.max(1, Math.min(200, Math.round(Number(body.level) || 1)));
