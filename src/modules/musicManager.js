@@ -613,12 +613,15 @@ async function resolveSoundCloudFullTrack(searchTerm, requestedBy = 'Playlist') 
         });
 
         if (!fullCandidates.length) return null;
-        const strictNoiseRe = /\b(remix|rmx|r3m1x|remake|rework|funk|phonk|drill|drr11lll|techno|house|hardstyle|club|dj|mix|megamix|mashup|sped\s*up|speed\s*up|slowed|slow|speed|reverb|nightcore|8d|8-d|karaoke|instrumental|edit|bootleg|flip|tribute|parody|type\s*beat|lofi|lo-fi|snippet|demo|pitch|pitched|bass\s*boost|cover|acoustic|piano|reprise|live|concert|unplugged|tiktok|chipmunk|chopped|screwed|hdwav|5\.1)\b|c\s*&\s*s/i;
-        const isLeetspeakSpam = (title) => (String(title || '').match(/[a-zA-Z]\d+[a-zA-Z]/g) || []).length >= 2;
-        const userAskedRemix = strictNoiseRe.test(clean);
+        const strictNoiseRe = /\b(remix|rmx|r3m1x|remake|rework|funk|phonk|drill|drr11lll|techno|house|hardstyle|club|dj|mix|megamix|mashup|sped\s*up|speed\s*up|slowed|slow|speed|reverb|nightcore|8d|8-d|karaoke|instrumental|edit|bootleg|flip|tribute|parody|type\s*beat|lofi|lo-fi|snippet|demo|pitch|pitched|bass\s*boost|cover|acoustic|piano|reprise|live|concert|unplugged|tiktok|chipmunk|chopped|screwed|hdwav|5\.1|male\s*ver|female\s*ver|version\s*homme|version\s*femme)\b|c\s*&\s*s/i;
+        const isLeetspeakSpam = (title) => (String(title || '').normalize('NFKC').match(/[a-zA-Z]\d+[a-zA-Z]/g) || []).length >= 2;
+        const userAskedRemix = strictNoiseRe.test(clean.normalize('NFKC'));
         const cleanCandidates = userAskedRemix
             ? fullCandidates
-            : fullCandidates.filter(tr => !strictNoiseRe.test(tr.title || '') && !isLeetspeakSpam(tr.title || '') && !/\b(remix|dj|beats|prod|covers?|karaoke|nightcore)\b/i.test(tr.user?.username || ''));
+            : fullCandidates.filter(tr => {
+                const tNorm = String(tr.title || '').normalize('NFKC');
+                return !strictNoiseRe.test(tNorm) && !isLeetspeakSpam(tNorm) && !/\b(remix|dj|beats|prod|covers?|karaoke|nightcore)\b/i.test(String(tr.user?.username || '').normalize('NFKC'));
+            });
         if (!cleanCandidates.length) return null;
 
         const STOP = new Set(['the', 'les', 'des', 'une', 'and', 'feat', 'official', 'audio', 'video', 'clip', 'music', 'de', 'du', 'la', 'le', 'et']);
@@ -1273,6 +1276,13 @@ async function playTrackInternal(state, track, expectedToken = null) {
     state.pausedTotalMs = 0;
     state.lastPlayAt = Date.now();
 
+    // Purge les URLs signées expirées (> 5 min, ex: SoundCloud HLS après boucle 24/7) pour toujours re-résoudre un flux frais !
+    const isRadioTrack = /Radio/i.test(track.source || '');
+    if (!isRadioTrack && track.streamUrl && (track._streamResolvedAt && (Date.now() - track._streamResolvedAt) > 5 * 60 * 1000 || /sndcdn\.com|cf-hls-media|soundcloud/i.test(track.streamUrl) && !track._streamResolvedAt)) {
+        track.streamUrl = null;
+        if (!track.ytUrl && !track.ytSearch) track.ytSearch = track.lazyQuery || track.title;
+    }
+
     // Résolution paresseuse (pour les playlists YouTube/Spotify & Playlists Custom)
     if (track.lazyQuery && !track.ytUrl && !track.ytSearch && !track.streamUrl) {
         try {
@@ -1382,6 +1392,7 @@ async function playTrackInternal(state, track, expectedToken = null) {
             track.title = sc.title;
             track.source = sc.source;
             track.streamUrl = sc.streamUrl;
+            track._streamResolvedAt = Date.now();
             track.durationSec = sc.durationSec || track.durationSec;
             track.artwork = sc.artwork || track.artwork;
             track.ytUrl = null;
@@ -1463,6 +1474,19 @@ async function playTrackInternal(state, track, expectedToken = null) {
         }
     } catch (e) {
         console.error(`[MUSIC] Stream error (${state.guildId}):`, e.message);
+        // Si URL signée expirée (HTTP 403 HLS après boucle 24/7), on re-résout une URL fraîche automatiquement !
+        if (!track._retriedFresh && !/Radio/i.test(track.source || '') && token === state.playToken) {
+            track._retriedFresh = true;
+            track.streamUrl = null;
+            track._streamResolvedAt = 0;
+            if (!track.ytUrl && !track.ytSearch) track.ytSearch = track.lazyQuery || track.title;
+            console.log(`[MUSIC] 🔄 Renouvellement automatique du flux expiré pour "${track.title}"...`);
+            return await playTrackInternal(state, track, token);
+        }
+        if (state.queue.length > 0 && token === state.playToken) {
+            const next = state.queue.shift();
+            return await playTrackInternal(state, next, token);
+        }
         state.switching = false;
     }
 }
