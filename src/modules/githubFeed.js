@@ -3,7 +3,15 @@
  * @description Flux d'activité GitHub en temps réel (Salon : 1577049234497216540)
  */
 
-const { EmbedBuilder } = require('discord.js');
+const {
+    ContainerBuilder,
+    TextDisplayBuilder,
+    SeparatorBuilder,
+    SeparatorSpacingSize,
+    SectionBuilder,
+    ThumbnailBuilder,
+    MessageFlags
+} = require('discord.js');
 const fs = require('fs');
 const path = require('path');
 const { exec } = require('child_process');
@@ -137,34 +145,108 @@ async function getLatestCommit() {
     }
 }
 
-function buildFeedEmbed(commit) {
-    const filesDisplay = commit.files && commit.files.length > 0
-        ? commit.files.slice(0, 10).join('\n') + (commit.files.length > 10 ? `\n... et ${commit.files.length - 10} autre(s) fichier(s)` : '')
-        : '+ Codebase synchronisée';
+function humanizeCommitForUsers(commit) {
+    const raw = String(commit.title || 'Mise à jour ShieldGuard').trim();
+    const m = raw.match(/^(feat|fix|perf|style|refactor|chore|docs)(?:\(([^)]+)\))?\s*:\s*(.+)$/i);
+    const type = (m?.[1] || 'feat').toLowerCase();
+    const scope = (m?.[2] || '').toLowerCase();
+    const desc = (m?.[3] || raw).trim();
+    const cleanDesc = desc.charAt(0).toUpperCase() + desc.slice(1);
 
-    const embed = new EmbedBuilder()
-        .setColor(0x24292e) // Couleur sombre GitHub officielle
-        .setAuthor({
-            name: `${commit.authorName} (${commit.authorLogin})`,
-            iconURL: commit.authorAvatar,
-            url: commit.authorUrl
-        })
-        .setTitle(`🐙 [${REPO_NAME}:${BRANCH}] 1 Nouveau Commit Déployé`)
-        .setURL(commit.commitUrl)
-        .setDescription(
-            `### [\`${commit.shortSha}\`](${commit.commitUrl}) — **${commit.title}**\n\n` +
-            (commit.body ? `> ${commit.body.slice(0, 300)}\n\n` : '') +
-            `━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\n` +
-            `📁 **Dépôt :** [${REPO_FULL}](${GITHUB_REPO_URL})\n` +
-            `🌿 **Branche :** \`${BRANCH}\`\n` +
-            `📅 **Horodatage :** <t:${commit.commitDate}:F> (<t:${commit.commitDate}:R>)\n\n` +
-            `**📦 Fichiers impactés (${commit.files.length || 1}) :**\n` +
-            `\`\`\`diff\n${filesDisplay}\n\`\`\``
+    const TYPE_META = {
+        feat:     { color: 0x38BDF8, badge: '✨ NOUVEAUTÉ' },
+        fix:      { color: 0x22C55E, badge: '🔧 CORRECTIF' },
+        perf:     { color: 0xF59E0B, badge: '⚡ PERFORMANCE' },
+        style:    { color: 0x8B5CF6, badge: '🎨 DESIGN' },
+        refactor: { color: 0x6366F1, badge: '🧩 AMÉLIORATION' },
+        chore:    { color: 0x64748B, badge: '⚙️ MAINTENANCE' },
+        docs:     { color: 0x06B6D4, badge: '📘 DOCUMENTATION' }
+    };
+    const SCOPE_LABELS = {
+        security: '🛡️ Sécurité & Anti-Raid',
+        antiraid: '🛡️ Anti-Raid',
+        tickets: '🎫 Tickets Pro',
+        music: '🎵 Studio Musique HD',
+        status: '📡 Statut Temps Réel',
+        changelog: '📢 Journal des Mises à Jour',
+        profile: '🤖 Profil du Bot',
+        sync: '⚡ Synchronisation Live',
+        dashboard: '🌐 Dashboard Web',
+        premium: '👑 Premium & VIP',
+        welcome: '👋 Bienvenue & Départ',
+        logs: '📜 Logs Avancés'
+    };
+    const FILE_LABELS = [
+        [/music/i, '🎵 Moteur Musique'],
+        [/ticket/i, '🎫 Système Tickets'],
+        [/antiAlt/i, '🕵️ Anti-Alt Pro'],
+        [/antiraid/i, '🛡️ Anti-Raid'],
+        [/status/i, '📡 Statut Live'],
+        [/changelog/i, '📢 Changelog'],
+        [/webApi|liveStats/i, '🌐 Synchro Dashboard'],
+        [/welcome/i, '👋 Bienvenue'],
+        [/invite/i, '📨 InviteLogger'],
+        [/social/i, '🔔 Alertes Sociales'],
+        [/clientReady/i, '🤖 Profil & Statut Bot'],
+        [/githubFeed/i, '🚀 Flux Mises à Jour']
+    ];
+
+    const modulesSet = new Set();
+    for (const f of (commit.files || [])) {
+        let matched = false;
+        for (const [re, lbl] of FILE_LABELS) {
+            if (re.test(f)) { modulesSet.add(lbl); matched = true; break; }
+        }
+        if (!matched) modulesSet.add('⚙️ Cœur ShieldGuard');
+    }
+
+    const meta = TYPE_META[type] || TYPE_META.feat;
+    const scopeLabel = SCOPE_LABELS[scope] || '🛡️ ShieldGuard v10.0';
+    return {
+        color: meta.color,
+        badge: meta.badge,
+        scopeLabel,
+        summary: cleanDesc,
+        modules: [...modulesSet].slice(0, 6)
+    };
+}
+
+function buildFeedPayload(commit, client) {
+    const info = humanizeCommitForUsers(commit);
+    const thumb = client?.user?.displayAvatarURL?.({ extension: 'png', size: 256 }) || commit.authorAvatar;
+    const modulesLine = info.modules.length
+        ? info.modules.map(m => `\`${m}\``).join('  •  ')
+        : '`⚙️ Cœur ShieldGuard`';
+
+    const container = new ContainerBuilder()
+        .setAccentColor(info.color)
+        .addSectionComponents(
+            new SectionBuilder()
+                .addTextDisplayComponents(
+                    new TextDisplayBuilder().setContent(
+                        `### ${info.badge} — ${info.scopeLabel}\n` +
+                        `**${info.summary}**\n` +
+                        `🟢 Déployé en direct <t:${commit.commitDate}:R>  •  Build [\`${commit.shortSha}\`](${commit.commitUrl})`
+                    )
+                )
+                .setThumbnailAccessory(new ThumbnailBuilder({ media: { url: thumb } }))
         )
-        .setFooter({ text: "ShieldGuard GitHub Real-Time Webhook • Pterodactyl Auto-Sync", iconURL: "https://github.githubassets.com/images/modules/logos_page/GitHub-Mark.png" })
-        .setTimestamp();
+        .addSeparatorComponents(new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Small))
+        .addTextDisplayComponents(
+            new TextDisplayBuilder().setContent(
+                (commit.body ? `> ${commit.body.slice(0, 260)}\n\n` : '') +
+                `📦 **Modules améliorés :** ${modulesLine}`
+            )
+        )
+        .addTextDisplayComponents(
+            new TextDisplayBuilder().setContent(`-# 🛡️ ShieldGuard Live Updates • Synchronisation automatique 24/7`)
+        );
 
-    return embed;
+    return {
+        components: [container],
+        flags: MessageFlags.IsComponentsV2,
+        allowedMentions: { parse: [] }
+    };
 }
 
 /**
@@ -178,7 +260,9 @@ async function cleanOldButtons(client) {
         if (!messages) return;
 
         for (const msg of messages.values()) {
-            if (msg.author.id === client.user?.id && msg.components && msg.components.length > 0) {
+            // Ne jamais toucher aux nouveaux messages Components V2
+            const isLegacyEmbed = Boolean(msg.embeds && msg.embeds.length > 0);
+            if (msg.author.id === client.user?.id && isLegacyEmbed && msg.components && msg.components.length > 0) {
                 await msg.edit({ components: [] }).catch(() => {});
                 log(`[Nettoyage] Boutons GitHub supprimés du message ${msg.id}`);
             }
@@ -217,10 +301,8 @@ async function checkAndSendFeed(client, force = false) {
             return;
         }
 
-        const embed = buildFeedEmbed(commit);
-
-        // Publication SANS aucun bouton pour un style 100% pur et moderne
-        await channel.send({ embeds: [embed] });
+        const payload = buildFeedPayload(commit, client);
+        await channel.send(payload);
 
         saveLastFeedData({
             lastSha: commit.fullSha,
