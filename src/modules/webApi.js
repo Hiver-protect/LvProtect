@@ -2434,7 +2434,7 @@ async function handleRequest(req, res, client) {
             const orderId = String(body.orderId || '').trim();
             const guildId = String(body.guildId || '').trim();
             const tier = body.tier === 'vip' ? 'vip' : (body.tier === 'premium' ? 'premium' : null);
-            const billingCycle = ['weekly', 'monthly', 'yearly'].includes(body.billing) ? body.billing : 'monthly';
+            const billingCycle = ['weekly', 'monthly', 'yearly', 'lifetime'].includes(body.billing) ? body.billing : 'monthly';
             const hasGuild = /^\d{17,20}$/.test(guildId);
 
             if (!orderId || orderId.length < 8 || !tier) {
@@ -2445,11 +2445,11 @@ async function handleRequest(req, res, client) {
             }
 
             const expectedAmounts = {
-                premium: { weekly: 3.00, monthly: 3.74, yearly: 33.74 },
-                vip: { weekly: 4.49, monthly: 7.49, yearly: 67.49 }
+                premium: { weekly: 3.00, monthly: 3.74, yearly: 33.74, lifetime: 89.99 },
+                vip: { weekly: 4.49, monthly: 7.49, yearly: 67.49, lifetime: 179.99 }
             };
             const expectedAmount = expectedAmounts[tier][billingCycle];
-            const days = billingCycle === 'yearly' ? 365 : (billingCycle === 'weekly' ? 7 : 30);
+            const days = billingCycle === 'lifetime' ? 0 : (billingCycle === 'yearly' ? 365 : (billingCycle === 'weekly' ? 7 : 30));
 
             // Anti-rejeu : empêcher l'utilisation d'un même orderId deux fois
             const ordersPath = path.join(process.cwd(), 'data', 'billing_orders.json');
