@@ -21,6 +21,11 @@ const ticketConfig = require('./ticketConfig');
 const subManager = require('./subscriptionManager');
 const { getLanguage } = require('./i18n');
 const { COLORS, DIVIDER } = require('./uiTheme');
+const { sendNotification } = require('./notificationDispatcher');
+
+// Verrou anti-double-clic & cooldown anti-spam ouverture de tickets (20s par utilisateur)
+const openingLocks = new Set();
+const ticketCreateCooldowns = new Map();
 
 function escHtml(s) {
     return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -349,6 +354,25 @@ module.exports = {
             });
         }
 
+        const lockKey = `${guild.id}-${interaction.user.id}`;
+        if (openingLocks.has(lockKey)) {
+            return interaction.reply({
+                content: isEn ? '⏳ Your ticket is already being created, please wait...' : '⏳ Ton ticket est déjà en cours de création, patiente un instant...',
+                flags: 64
+            });
+        }
+        const lastOpenAt = ticketCreateCooldowns.get(lockKey) || 0;
+        const cdLeft = Math.ceil((20000 - (Date.now() - lastOpenAt)) / 1000);
+        if (cdLeft > 0) {
+            return interaction.reply({
+                content: isEn ? `⏳ Please wait **${cdLeft}s** before opening another ticket.` : `⏳ Merci d'attendre **${cdLeft}s** avant d'ouvrir un autre ticket.`,
+                flags: 64
+            });
+        }
+
+        openingLocks.add(lockKey);
+        ticketCreateCooldowns.set(lockKey, Date.now());
+
         await interaction.reply({
             content: isEn ? '⏳ Creating your private support ticket...' : '⏳ Création de votre ticket privé en cours...',
             flags: 64
@@ -425,6 +449,7 @@ module.exports = {
                 name: channelName,
                 type: ChannelType.GuildText,
                 parent: categoryChannel.id,
+                rateLimitPerUser: 2,
                 topic: `Ticket #${numPad} | Cat:${cat.id} | Owner:${interaction.user.id} (${interaction.user.tag}) | Status:open`,
                 permissionOverwrites
             });
@@ -441,8 +466,18 @@ module.exports = {
                 .replace(/{server}/g, guild.name)
                 .replace(/{number}/g, numPad);
 
+            const createdTs = Math.floor(interaction.user.createdTimestamp / 1000);
+            let altBadge = '';
+            try {
+                const antiAlt = require('./antiAlt');
+                const altCheck = antiAlt.analyzeMember(interaction.member, null, { isManualScan: true });
+                if (altCheck && altCheck.score >= 45) {
+                    altBadge = `\n⚠️ **Alerte Anti-Alt :** Score \`${altCheck.score}/100\` (${altCheck.level})`;
+                }
+            } catch {}
+
             const fields = [
-                { name: isEn ? '👤 Creator' : '👤 Créateur', value: `${interaction.user} (\`${interaction.user.id}\`)`, inline: true },
+                { name: isEn ? '👤 Creator' : '👤 Créateur', value: `${interaction.user} (\`${interaction.user.id}\`)\n📅 Compte : <t:${createdTs}:R>${altBadge}`, inline: true },
                 { name: isEn ? '📂 Category' : '📂 Catégorie', value: `${ticketConfig.safeEmoji(cat.emoji)} **${cat.label}**`, inline: true },
                 { name: isEn ? '🏷️ Status' : '🏷️ Statut', value: isEn ? '🟢 `Open`' : '🟢 `Ouvert`', inline: true }
             ];
@@ -506,6 +541,10 @@ module.exports = {
                 .setFooter({ text: 'ShieldGuard Ticket Logs' })
                 .setTimestamp()
             );
+            sendNotification(guild, 'ticket', {
+                title: `Ticket #${numPad} — ${cat.label}`,
+                description: `**Créateur :** ${interaction.user} (\`${interaction.user.id}\`)\n**Salon :** <#${channel.id}>${subject ? `\n**Sujet :** \`${subject}\`` : ''}`
+            }).catch(() => {});
         } catch (error) {
             console.error('❌ Erreur création ticket:', error);
             await interaction.editReply({
@@ -513,6 +552,8 @@ module.exports = {
                     ? '❌ A critical error occurred while creating your ticket. Check bot permissions.'
                     : '❌ Une erreur critique est survenue lors de la création du ticket. Vérifiez les permissions du bot.'
             }).catch(() => {});
+        } finally {
+            openingLocks.delete(lockKey);
         }
     },
 
