@@ -424,12 +424,20 @@ function getYoutubeCookiesPath() {
         path.join(process.cwd(), 'cookies.txt'),
         path.join(process.cwd(), 'data', 'youtube_cookies.txt')
     ];
+    let best = null;
+    let bestMtime = 0;
     for (const p of candidates) {
         try {
-            if (fs.existsSync(p) && fs.statSync(p).size > 50) return p;
+            if (fs.existsSync(p)) {
+                const st = fs.statSync(p);
+                if (st.size > 50 && st.mtimeMs >= bestMtime) {
+                    best = p;
+                    bestMtime = st.mtimeMs;
+                }
+            }
         } catch { }
     }
-    return path.join(process.cwd(), 'data', 'youtube_cookies.txt');
+    return best || path.join(process.cwd(), 'data', 'youtube_cookies.txt');
 }
 
 function isYoutubeAllowed() {
@@ -459,10 +467,14 @@ async function ensureYtDlpBinary() {
             const fileName = isWin ? 'yt-dlp.exe' : 'yt-dlp';
             const dest = path.join(binDir, fileName);
 
-            if (fs.existsSync(dest) && fs.statSync(dest).size > 1_000_000) {
-                if (!isWin) { try { fs.chmodSync(dest, 0o755); } catch { } }
-                _ytdlpPath = dest;
-                return dest;
+            if (fs.existsSync(dest)) {
+                const st = fs.statSync(dest);
+                const ageDays = (Date.now() - st.mtimeMs) / (24 * 60 * 60 * 1000);
+                if (st.size > 1_000_000 && ageDays < 3) {
+                    if (!isWin) { try { fs.chmodSync(dest, 0o755); } catch { } }
+                    _ytdlpPath = dest;
+                    return dest;
+                }
             }
 
             let dlUrl = 'https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp_linux';
@@ -986,7 +998,7 @@ async function spawnYtDlpPcmResource(state, targetUrlOrSearch, expectedToken = n
 
     const { useCookies = true, playerClients = null, seekSec = 0, matchFilter = null, maxDownloads = null } = opts;
     const ytArgs = [
-        '--no-playlist',
+        ...(maxDownloads ? [] : ['--no-playlist']),
         '--no-warnings',
         '--no-part',
         '--quiet',
@@ -996,7 +1008,7 @@ async function spawnYtDlpPcmResource(state, targetUrlOrSearch, expectedToken = n
         '--extractor-retries', '5',
         '--socket-timeout', '15',
         '--buffer-size', '32K',
-        ...(useCookies ? [] : ['-f', 'bestaudio/best']),
+        '-f', 'bestaudio/best',
         '-o', '-',
         targetUrlOrSearch
     ];
@@ -1297,7 +1309,7 @@ async function playTrackInternal(state, track, expectedToken = null) {
 
         const ytAttempts = [];
         if (hasYoutubeCookies()) {
-            ytAttempts.push({ label: 'YouTube HD (Cookies)', useCookies: true, playerClients: 'mweb,web_safari' });
+            ytAttempts.push({ label: 'YouTube HD (Cookies TV/Web)', useCookies: true, playerClients: 'tv,web_embedded,web' });
         }
         ytAttempts.push({ label: 'YouTube HD (Mobile/TV)', useCookies: false, playerClients: 'android_vr,tv_embedded,ios' });
         if (!hasYoutubeCookies()) {
