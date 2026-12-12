@@ -560,19 +560,26 @@ function buildGuildDashboardPayload(guild, client) {
         },
         audit,
         deepScan,
+        cyberDefense: typeof cyberSecurity.getCyberStats === 'function' ? cyberSecurity.getCyberStats(guild.id) : { totalBlocked: 0, byType: {}, recent: [] },
+        antiRaidTelemetry: typeof antiraid.getAntiRaidTelemetry === 'function' ? antiraid.getAntiRaidTelemetry(guild.id) : { raidActive: false, remainingSeconds: 0, wavesBlocked: 0, raidersNeutralized: 0, chatRaidsBlocked: 0, cloneWavesBlocked: 0, recent: [] },
+        verifyStats: typeof vEngine.getVerifyStats === 'function' ? vEngine.getVerifyStats(guild.id) : { verified: 0, failed: 0 },
         lockdownActive: typeof lockdownStore.isLocked === 'function' ? lockdownStore.isLocked(guild.id) : false,
         config: {
             lang: getLanguage(guild.id),
             timezone: gConf.timezone || 'UTC+0',
             nightMode: gConf.nightMode || false,
-            antiRaid: Boolean(gConf.antiRaid),
-            raidThreshold: gConf.raidThreshold || 5,
-            antiNuke: Boolean(gConf.antiNuke),
-            antiBot: Boolean(gConf.antiBot),
-            antiLink: Boolean(gConf.antiLink),
-            antiSpam: Boolean(gConf.antiSpam),
-            antiMention: Boolean(gConf.antiMention),
+            antiRaid: gConf.antiRaid !== false,
+            raidThreshold: gConf.raidThreshold || 6,
+            raidAction: gConf.raidAction || 'timeout',
+            antiNuke: gConf.antiNuke !== false,
+            antiNukeAction: gConf.antiNukeAction || 'strip',
+            antiBot: gConf.antiBot !== false,
+            antiLink: gConf.antiLink !== false,
+            antiSpam: gConf.antiSpam !== false,
+            antiMention: gConf.antiMention !== false,
             antiGhostPing: Boolean(gConf.antiGhostPing),
+            aiModEnabled: gConf.aiModEnabled !== false,
+            quarantineRole: gConf.quarantineRole || null,
             protectServer: Boolean(gConf.protectServer),
             warnTiers: gConf.warnTiers || 'normal',
             honeypotChannel: gConf.honeypotChannel || null,
@@ -1986,6 +1993,66 @@ async function applyGuildPatch(guild, section, body, client, actor = null) {
             if (member && member.manageable) {
                 const nick = body.nickname ? String(body.nickname).trim().slice(0, 32) : null;
                 await member.setNickname(nick, `Web Dashboard (${actor || 'Admin'})`).catch(() => {});
+            }
+        } else if (body.action === 'cyber_full_shield') {
+            const preset = {
+                antiRaid: true, antiBot: true, antiNuke: true, antiNukeAction: 'ban',
+                antiLink: true, antiSpam: true, antiMention: true, antiInvite: true,
+                antiZalgo: true, antiMassEmoji: true, antiAltEnabled: true, antiAltThreshold: 60,
+                protectServer: true, raidThreshold: 4, raidAction: 'quarantine',
+                nightMode: 'auto', warnTiers: 'strict', staffAlerts: true, aiModEnabled: true
+            };
+            for (const [k, v] of Object.entries(preset)) updateConfig(guildId, k, v);
+        } else if (body.action === 'save_cyber_config') {
+            if (typeof body.antiRaid === 'boolean') updateConfig(guildId, 'antiRaid', body.antiRaid);
+            if (typeof body.antiLink === 'boolean') updateConfig(guildId, 'antiLink', body.antiLink);
+            if (typeof body.antiSpam === 'boolean') updateConfig(guildId, 'antiSpam', body.antiSpam);
+            if (typeof body.antiBot === 'boolean') updateConfig(guildId, 'antiBot', body.antiBot);
+            if (typeof body.antiNuke === 'boolean') updateConfig(guildId, 'antiNuke', body.antiNuke);
+            if (typeof body.aiModEnabled === 'boolean') updateConfig(guildId, 'aiModEnabled', body.aiModEnabled);
+            if (body.raidThreshold !== undefined) {
+                const th = Math.max(2, Math.min(30, Number(body.raidThreshold) || 6));
+                updateConfig(guildId, 'raidThreshold', th);
+            }
+            if (['timeout', 'quarantine', 'kick', 'ban', 'lockdown'].includes(body.raidAction)) {
+                updateConfig(guildId, 'raidAction', body.raidAction);
+            }
+            if (['strip', 'kick', 'ban'].includes(body.antiNukeAction)) {
+                updateConfig(guildId, 'antiNukeAction', body.antiNukeAction);
+            }
+            if (body.quarantineRole !== undefined) {
+                updateConfig(guildId, 'quarantineRole', body.quarantineRole || null);
+            }
+        } else if (body.action === 'pause_incidents') {
+            if (typeof guild.setIncidentActions === 'function') {
+                const mins = Math.max(5, Math.min(120, Number(body.minutes) || 15));
+                const until = new Date(Date.now() + mins * 60 * 1000);
+                await guild.setIncidentActions({ invitesDisabledUntil: until, dmsDisabledUntil: until }).catch(() => {});
+            }
+        } else if (body.action === 'resume_incidents') {
+            if (typeof guild.setIncidentActions === 'function') {
+                await guild.setIncidentActions({ invitesDisabledUntil: null, dmsDisabledUntil: null }).catch(() => {});
+            }
+        } else if (body.action === 'sync_staff_badge') {
+            const officialStaffBadge = require('./officialStaffBadge');
+            await officialStaffBadge.syncGuildOfficialStaff(guild, client).catch(() => {});
+        } else if (body.action === 'deploy_captcha_panel' && body.channelId) {
+            const vEng = require('./verificationEngine');
+            if (body.roleId) {
+                updateConfig(guildId, 'verifiedRole', body.roleId);
+                await vEng.saveConfig(guildId, { roleId: body.roleId, enabled: true, mode: body.mode === 'DM' ? 'DM' : 'CHANNEL', channelId: body.channelId });
+            } else {
+                await vEng.saveConfig(guildId, { enabled: true, mode: body.mode === 'DM' ? 'DM' : 'CHANNEL', channelId: body.channelId });
+            }
+            const ch = guild.channels.cache.get(body.channelId) || await guild.channels.fetch(body.channelId).catch(() => null);
+            if (ch && ch.isTextBased?.()) {
+                await vEng.sendVerificationPanel(ch, body.title || null, body.description || null).catch(() => {});
+            }
+        } else if (body.action === 'lock_captcha_channel' && body.channelId) {
+            const vEng = require('./verificationEngine');
+            const ch = guild.channels.cache.get(body.channelId) || await guild.channels.fetch(body.channelId).catch(() => null);
+            if (ch) {
+                await vEng.configureCaptchaChannel(ch, body.roleId || null).catch(() => {});
             }
         }
     }
