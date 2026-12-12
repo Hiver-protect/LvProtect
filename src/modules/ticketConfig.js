@@ -134,6 +134,11 @@ function getTicketConfig(guildId) {
         panelChannelId: existing.panelChannelId || null,
         panelMessageId: existing.panelMessageId || null,
         panelStyle: existing.panelStyle === 'buttons' ? 'buttons' : 'menu',
+        panelTemplate: existing.panelTemplate || (existing.panelLayout === 'classic' ? 'classic_embed' : 'v2_dashboard'),
+        panelLayout: existing.panelLayout || (existing.panelTemplate === 'classic_embed' ? 'classic' : 'v2'),
+        useComponentsV2: typeof existing.useComponentsV2 === 'boolean'
+            ? existing.useComponentsV2
+            : (existing.panelTemplate !== 'classic_embed' && existing.panelLayout !== 'classic'),
         panelTitle: existing.panelTitle || null,
         panelDescription: existing.panelDescription || null,
         panelColor: existing.panelColor || '#ED4245',
