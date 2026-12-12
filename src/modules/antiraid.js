@@ -28,6 +28,37 @@ const compromisedTrackers = new Map();  // `${guildId}-${userId}` -> [{ channelI
 const threadTrackers = new Map();       // `${guildId}-${userId}` -> [{ threadId, time }]
 const voiceHopTrackers = new Map();     // `${guildId}-${userId}` -> [timestamps]
 const stickerTrackers = new Map();      // `${guildId}-${userId}` -> [timestamps]
+const activeRaidUntil = new Map();      // guildId -> timestamp (bouclier actif 3 min après une vague)
+const channelRaidTrackers = new Map();  // channelId -> [{ userId, msgId, fp, hasPing, time }]
+const raidTelemetry = new Map();        // guildId -> { wavesBlocked, raidersNeutralized, chatRaidsBlocked, cloneWavesBlocked, recent: [] }
+
+function recordRaidMetric(guildId, field, inc = 1, detail = '') {
+    if (!guildId) return;
+    if (!raidTelemetry.has(guildId)) {
+        raidTelemetry.set(guildId, { wavesBlocked: 0, raidersNeutralized: 0, chatRaidsBlocked: 0, cloneWavesBlocked: 0, recent: [] });
+    }
+    const st = raidTelemetry.get(guildId);
+    if (typeof st[field] === 'number') st[field] += inc;
+    if (detail) {
+        st.recent.unshift({ type: field, detail: String(detail).slice(0, 140), ts: Date.now() });
+        if (st.recent.length > 25) st.recent.length = 25;
+    }
+}
+
+function getAntiRaidTelemetry(guildId) {
+    const now = Date.now();
+    const st = raidTelemetry.get(guildId) || { wavesBlocked: 0, raidersNeutralized: 0, chatRaidsBlocked: 0, cloneWavesBlocked: 0, recent: [] };
+    const until = activeRaidUntil.get(guildId) || 0;
+    return {
+        raidActive: until > now,
+        remainingSeconds: until > now ? Math.ceil((until - now) / 1000) : 0,
+        wavesBlocked: st.wavesBlocked,
+        raidersNeutralized: st.raidersNeutralized,
+        chatRaidsBlocked: st.chatRaidsBlocked,
+        cloneWavesBlocked: st.cloneWavesBlocked,
+        recent: st.recent.slice(0, 10)
+    };
+}
 
 const HOMOGLYPH_MAP = {
     'а': 'a', 'е': 'e', 'о': 'o', 'р': 'p', 'с': 'c', 'і': 'i', 'х': 'x', 'у': 'y',
@@ -108,6 +139,14 @@ const memoryPruner = setInterval(() => {
         const fresh = arr.filter(t => now - t < 15000);
         if (fresh.length === 0) stickerTrackers.delete(k);
         else stickerTrackers.set(k, fresh);
+    }
+    for (const [k, until] of activeRaidUntil.entries()) {
+        if (now > until) activeRaidUntil.delete(k);
+    }
+    for (const [k, arr] of channelRaidTrackers.entries()) {
+        const fresh = arr.filter(e => now - e.time < 15000);
+        if (fresh.length === 0) channelRaidTrackers.delete(k);
+        else channelRaidTrackers.set(k, fresh);
     }
     for (const [k, track] of nukeTrackers.entries()) {
         track.channels = track.channels.filter(t => now - t < 30000);
@@ -281,12 +320,22 @@ async function neutralizeAttacker(member, reason, client) {
                 r.permissions.has(PermissionsBitField.Flags.ManageRoles) ||
                 r.permissions.has(PermissionsBitField.Flags.BanMembers) ||
                 r.permissions.has(PermissionsBitField.Flags.KickMembers) ||
-                r.permissions.has(PermissionsBitField.Flags.ManageWebhooks)
+                r.permissions.has(PermissionsBitField.Flags.ManageWebhooks) ||
+                r.permissions.has(PermissionsBitField.Flags.ModerateMembers) ||
+                r.permissions.has(PermissionsBitField.Flags.MentionEveryone) ||
+                r.permissions.has(PermissionsBitField.Flags.ManageThreads)
             )
         );
 
         for (const role of dangerousRoles.values()) {
             await member.roles.remove(role, `🚨 ANTI-NUKE : Révocation d'urgence (${reason})`).catch(() => { });
+        }
+
+        const gConf = getConfig(member.guild.id) || {};
+        if (gConf.antiNukeAction === 'ban' && member.bannable) {
+            await member.ban({ reason: `🚨 ANTI-NUKE : ${reason}` }).catch(() => { });
+        } else if (gConf.antiNukeAction === 'kick' && member.kickable) {
+            await member.kick(`🚨 ANTI-NUKE : ${reason}`).catch(() => { });
         }
 
         return true;
@@ -483,37 +532,111 @@ async function handleMemberJoin(member, client) {
         if (kicked) return { blocked: true };
     }
 
-    // 3. Détection de Raid Mass-Join
+    // 3. Détection de Raid Mass-Join, Clones Botnet & Bouclier Post-Vague Actif
     if (config.antiRaid === false) return { blocked: false };
 
+    // 3a. Filtre Anti-Pseudo Scam / Raid à l'arrivée
+    const rawName = `${member.user.username || ''} ${member.displayName || ''}`;
+    if (!member.user.bot && /(?:discord\.gg\/|discord\.com\/invite\/|free[\s._-]*nitro|nitro[\s._-]*gratuit|raid[\s._-]*by)/i.test(rawName)) {
+        if (member.manageable) {
+            await member.setNickname('Membre Vérifié', '[ShieldGuard Anti-Raid] Pseudo publicitaire/raid nettoyé').catch(() => {});
+        }
+        if (config.quarantineRole) {
+            await quarantineManager.quarantineMember(guild, member, 'ShieldGuard Anti-Raid', 'Pseudo publicitaire/raid suspect').catch(() => {});
+        } else if (member.moderatable) {
+            await member.timeout(30 * 60 * 1000, '[ShieldGuard Anti-Raid] Pseudo publicitaire/raid suspect').catch(() => {});
+        }
+        recordRaidMetric(guildId, 'raidersNeutralized', 1, `Pseudo raid: ${member.user.tag}`);
+    }
+
+    // 3b. Bouclier Raid Actif (3 min post-vague) : neutralise instantanément les retardataires suspects
+    const raidWindowActive = (activeRaidUntil.get(guildId) || 0) > now;
+    if (!member.user.bot && raidWindowActive) {
+        const isSuspiciousStraggler = (now - member.user.createdTimestamp) < 7 * 24 * 60 * 60 * 1000 || !member.user.avatar;
+        if (isSuspiciousStraggler) {
+            const raidAction = config.raidAction || 'timeout';
+            if (raidAction === 'ban' && member.bannable) {
+                await member.ban({ deleteMessageSeconds: 3600, reason: '🚨 Anti-Raid: Compte suspect pendant un raid actif' }).catch(() => {});
+                recordRaidMetric(guildId, 'raidersNeutralized', 1, `Straggler ban: ${member.user.tag}`);
+                return { blocked: true };
+            }
+            if (raidAction === 'kick' && member.kickable) {
+                await member.kick('🚨 Anti-Raid: Compte suspect pendant un raid actif').catch(() => {});
+                recordRaidMetric(guildId, 'raidersNeutralized', 1, `Straggler kick: ${member.user.tag}`);
+                return { blocked: true };
+            }
+            if (config.quarantineRole) {
+                await quarantineManager.quarantineMember(guild, member, 'ShieldGuard Anti-Raid Shield', 'Compte suspect pendant un raid actif').catch(() => {});
+            } else if (member.moderatable) {
+                await member.timeout(60 * 60 * 1000, '🚨 Anti-Raid: Bouclier actif post-vague').catch(() => {});
+            }
+            recordRaidMetric(guildId, 'raidersNeutralized', 1, `Straggler shield: ${member.user.tag}`);
+        }
+    }
+
+    const namePrefix = String(member.user.username || '')
+        .toLowerCase()
+        .replace(/[^a-z]/g, '')
+        .slice(0, 5);
     let joins = recentJoins.get(guildId) || [];
-    joins.push({ time: now, memberId: member.id });
-    joins = joins.filter(t => now - (t.time || t) < 15000); // 15 secondes glissantes
+    joins.push({
+        time: now,
+        memberId: member.id,
+        prefix: namePrefix.length >= 4 ? namePrefix : null,
+        noAvatar: !member.user.avatar,
+        young48h: (now - member.user.createdTimestamp) < 48 * 60 * 60 * 1000
+    });
+    joins = joins.filter(t => now - (t.time || t) < 30000); // 30 secondes pour détection clones/botnet
     recentJoins.set(guildId, joins);
 
+    const joins15s = joins.filter(t => now - (t.time || t) < 15000);
     const baseThreshold = config.raidThreshold || 6;
     const raidThreshold = night ? Math.max(Math.floor(baseThreshold / 2), 2) : baseThreshold;
 
-    if (joins.length >= raidThreshold) {
+    // Détection Vague de Clones (3+ comptes avec même préfixe en 30s) ou Botnet No-Avatar (4+ jeunes comptes sans avatar en 30s)
+    const samePrefixJoins = namePrefix.length >= 4
+        ? joins.filter(j => j.prefix === namePrefix)
+        : [];
+    const youngNoAvatarJoins = joins.filter(j => j.noAvatar && j.young48h);
+
+    const isMassJoin = joins15s.length >= raidThreshold;
+    const isCloneWave = samePrefixJoins.length >= 3;
+    const isBotnetWave = youngNoAvatarJoins.length >= 4;
+
+    if (isMassJoin || isCloneWave || isBotnetWave) {
+        activeRaidUntil.set(guildId, now + 3 * 60 * 1000); // Active le bouclier 3 min
+        const waveTriggerLabel = isCloneWave && !isMassJoin
+            ? (isEn ? `Clone Botnet Wave (${samePrefixJoins.length} matching "${namePrefix}*")` : `Vague de Clones Botnet (${samePrefixJoins.length} pseudos "${namePrefix}*")`)
+            : isBotnetWave && !isMassJoin
+                ? (isEn ? `Fresh No-Avatar Botnet (${youngNoAvatarJoins.length} accounts < 48h)` : `Botnet Comptes Neufs Sans Avatar (${youngNoAvatarJoins.length} comptes < 48h)`)
+                : (isEn ? `Mass Join Wave (${joins15s.length} joins / 15s)` : `Vague d'Arrivées Massives (${joins15s.length} arrivées / 15s)`);
+
+        recordRaidMetric(guildId, 'wavesBlocked', 1, waveTriggerLabel);
+        if (isCloneWave || isBotnetWave) recordRaidMetric(guildId, 'cloneWavesBlocked', 1);
+
         let actionTaken = isEn ? "Heightened surveillance" : "Surveillance renforcée";
         let blocked = false;
         const raidAction = config.raidAction || 'timeout';
 
-        // Pause native Discord des invitations (15 min) pour stopper net les vagues de raiders
+        // Pause native Discord des invitations ET des DMs (15 min) pour stopper net raids & DM-scams
         if (typeof guild.setIncidentActions === 'function') {
-            guild.setIncidentActions({ invitesDisabledUntil: new Date(now + 15 * 60 * 1000) }).catch(() => {});
+            guild.setIncidentActions({
+                invitesDisabledUntil: new Date(now + 15 * 60 * 1000),
+                dmsDisabledUntil: new Date(now + 15 * 60 * 1000)
+            }).catch(() => {});
         }
 
         const neutralizeRaider = async (targetMember) => {
             if (!targetMember || targetMember.user?.bot || isStaff(targetMember)) return;
+            recordRaidMetric(guildId, 'raidersNeutralized', 1);
             if (raidAction === 'ban' && targetMember.bannable) {
-                await targetMember.ban({ deleteMessageSeconds: 3600, reason: "🚨 Anti-Raid: Mass join wave" }).catch(() => {});
+                await targetMember.ban({ deleteMessageSeconds: 3600, reason: `🚨 Anti-Raid: ${waveTriggerLabel}` }).catch(() => {});
             } else if (raidAction === 'quarantine' && config.quarantineRole) {
-                await quarantineManager.quarantineMember(guild, targetMember, 'ShieldGuard Anti-Raid', 'Mass join wave').catch(() => {});
+                await quarantineManager.quarantineMember(guild, targetMember, 'ShieldGuard Anti-Raid', waveTriggerLabel).catch(() => {});
             } else if (raidAction === 'timeout' && targetMember.moderatable) {
-                await targetMember.timeout(60 * 60 * 1000, "🚨 Anti-Raid: Mass join wave").catch(() => {});
+                await targetMember.timeout(60 * 60 * 1000, `🚨 Anti-Raid: ${waveTriggerLabel}`).catch(() => {});
             } else if (raidAction === 'kick' && targetMember.kickable) {
-                await targetMember.kick("🚨 Anti-Raid: Preventive kick during raid").catch(() => {});
+                await targetMember.kick(`🚨 Anti-Raid: ${waveTriggerLabel}`).catch(() => {});
             }
         };
 
@@ -521,27 +644,28 @@ async function handleMemberJoin(member, client) {
             if (!lockdownStore.isLocked(guildId)) {
                 const res = await lockdownStore.lockGuild(guild);
                 actionTaken = res.alreadyLocked
-                    ? (isEn ? "🔒 Lockdown + Invites Paused (15m)" : "🔒 Confinement + Invitations en pause (15m)")
-                    : (isEn ? `🔒 Emergency Lockdown (${res.count} channels) + Invites Paused` : `🔒 Confinement d'urgence (${res.count} salons) + Invitations en pause`);
+                    ? (isEn ? "🔒 Lockdown + Invites/DMs Paused (15m)" : "🔒 Confinement + Invites/MPs en pause (15m)")
+                    : (isEn ? `🔒 Emergency Lockdown (${res.count} channels) + Invites/DMs Paused` : `🔒 Confinement d'urgence (${res.count} salons) + Invites/MPs en pause`);
             } else {
                 actionTaken = isEn ? "🔒 Lockdown already active" : "🔒 Confinement déjà actif";
             }
         } else {
-            // Balayage rétroactif de toute la vague de raiders des 15 dernières secondes
-            const waveIds = [...new Set(joins.map(j => j.memberId).filter(Boolean))];
+            // Balayage rétroactif de toute la vague de raiders détectée
+            const targetWave = isCloneWave && !isMassJoin ? samePrefixJoins : (isBotnetWave && !isMassJoin ? youngNoAvatarJoins : joins15s);
+            const waveIds = [...new Set(targetWave.map(j => j.memberId).filter(Boolean))];
             for (const uid of waveIds) {
                 const m = uid === member.id ? member : (guild.members.cache.get(uid) || await guild.members.fetch(uid).catch(() => null));
                 if (m) await neutralizeRaider(m);
             }
             if (raidAction === 'ban') {
-                actionTaken = isEn ? `🔨 Retroactive Wave Ban (${waveIds.length}) + Invites Paused` : `🔨 Bannissement vague (${waveIds.length}) + Invitations en pause`;
+                actionTaken = isEn ? `🔨 Retroactive Wave Ban (${waveIds.length}) + Invites/DMs Paused` : `🔨 Bannissement vague (${waveIds.length}) + Invites/MPs en pause`;
                 blocked = true;
             } else if (raidAction === 'quarantine' && config.quarantineRole) {
-                actionTaken = isEn ? `☣️ Wave Quarantine (${waveIds.length}) + Invites Paused` : `☣️ Quarantaine vague (${waveIds.length}) + Invitations en pause`;
+                actionTaken = isEn ? `☣️ Wave Quarantine (${waveIds.length}) + Invites/DMs Paused` : `☣️ Quarantaine vague (${waveIds.length}) + Invites/MPs en pause`;
             } else if (raidAction === 'timeout') {
-                actionTaken = isEn ? `⏳ 1h Wave Timeout (${waveIds.length}) + Invites Paused` : `⏳ Timeout 1h vague (${waveIds.length}) + Invitations en pause`;
+                actionTaken = isEn ? `⏳ 1h Wave Timeout (${waveIds.length}) + Invites/DMs Paused` : `⏳ Timeout 1h vague (${waveIds.length}) + Invites/MPs en pause`;
             } else if (raidAction === 'kick') {
-                actionTaken = isEn ? `👢 Wave Kick (${waveIds.length}) + Invites Paused` : `👢 Expulsion vague (${waveIds.length}) + Invitations en pause`;
+                actionTaken = isEn ? `👢 Wave Kick (${waveIds.length}) + Invites/DMs Paused` : `👢 Expulsion vague (${waveIds.length}) + Invites/MPs en pause`;
                 blocked = true;
             }
         }
@@ -554,12 +678,12 @@ async function handleMemberJoin(member, client) {
                 .setTitle(
                     night
                         ? (isEn ? "🌙🚨 NIGHT RAID DETECTED!" : "🌙🚨 RAID NOCTURNE DÉTECTÉ !")
-                        : (isEn ? "🚨 ANTI-RAID ALERT IN PROGRESS!" : "🚨 ALERTE ANTI-RAID EN COURS !")
+                        : (isEn ? "🚨 ANTI-RAID PRO ALERT IN PROGRESS!" : "🚨 ALERTE ANTI-RAID PRO EN COURS !")
                 )
                 .setDescription(
                     isEn
-                        ? `**${joins.length} joins** detected in under 15 seconds on the server.`
-                        : `**${joins.length} arrivées** détectées en moins de 15 secondes sur le serveur.`
+                        ? `**${waveTriggerLabel}**\n🛡️ Active Post-Wave Shield engaged for **3 minutes** + Invites & DMs paused (**15m**).`
+                        : `**${waveTriggerLabel}**\n🛡️ Bouclier Post-Vague activé (**3 minutes**) + Invitations & MPs en pause (**15m**).`
                 )
                 .addFields(
                     { name: isEn ? "👤 Latest Member" : "👤 Dernier membre", value: `${member.user.tag} (\`${member.id}\`)`, inline: true },
@@ -568,7 +692,7 @@ async function handleMemberJoin(member, client) {
                 )
                 .setThumbnail(member.user.displayAvatarURL())
                 .setTimestamp()
-                .setFooter({ text: "ShieldGuard 24/7 • Anti-Raid System" });
+                .setFooter({ text: "ShieldGuard v10.0 • Anti-Raid Pro Engine" });
 
             await sendSecurityLog(guild, raidEmbed, client);
         }
@@ -1344,6 +1468,93 @@ async function handleMessageSecurity(message, client) {
     }
 
     // ==========================================
+    // 🚨 7.5 ANTI-RAID CHAT COORDONNÉ (Botnet Multi-Comptes : 3+ comptes même message en 8s ou 4+ mass-pings en 10s)
+    // ==========================================
+    if (config.antiRaid !== false && content.length >= 5) {
+        const chId = message.channel.id;
+        const fp = deobfuscateText(content).toLowerCase().replace(/\s+/g, ' ').slice(0, 90);
+        const hasPing = /@(everyone|here)|<@&\d+>/i.test(content) || (message.mentions?.users?.size || 0) >= 3;
+        const chArr = (channelRaidTrackers.get(chId) || []).filter(e => now - e.time < 10000);
+        chArr.push({ userId: message.author.id, msgId: message.id, fp, hasPing, time: now });
+        channelRaidTrackers.set(chId, chArr);
+
+        const sameFpEntries = chArr.filter(e => e.fp === fp && (now - e.time) < 8000);
+        const distinctSameUsers = [...new Set(sameFpEntries.map(e => e.userId))];
+        const pingEntries = chArr.filter(e => e.hasPing);
+        const distinctPingUsers = [...new Set(pingEntries.map(e => e.userId))];
+
+        if (distinctSameUsers.length >= 3 || distinctPingUsers.length >= 4) {
+            const raidEntries = distinctSameUsers.length >= 3 ? sameFpEntries : pingEntries;
+            const raiderIds = [...new Set(raidEntries.map(e => e.userId))];
+            const msgIds = [...new Set(raidEntries.map(e => e.msgId).filter(Boolean))];
+            channelRaidTrackers.delete(chId);
+            activeRaidUntil.set(guildId, now + 3 * 60 * 1000);
+            recordRaidMetric(guildId, 'chatRaidsBlocked', 1, `${raiderIds.length} raiders in #${message.channel.name}`);
+
+            // 1. Purge instantanée en bloc de tous les messages du raid
+            if (msgIds.length > 0 && typeof message.channel.bulkDelete === 'function') {
+                await message.channel.bulkDelete(msgIds, true).catch(() => {});
+            } else {
+                await message.delete().catch(() => {});
+            }
+
+            // 2. Slowmode d'urgence temporaire (15s pendant 2 min) sur le salon attaqué
+            if (typeof message.channel.setRateLimitPerUser === 'function') {
+                const prevSlow = message.channel.rateLimitPerUser || 0;
+                if (prevSlow < 15) {
+                    await message.channel.setRateLimitPerUser(15, '[ShieldGuard Anti-Raid] Slowmode d\'urgence anti-raid chat').catch(() => {});
+                    const restoreTimer = setTimeout(() => {
+                        message.channel.setRateLimitPerUser(prevSlow, '[ShieldGuard Anti-Raid] Fin du slowmode d\'urgence').catch(() => {});
+                    }, 2 * 60 * 1000);
+                    if (typeof restoreTimer.unref === 'function') restoreTimer.unref();
+                }
+            }
+
+            // 3. Pause native des invitations et MPs (15 min)
+            if (typeof message.guild.setIncidentActions === 'function') {
+                message.guild.setIncidentActions({
+                    invitesDisabledUntil: new Date(now + 15 * 60 * 1000),
+                    dmsDisabledUntil: new Date(now + 15 * 60 * 1000)
+                }).catch(() => {});
+            }
+
+            // 4. Neutralisation simultanée de tous les raiders impliqués
+            for (const rid of raiderIds) {
+                const rm = message.guild.members.cache.get(rid) || await message.guild.members.fetch(rid).catch(() => null);
+                if (!rm || rm.user?.bot || isStaff(rm)) continue;
+                recordRaidMetric(guildId, 'raidersNeutralized', 1);
+                if (config.quarantineRole) {
+                    await quarantineManager.quarantineMember(message.guild, rm, 'ShieldGuard Anti-Raid Chat', 'Raid coordonné multi-comptes').catch(() => {});
+                } else if (rm.moderatable) {
+                    await rm.timeout(60 * 60 * 1000, '🚨 ShieldGuard: Raid coordonné multi-comptes').catch(() => {});
+                }
+            }
+
+            const chatRaidEmbed = new EmbedBuilder()
+                .setColor(0xEF4444)
+                .setTitle(isEn ? '🚨 COORDINATED CHAT RAID NEUTRALIZED!' : '🚨 RAID CHAT COORDONNÉ NEUTRALISÉ !')
+                .setDescription(isEn
+                    ? `**${raiderIds.length} distinct accounts** launched a synchronized spam/ping raid in <#${chId}>.`
+                    : `**${raiderIds.length} comptes distincts** ont lancé un raid synchronisé dans <#${chId}>.`)
+                .addFields(
+                    { name: isEn ? '🧹 Messages Purged' : '🧹 Messages Purgés', value: `\`${msgIds.length}\``, inline: true },
+                    { name: isEn ? '🛡️ Raiders Neutralized' : '🛡️ Raiders Neutralisés', value: `\`${raiderIds.length}\``, inline: true },
+                    { name: isEn ? '⏱️ Emergency Defense' : '⏱️ Défense d\'Urgence', value: isEn ? 'Slowmode 15s (2m) + Invites/DMs Paused (15m)' : 'Slowmode 15s (2m) + Invites/MPs en pause (15m)', inline: false }
+                )
+                .setFooter({ text: 'ShieldGuard v10.0 • Coordinated Raid Defense' })
+                .setTimestamp();
+            await sendSecurityLog(message.guild, chatRaidEmbed, client);
+            await sendAutoModNotice(
+                message.channel,
+                isEn
+                    ? `🚨 **ShieldGuard Anti-Raid** — Synchronized raid by **${raiderIds.length} accounts** neutralized (slowmode 15s active).`
+                    : `🚨 **ShieldGuard Anti-Raid** — Raid synchronisé de **${raiderIds.length} comptes** neutralisé (slowmode 15s activé).`
+            );
+            return true;
+        }
+    }
+
+    // ==========================================
     // 💬 8. ANTI-SPAM & FLOOD ADAPTATIF
     // ==========================================
     if (config.antiSpam === false) return false;
@@ -1855,5 +2066,6 @@ module.exports = {
     neutralizeAttacker,
     isStaff,
     isNightModeActive,
-    calculateSecurityScore
+    calculateSecurityScore,
+    getAntiRaidTelemetry
 };
