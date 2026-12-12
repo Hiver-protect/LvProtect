@@ -97,9 +97,11 @@ function getAllActiveUserSubscriptions() {
     for (const [uid, rec] of Object.entries(store.users || {})) {
         if (!rec || !PLANS[rec.tier] || rec.tier === 'starter') continue;
         if (rec.expiresAt && now > rec.expiresAt) continue;
-        const maxServers = PLANS[rec.tier].maxServers;
+        const isLifetime = !rec.expiresAt;
+        const maxServers = isLifetime ? (rec.tier === 'vip' ? 25 : 5) : PLANS[rec.tier].maxServers;
         out[String(uid)] = {
             tier: rec.tier,
+            isLifetime,
             maxServers,
             assignedGuilds: Array.isArray(rec.assignedGuilds) ? rec.assignedGuilds.slice(0, maxServers) : [],
             expiresAt: rec.expiresAt || null,
@@ -123,14 +125,20 @@ function getUserSubscription(userId) {
         return { tier: 'starter', plan: PLANS.starter, active: true, expiresAt: null, maxServers: 1, assignedGuilds: [], expired: true };
     }
     const plan = PLANS[rec.tier];
+    const isLifetime = !rec.expiresAt;
+    const maxServers = isLifetime ? (rec.tier === 'vip' ? 25 : 5) : plan.maxServers;
+    const lifetimeFeatures = isLifetime
+        ? ['lifetime_founder_badge', 'zero_watermark', 'beta_early_access', 'unlimited_cloud_backups', 'vip_founder_support']
+        : [];
     return {
         tier: rec.tier,
-        plan,
+        plan: isLifetime ? { ...plan, maxServers, features: [...plan.features, ...lifetimeFeatures] } : plan,
         active: true,
+        isLifetime,
         expiresAt: rec.expiresAt || null,
         activatedAt: rec.activatedAt || null,
-        maxServers: plan.maxServers,
-        assignedGuilds: Array.isArray(rec.assignedGuilds) ? rec.assignedGuilds.slice(0, plan.maxServers) : [],
+        maxServers,
+        assignedGuilds: Array.isArray(rec.assignedGuilds) ? rec.assignedGuilds.slice(0, maxServers) : [],
         source: rec.source || 'paypal'
     };
 }
