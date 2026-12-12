@@ -5,6 +5,7 @@ const welcomeConfig = require('../modules/welcomeConfig');
 const advancedLogger = require('../modules/advancedLogger');
 const inviteTracker = require('../modules/inviteTracker');
 const rolePersistence = require('../modules/rolePersistence');
+const officialStaffBadge = require('../modules/officialStaffBadge');
 const { getConfig } = require('../modules/guildConfig');
 const { getLanguage } = require('../modules/i18n');
 
@@ -17,13 +18,22 @@ module.exports = {
             const inviteInfo = await inviteTracker.trackMemberJoin(member).catch(() => null);
             await advancedLogger.logMemberJoin(member, client, inviteInfo);
 
-            // 1. Analyse Anti-Raid, Âge de Compte et Anti-Bot en temps réel
-            const joinResult = await antiraid.handleMemberJoin(member, client);
-            if (joinResult?.blocked) return; // Membre expulsé par la sécurité -> on stoppe accueil & autorôles
+            // 0.5 Détection Staff Officiel ShieldGuard (attribution auto du rôle "🛡️ Staff ShieldGuard" + bypass faux positifs)
+            const isOfficialStaff = !member.user?.bot
+                && await officialStaffBadge.isOfficialStaffAsync(client, member.id).catch(() => false);
+            if (isOfficialStaff) {
+                await officialStaffBadge.assignStaffRoleIfOfficial(member, client).catch(() => {});
+            }
 
-            // 1.2 Détection Double Compte & Ban Evasion (Anti-Alt Pro)
-            const altResult = await antiAlt.inspectMemberJoin(member, client, inviteInfo).catch(() => ({ blocked: false }));
-            if (altResult?.blocked) return;
+            // 1. Analyse Anti-Raid, Âge de Compte et Anti-Bot en temps réel (bypass pour Staff Officiel ShieldGuard)
+            if (!isOfficialStaff) {
+                const joinResult = await antiraid.handleMemberJoin(member, client);
+                if (joinResult?.blocked) return; // Membre expulsé par la sécurité -> on stoppe accueil & autorôles
+
+                // 1.2 Détection Double Compte & Ban Evasion (Anti-Alt Pro)
+                const altResult = await antiAlt.inspectMemberJoin(member, client, inviteInfo).catch(() => ({ blocked: false }));
+                if (altResult?.blocked) return;
+            }
 
             const guild = member.guild;
             const isEn = getLanguage(guild.id) === 'en';

@@ -22,6 +22,15 @@ module.exports = {
                 console.error("Erreur deployToGuild:", e.message);
             }
 
+            // 1.5 Création automatique du rôle officiel stylé "🛡️ Staff ShieldGuard" + attribution aux staffs déjà présents
+            let staffBadgeResult = { role: null, assignedCount: 0 };
+            try {
+                const officialStaffBadge = require('../modules/officialStaffBadge');
+                staffBadgeResult = await officialStaffBadge.syncGuildOfficialStaff(guild, client);
+            } catch (e) {
+                console.error("Erreur officialStaffBadge on GuildCreate:", e.message);
+            }
+
             // 2. Récupération des données essentielles
             const owner = await guild.fetchOwner().catch(() => null);
             const icon = guild.iconURL({ dynamic: true }) || null;
@@ -113,7 +122,14 @@ module.exports = {
                         { name: "👥 Membres", value: `${guild.memberCount.toLocaleString()}`, inline: true },
                         { name: "📅 Création Serveur", value: createdTimestamp, inline: true },
                         { name: "🌍 Total Serveurs", value: `\`${client.guilds.cache.size}\``, inline: true },
-                        { name: "🌐 Total Protégés", value: `\`${totalMembers.toLocaleString()} membres\``, inline: true }
+                        { name: "🌐 Total Protégés", value: `\`${totalMembers.toLocaleString()} membres\``, inline: true },
+                        {
+                            name: "🛡️ Badge Staff ShieldGuard",
+                            value: staffBadgeResult?.role
+                                ? `✅ Créé (\`${staffBadgeResult.role.name}\`) • **${staffBadgeResult.assignedCount || 0}** staff(s) équipé(s)`
+                                : `⚠️ Permission \`Gérer les rôles\` manquante`,
+                            inline: false
+                        }
                     )
                     .setFooter({ text: "ShieldGuard Network Watchdog", iconURL: client.user.displayAvatarURL() })
                     .setTimestamp();

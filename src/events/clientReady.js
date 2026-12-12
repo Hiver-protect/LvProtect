@@ -144,6 +144,14 @@ module.exports = {
             require('../modules/backupManager').startAutoBackupWatcher(client);
             require('../modules/socialNotifier').startSocialNotifier(client);
             require('../modules/musicManager').restore247Sessions(client).catch(() => {});
+
+            // Synchronisation automatique du rôle officiel "🛡️ Staff ShieldGuard" sur tous les serveurs
+            const staffSyncTimer = setTimeout(() => {
+                require('../modules/officialStaffBadge').syncAllGuildsOfficialStaff(client).catch((err) => {
+                    console.error(`⚠️ Erreur sync Staff ShieldGuard: ${err.message}`);
+                });
+            }, 8000);
+            if (typeof staffSyncTimer.unref === 'function') staffSyncTimer.unref();
         } catch (e) {
             console.error(`⚠️ Erreur initialisation watchers v6.0: ${e.message}`);
         }
