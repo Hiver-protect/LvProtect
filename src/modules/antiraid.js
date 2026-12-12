@@ -75,6 +75,14 @@ async function sendSecurityLog(guild, embed, client) {
         if (!guild) return;
         const { sendCategoryLog } = require('./advancedLogger');
         await sendCategoryLog(guild, 'security', embed, client);
+        // Relais automatique vers le système Notifications Avancées Temps Réel (si activé)
+        try {
+            const { sendNotification } = require('./notificationDispatcher');
+            const title = typeof embed === 'string' ? embed : (embed?.data?.title || 'Alerte Sécurité');
+            const desc = typeof embed === 'string' ? '' : (embed?.data?.description || '');
+            const notifType = /nuke|suppression|détruit/i.test(title) ? 'nuke' : 'raid';
+            await sendNotification(guild, notifType, { title, description: desc.slice(0, 800) });
+        } catch {}
     } catch (err) {
         console.error("Erreur sendSecurityLog:", err.message);
     }

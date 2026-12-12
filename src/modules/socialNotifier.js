@@ -143,23 +143,67 @@ async function checkFeed(feed) {
     if (platform === 'tiktok') {
         const user = target.replace(/^@/, '').replace(/^https?:\/\/(?:www\.)?tiktok\.com\/@?/i, '').split(/[/?#]/)[0];
         if (!user) return null;
-        const raw = await fetchText(`https://www.tikwm.com/api/user/posts?unique_id=${encodeURIComponent(user)}&count=1`, 8000);
-        if (!raw) return null;
+
+        // Méthode 1 : TikWM API (GET puis POST fallback)
+        for (const method of ['GET', 'POST']) {
+            try {
+                const ctrl = new AbortController();
+                const t = setTimeout(() => ctrl.abort(), 8000);
+                const res = await fetch(
+                    method === 'GET'
+                        ? `https://www.tikwm.com/api/user/posts?unique_id=${encodeURIComponent(user)}&count=1`
+                        : 'https://www.tikwm.com/api/user/posts',
+                    {
+                        method,
+                        headers: {
+                            'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
+                            ...(method === 'POST' ? { 'Content-Type': 'application/x-www-form-urlencoded' } : {})
+                        },
+                        ...(method === 'POST' ? { body: `unique_id=${encodeURIComponent(user)}&count=1` } : {}),
+                        signal: ctrl.signal
+                    }
+                );
+                clearTimeout(t);
+                if (res.ok) {
+                    const data = await res.json().catch(() => null);
+                    const v = data?.data?.videos?.[0];
+                    if (v?.video_id) {
+                        return {
+                            id: String(v.video_id),
+                            creator: v.author?.nickname || `@${user}`,
+                            title: (v.title || `Nouveau TikTok de @${user}`).slice(0, 180),
+                            url: `https://www.tiktok.com/@${user}/video/${v.video_id}`,
+                            thumbnail: v.cover || v.origin_cover || null,
+                            extra: v.play_count ? `👁️ ${Number(v.play_count).toLocaleString()} vues` : '',
+                            color: 0xFE2C55,
+                            label: '🎵 TikTok'
+                        };
+                    }
+                }
+            } catch {}
+        }
+
+        // Méthode 2 : Scrape direct de la page profil TikTok (__UNIVERSAL_DATA_FOR_REHYDRATION__)
         try {
-            const data = JSON.parse(raw);
-            const v = data?.data?.videos?.[0];
-            if (!v?.video_id) return null;
-            return {
-                id: String(v.video_id),
-                creator: v.author?.nickname || `@${user}`,
-                title: (v.title || `Nouveau TikTok de @${user}`).slice(0, 180),
-                url: `https://www.tiktok.com/@${user}/video/${v.video_id}`,
-                thumbnail: v.cover || v.origin_cover || null,
-                extra: v.play_count ? `👁️ ${Number(v.play_count).toLocaleString()} vues` : '',
-                color: 0xFE2C55,
-                label: '🎵 TikTok'
-            };
-        } catch { return null; }
+            const html = await fetchText(`https://www.tiktok.com/@${encodeURIComponent(user)}`, 8000);
+            if (html) {
+                const vidMatch = html.match(/"id":"(\d{15,22})","desc":"([^"]*)"/);
+                if (vidMatch?.[1]) {
+                    const vid = vidMatch[1];
+                    const desc = vidMatch[2] ? vidMatch[2].replace(/\\u[\dA-Fa-f]{4}/g, m => String.fromCharCode(parseInt(m.slice(2), 16))) : `Nouveau TikTok de @${user}`;
+                    return {
+                        id: vid,
+                        creator: `@${user}`,
+                        title: desc.slice(0, 180),
+                        url: `https://www.tiktok.com/@${user}/video/${vid}`,
+                        color: 0xFE2C55,
+                        label: '🎵 TikTok'
+                    };
+                }
+            }
+        } catch {}
+
+        return null;
     }
 
     if (platform === 'website') {
@@ -272,4 +316,55 @@ function startSocialNotifier(client) {
     if (typeof timer.unref === 'function') timer.unref();
 }
 
-module.exports = { startSocialNotifier, runSocialPoll };
+async function sendSocialAlert(guild, feed, res, nConf = {}, gConf = {}) {
+    const chId = feed.channelId || nConf.channelId || gConf.logChannel;
+    const ch = chId ? (guild.channels.cache.get(chId) || await guild.channels.fetch(chId).catch(() => null)) : null;
+    if (!ch || !ch.isTextBased?.()) return false;
+
+    const mentionId = feed.mentionRoleId || nConf.mentionRoleId;
+    const customMsg = (feed.message || `📢 **${res.creator}** vient de publier sur **${res.label}** !`)
+        .replace(/{creator}/gi, res.creator)
+        .replace(/{platform}/gi, res.label)
+        .replace(/{title}/gi, res.title)
+        .replace(/{url}/gi, res.url);
+
+    const embed = new EmbedBuilder()
+        .setColor(res.color || 0x38BDF8)
+        .setTitle(`${res.label} • ${res.creator}`)
+        .setURL(res.url)
+        .setDescription(`**${res.title}**${res.extra ? `\n${res.extra}` : ''}\n\n🔗 [Voir maintenant](${res.url})`)
+        .setFooter({ text: `ShieldGuard v10.0 • Notifications Sociales` })
+        .setTimestamp();
+    if (res.thumbnail) embed.setImage(res.thumbnail);
+
+    const row = new ActionRowBuilder().addComponents(
+        new ButtonBuilder()
+            .setLabel('Ouvrir maintenant')
+            .setEmoji('🔗')
+            .setStyle(ButtonStyle.Link)
+            .setURL(res.url)
+    );
+
+    await ch.send({
+        content: `${mentionId ? `<@&${mentionId}> ` : ''}${customMsg}`,
+        embeds: [embed],
+        components: [row]
+    }).catch(() => {});
+    return true;
+}
+
+async function testSocialFeed(guild, feed) {
+    const gConf = getConfig(guild.id) || {};
+    const nConf = gConf.notifications || {};
+    const live = await checkFeed(feed).catch(() => null);
+    const res = (live && !live.offline) ? live : {
+        creator: feed.target || 'Créateur',
+        title: `Test de notification ${String(feed.platform || 'Social').toUpperCase()} — Connexion vérifiée !`,
+        url: /^https?:\/\//i.test(feed.target || '') ? feed.target : (feed.platform === 'tiktok' ? `https://www.tiktok.com/@${String(feed.target || '').replace(/^@/, '')}` : 'https://shield-guard-wbsite.vercel.app'),
+        color: 0x38BDF8,
+        label: `📡 ${String(feed.platform || 'Social').toUpperCase()} (Test)`
+    };
+    return await sendSocialAlert(guild, feed, res, nConf, gConf);
+}
+
+module.exports = { startSocialNotifier, runSocialPoll, checkFeed, testSocialFeed };

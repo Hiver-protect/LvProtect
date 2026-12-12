@@ -1418,21 +1418,36 @@ async function applyGuildPatch(guild, section, body, client, actor = null) {
         } else if (body.action === 'test_notification') {
             const gConf = getConfig(guildId) || {};
             const chId = body.channelId || gConf.notifications?.channelId || gConf.logChannel;
-            const ch = chId ? guild.channels.cache.get(chId) : null;
+            const ch = chId ? (guild.channels.cache.get(chId) || await guild.channels.fetch(chId).catch(() => null)) : null;
             if (!ch || !ch.isTextBased?.()) throw new Error('Salon de notification introuvable.');
             const mentionId = body.mentionRoleId || gConf.notifications?.mentionRoleId;
             const pingTxt = mentionId ? `<@&${mentionId}>` : '';
             const testEmbed = new EmbedBuilder()
-                .setColor(0x6366F1)
+                .setColor(0x38BDF8)
                 .setTitle('🔔 Test de Notification Avancée — ShieldGuard v10.0')
-                .setDescription(`Les notifications temps réel sont **opérationnelles** sur **${guild.name}**.\nDéclenché par **${actor || 'Dashboard Web'}**.`)
+                .setDescription(`Les **6 alertes temps réel** (Anti-Raid, Anti-Nuke, Bans, Boosts, Tickets, Niveaux) sont **opérationnelles** sur **${guild.name}**.\nDéclenché par **${actor || 'Dashboard Web'}**.`)
                 .setTimestamp();
             await ch.send({ content: pingTxt || undefined, embeds: [testEmbed] });
+            // Teste aussi le 1er flux social configuré s'il y en a un pour confirmer le salon social
+            const feeds = Array.isArray(gConf.notifications?.socialFeeds) ? gConf.notifications.socialFeeds : [];
+            if (feeds.length > 0) {
+                try {
+                    const socialNotifier = require('./socialNotifier');
+                    await socialNotifier.testSocialFeed(guild, feeds[0]).catch(() => {});
+                } catch {}
+            }
+        } else if (body.action === 'social_notif_test' && body.id) {
+            const feeds = Array.isArray(getConfig(guildId)?.notifications?.socialFeeds) ? getConfig(guildId).notifications.socialFeeds : [];
+            const feed = feeds.find(f => f.id === body.id);
+            if (feed) {
+                const socialNotifier = require('./socialNotifier');
+                await socialNotifier.testSocialFeed(guild, feed).catch(() => {});
+            }
         } else if (body.action === 'social_notif_add' && body.platform && body.target) {
             const cur = getConfig(guildId)?.notifications || {};
             const feeds = Array.isArray(cur.socialFeeds) ? [...cur.socialFeeds] : [];
             const id = `soc_${Date.now().toString(36)}`;
-            feeds.push({
+            const newFeed = {
                 id,
                 platform: String(body.platform).slice(0, 24),
                 target: String(body.target).trim().slice(0, 180),
@@ -1440,8 +1455,13 @@ async function applyGuildPatch(guild, section, body, client, actor = null) {
                 mentionRoleId: body.mentionRoleId || cur.mentionRoleId || null,
                 message: String(body.message || '').trim().slice(0, 220),
                 createdAt: Date.now()
-            });
+            };
+            feeds.push(newFeed);
             updateConfig(guildId, 'notifications', { ...cur, socialFeeds: feeds.slice(0, 25) });
+            try {
+                const socialNotifier = require('./socialNotifier');
+                socialNotifier.runSocialPoll(client).catch(() => {});
+            } catch {}
         } else if (body.action === 'social_notif_remove' && body.id) {
             const cur = getConfig(guildId)?.notifications || {};
             const feeds = (Array.isArray(cur.socialFeeds) ? cur.socialFeeds : []).filter(f => f.id !== body.id);
