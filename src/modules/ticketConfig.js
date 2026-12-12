@@ -299,11 +299,6 @@ function buildTicketPanel(guild, client, override = {}) {
                 name: isEn ? '📂 Available Categories' : '📂 Catégories Disponibles',
                 value: categoryLines.slice(0, 1024),
                 inline: false
-            },
-            {
-                name: isEn ? '📌 Useful Information' : '📌 Informations Utiles',
-                value: guideBlock,
-                inline: false
             }
         )
         .setFooter({
@@ -355,9 +350,9 @@ function buildTicketPanel(guild, client, override = {}) {
         components.push(new ActionRowBuilder().addComponents(select));
     }
 
-    // ✨ 5 MODÈLES MODERNES DISCORD COMPONENTS V2 DISTINCTS (v2_dashboard, rp_dispatch, shop_store, esport_arena, minimal_pro)
-    const tpl = conf.panelTemplate || (conf.panelLayout === 'v2' || conf.useComponentsV2 ? 'v2_dashboard' : 'classic_embed');
-    const isV2 = !override.forceLegacyEmbed && (tpl !== 'classic_embed' || conf.panelLayout === 'v2' || conf.useComponentsV2 === true);
+    // ✨ 5 MODÈLES MODERNES DISCORD COMPONENTS V2 DISTINCTS (v2_dashboard par défaut, rp_dispatch, shop_store, esport_arena, minimal_pro)
+    const tpl = conf.panelTemplate || (conf.panelLayout === 'classic' ? 'classic_embed' : 'v2_dashboard');
+    const isV2 = !override.forceLegacyEmbed && tpl !== 'classic_embed';
     if (isV2) {
         const accentColor = parseHexColor(conf.panelColor, 0x38BDF8);
         const titleText = (conf.panelTitle || defaultTitle).replace(/\{server\}/gi, guild.name).slice(0, 200);
@@ -476,8 +471,7 @@ function buildTicketPanel(guild, client, override = {}) {
                 .addTextDisplayComponents(
                     new TextDisplayBuilder().setContent(
                         `### ${isEn ? '📂 Available Categories' : '📂 Catégories Disponibles'}\n` +
-                        `${categoryLines.slice(0, 1800)}\n\n` +
-                        `${guideBlock}`
+                        `${categoryLines.slice(0, 1800)}`
                     )
                 )
                 .addSeparatorComponents(new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Small));
