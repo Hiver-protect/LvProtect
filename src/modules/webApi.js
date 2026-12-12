@@ -9,6 +9,7 @@ const fs = require('fs');
 const path = require('path');
 const os = require('os');
 const zlib = require('zlib');
+const database = require('./database');
 const { ChannelType, PermissionsBitField, PermissionFlagsBits, EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle } = require('discord.js');
 
 const DEFAULT_PUBLIC_WEB_URL = 'https://shield-guard-wbsite.vercel.app';
@@ -312,6 +313,10 @@ function buildStatsPayload(client) {
         ramHostPercent: Math.min(100, Math.round((usedMem / totalMem) * 100)),
         cpuLoad: Number(os.loadavg()[0].toFixed(2)),
         nodeVersion: process.version,
+        database: (() => {
+            const st = database.getDbStatus();
+            return { enabled: st.enabled, connected: st.connected, database: st.database, syncedKeys: st.syncedKeys, latencyMs: st.latencyMs, lastSyncAt: st.lastSyncAt };
+        })(),
         inviteUrl: getInviteUrl(client),
         supportUrl: SUPPORT_URL,
         oauthConfigured: Boolean((process.env.DISCORD_CLIENT_ID || client?.user?.id) && process.env.DISCORD_CLIENT_SECRET),

@@ -5,6 +5,7 @@
 
 const fs = require('fs');
 const path = require('path');
+const database = require('./database');
 
 const configPath = path.join(process.cwd(), 'data', 'config.json');
 
@@ -45,11 +46,13 @@ function atomicWriteJson(filePath, data) {
     try {
         fs.writeFileSync(tmpPath, serialized, 'utf8');
         fs.renameSync(tmpPath, filePath);
+        database.scheduleSync(filePath, serialized);
     } catch (err) {
         // Fallback sécurisé sur Windows / OneDrive si le fichier cible est temporairement verrouillé (EPERM / EBUSY)
         try { fs.unlinkSync(tmpPath); } catch {}
         if (err && (err.code === 'EPERM' || err.code === 'EBUSY' || err.code === 'EACCES')) {
             fs.writeFileSync(filePath, serialized, 'utf8');
+            database.scheduleSync(filePath, serialized);
             return;
         }
         throw err;

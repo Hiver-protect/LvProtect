@@ -192,11 +192,14 @@ client.rest.on("rateLimited", (info) => {
 // =========================
 // 🔻 SHUTDOWN CLEAN
 // =========================
-const shutdown = () => {
+const database = require('./modules/database');
+const shutdown = async () => {
 
     log.warn("Arrêt du bot...");
 
     client._intervals.forEach(clearInterval);
+
+    await database.flushPending().catch(() => {});
 
     client.destroy();
 
@@ -209,9 +212,12 @@ process.on("SIGTERM", shutdown);
 // =========================
 // 🚀 BOOTSTRAP AND LOGIN
 // =========================
-loadCommands();
-loadEvents();
+(async () => {
+    await database.initDatabase().catch(() => {});
+    loadCommands();
+    loadEvents();
 
-client.login(process.env.DISCORD_TOKEN).catch(err => {
-    log.err("Erreur login", err);
-});
+    client.login(process.env.DISCORD_TOKEN).catch(err => {
+        log.err("Erreur login", err);
+    });
+})();
