@@ -39,6 +39,7 @@ function isDangerousRole(role) {
 
 const { getConfig, updateConfig, atomicWriteJson } = require('./guildConfig');
 const antiAlt = require('./antiAlt');
+const antiraid = require('./antiraid');
 const welcomeConfig = require('./welcomeConfig');
 const ticketConfig = require('./ticketConfig');
 const autoResponder = require('./autoResponder');
@@ -560,9 +561,18 @@ function buildGuildDashboardPayload(guild, client) {
         },
         audit,
         deepScan,
-        cyberDefense: typeof cyberSecurity.getCyberStats === 'function' ? cyberSecurity.getCyberStats(guild.id) : { totalBlocked: 0, byType: {}, recent: [] },
-        antiRaidTelemetry: typeof antiraid.getAntiRaidTelemetry === 'function' ? antiraid.getAntiRaidTelemetry(guild.id) : { raidActive: false, remainingSeconds: 0, wavesBlocked: 0, raidersNeutralized: 0, chatRaidsBlocked: 0, cloneWavesBlocked: 0, recent: [] },
-        verifyStats: typeof vEngine.getVerifyStats === 'function' ? vEngine.getVerifyStats(guild.id) : { verified: 0, failed: 0 },
+        cyberDefense: (() => {
+            try { return typeof cyberSecurity?.getCyberStats === 'function' ? cyberSecurity.getCyberStats(guild.id) : { totalBlocked: 0, byType: {}, recent: [] }; }
+            catch { return { totalBlocked: 0, byType: {}, recent: [] }; }
+        })(),
+        antiRaidTelemetry: (() => {
+            try { return typeof antiraid?.getAntiRaidTelemetry === 'function' ? antiraid.getAntiRaidTelemetry(guild.id) : { raidActive: false, remainingSeconds: 0, wavesBlocked: 0, raidersNeutralized: 0, chatRaidsBlocked: 0, cloneWavesBlocked: 0, recent: [] }; }
+            catch { return { raidActive: false, remainingSeconds: 0, wavesBlocked: 0, raidersNeutralized: 0, chatRaidsBlocked: 0, cloneWavesBlocked: 0, recent: [] }; }
+        })(),
+        verifyStats: (() => {
+            try { return typeof verificationEngine?.getVerifyStats === 'function' ? verificationEngine.getVerifyStats(guild.id) : { verified: 0, failed: 0 }; }
+            catch { return { verified: 0, failed: 0 }; }
+        })(),
         lockdownActive: typeof lockdownStore.isLocked === 'function' ? lockdownStore.isLocked(guild.id) : false,
         config: {
             lang: getLanguage(guild.id),
@@ -2810,9 +2820,12 @@ function startWebApi(client, portOverride = null) {
     const port = Number(portOverride ?? process.env.WEB_PORT ?? process.env.SERVER_PORT ?? process.env.PORT ?? 3000);
     server = http.createServer((req, res) => {
         handleRequest(req, res, client).catch(err => {
-            log(`Erreur requête HTTP: ${err.message}`);
+            log(`[WEB-API] Erreur requête HTTP ${req.method} ${req.url}: ${err?.stack || err?.message || err}`);
             if (!res.headersSent) {
-                sendJson(req, res, 500, { error: 'INTERNAL_SERVER_ERROR' });
+                sendJson(req, res, 500, {
+                    error: 'INTERNAL_SERVER_ERROR',
+                    message: 'Erreur temporaire du serveur bot, réessayez dans quelques secondes.'
+                });
             }
         });
     });
