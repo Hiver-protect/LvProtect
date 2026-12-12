@@ -355,9 +355,11 @@ function buildTicketPanel(guild, client, override = {}) {
         components.push(new ActionRowBuilder().addComponents(select));
     }
 
-    // ✨ STYLE MODERNE DISCORD COMPONENTS V2 (Container lumineux avec barre latérale, séparateurs, galerie & contrôles intégrés)
-    if (!override.forceLegacyEmbed && (conf.panelLayout === 'v2' || conf.useComponentsV2 === true)) {
-        const accentColor = parseHexColor(conf.panelColor, 0x22C55E);
+    // ✨ 5 MODÈLES MODERNES DISCORD COMPONENTS V2 DISTINCTS (v2_dashboard, rp_dispatch, shop_store, esport_arena, minimal_pro)
+    const tpl = conf.panelTemplate || (conf.panelLayout === 'v2' || conf.useComponentsV2 ? 'v2_dashboard' : 'classic_embed');
+    const isV2 = !override.forceLegacyEmbed && (tpl !== 'classic_embed' || conf.panelLayout === 'v2' || conf.useComponentsV2 === true);
+    if (isV2) {
+        const accentColor = parseHexColor(conf.panelColor, 0x38BDF8);
         const titleText = (conf.panelTitle || defaultTitle).replace(/\{server\}/gi, guild.name).slice(0, 200);
         const footerText = (conf.panelFooter || (isEn
             ? `ShieldGuard Tickets v10.0 • Secure Support System`
@@ -370,52 +372,118 @@ function buildTicketPanel(guild, client, override = {}) {
             thumbUrl = conf.panelThumbnail;
         }
 
-        const headerText =
-            `## ${titleText}\n` +
-            `🟢 **${isEn ? 'Support Online' : 'Support en ligne'}**  •  📂 **${conf.categories.length}** ${isEn ? 'categories' : 'catégories'}  •  🔒 **${isEn ? 'Private & Archived' : 'Privé & Archivé'}**`;
-
         const container = new ContainerBuilder().setAccentColor(accentColor);
 
-        if (thumbUrl) {
-            container.addSectionComponents(
-                new SectionBuilder()
-                    .addTextDisplayComponents(new TextDisplayBuilder().setContent(headerText))
-                    .setThumbnailAccessory(new ThumbnailBuilder({ media: { url: thumbUrl } }))
-            );
+        if (tpl === 'minimal_pro') {
+            // 🧊 Modèle Minimaliste Épuré (zéro surcharge)
+            const inlineCats = conf.categories.map(c => `${safeEmoji(c.emoji)} **${c.label}**`).join('  •  ');
+            container
+                .addTextDisplayComponents(new TextDisplayBuilder().setContent(`## ${titleText}\n${rawDesc.slice(0, 600)}`))
+                .addSeparatorComponents(new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Small))
+                .addTextDisplayComponents(new TextDisplayBuilder().setContent(inlineCats.slice(0, 1000)));
+            if (conf.panelBanner && isValidUrl(conf.panelBanner)) {
+                container.addMediaGalleryComponents(new MediaGalleryBuilder().addItems(new MediaGalleryItemBuilder().setURL(conf.panelBanner)));
+            }
+            for (const row of components) container.addActionRowComponents(row);
+            container.addTextDisplayComponents(new TextDisplayBuilder().setContent(`-# ${footerText}`));
+        } else if (tpl === 'rp_dispatch') {
+            // 🚔 Modèle FiveM / Roleplay Dispatch
+            const headerText =
+                `## 🚔 ${titleText.replace(/^[^\wÀ-ÿ]+/, '')}\n` +
+                `🟢 **DISPATCH RP ACTIF**  •  ⏱️ **Réponse < 5 min**  •  📂 **${conf.categories.length} Services**`;
+            if (thumbUrl) {
+                container.addSectionComponents(
+                    new SectionBuilder()
+                        .addTextDisplayComponents(new TextDisplayBuilder().setContent(headerText))
+                        .setThumbnailAccessory(new ThumbnailBuilder({ media: { url: thumbUrl } }))
+                );
+            } else {
+                container.addTextDisplayComponents(new TextDisplayBuilder().setContent(headerText));
+            }
+            const rpList = conf.categories.map((c, idx) => `\`[${String(idx + 1).padStart(2, '0')}]\` ${safeEmoji(c.emoji)} **${c.label}** — *${c.description || 'Service RP'}*`).join('\n');
+            container
+                .addSeparatorComponents(new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Small))
+                .addTextDisplayComponents(new TextDisplayBuilder().setContent(`${rawDesc.slice(0, 900)}\n\n### 📋 Services & Départements\n${rpList.slice(0, 1500)}`));
+            if (conf.panelBanner && isValidUrl(conf.panelBanner)) {
+                container.addMediaGalleryComponents(new MediaGalleryBuilder().addItems(new MediaGalleryItemBuilder().setURL(conf.panelBanner)));
+            }
+            container
+                .addSeparatorComponents(new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Small))
+                .addTextDisplayComponents(new TextDisplayBuilder().setContent(`> ⚠️ **Protocole RP :** Préparez votre ID, vos clips/preuves et respectez le règlement sans HRP.`));
+            for (const row of components) container.addActionRowComponents(row);
+            container.addTextDisplayComponents(new TextDisplayBuilder().setContent(`-# 🚔 ${guild.name} • Dispatch RP • ${footerText}`));
+        } else if (tpl === 'shop_store') {
+            // 💎 Modèle Boutique & Commandes VIP
+            const headerText =
+                `## 💎 ${titleText.replace(/^[^\wÀ-ÿ]+/, '')}\n` +
+                `✅ **Livraison Rapide**  •  🔒 **Paiement Vérifié**  •  🛡️ **Garantie Staff 24/7**`;
+            if (thumbUrl) {
+                container.addSectionComponents(
+                    new SectionBuilder()
+                        .addTextDisplayComponents(new TextDisplayBuilder().setContent(headerText))
+                        .setThumbnailAccessory(new ThumbnailBuilder({ media: { url: thumbUrl } }))
+                );
+            } else {
+                container.addTextDisplayComponents(new TextDisplayBuilder().setContent(headerText));
+            }
+            const shopList = conf.categories.map(c => `✦ ${safeEmoji(c.emoji)} **${c.label}**\n> ${c.description || 'Service VIP & Boutique'}`).join('\n');
+            container
+                .addSeparatorComponents(new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Small))
+                .addTextDisplayComponents(new TextDisplayBuilder().setContent(`${rawDesc.slice(0, 900)}\n\n### 🛍️ Services Disponibles\n${shopList.slice(0, 1500)}`));
+            if (conf.panelBanner && isValidUrl(conf.panelBanner)) {
+                container.addMediaGalleryComponents(new MediaGalleryBuilder().addItems(new MediaGalleryItemBuilder().setURL(conf.panelBanner)));
+            }
+            container.addSeparatorComponents(new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Small));
+            for (const row of components) container.addActionRowComponents(row);
+            container.addTextDisplayComponents(new TextDisplayBuilder().setContent(`-# 💎 ${footerText} • ${guild.name}`));
+        } else if (tpl === 'esport_arena') {
+            // 🎮 Modèle Gaming & Esport Arena
+            const headerText =
+                `## 🏆 ${titleText.replace(/^[^\wÀ-ÿ]+/, '')}\n` +
+                `⚔️ **ARENA HUB**  •  🎯 **Staff Gaming En Ligne**  •  ⚡ **Traitement Express**`;
+            container
+                .addTextDisplayComponents(new TextDisplayBuilder().setContent(headerText))
+                .addSeparatorComponents(new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Small))
+                .addTextDisplayComponents(new TextDisplayBuilder().setContent(`${rawDesc.slice(0, 800)}\n\n${conf.categories.map(c => `▸ ${safeEmoji(c.emoji)} **${c.label.toUpperCase()}** — ${c.description || 'Support Gaming'}`).join('\n').slice(0, 1500)}`));
+            if (conf.panelBanner && isValidUrl(conf.panelBanner)) {
+                container.addMediaGalleryComponents(new MediaGalleryBuilder().addItems(new MediaGalleryItemBuilder().setURL(conf.panelBanner)));
+            }
+            container.addSeparatorComponents(new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Small));
+            for (const row of components) container.addActionRowComponents(row);
+            container.addTextDisplayComponents(new TextDisplayBuilder().setContent(`-# 🎮 ${guild.name} Arena • ${footerText}`));
         } else {
-            container.addTextDisplayComponents(new TextDisplayBuilder().setContent(headerText));
-        }
-
-        container
-            .addSeparatorComponents(new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Small))
-            .addTextDisplayComponents(new TextDisplayBuilder().setContent(rawDesc.slice(0, 1200)));
-
-        if (conf.panelBanner && isValidUrl(conf.panelBanner)) {
-            container.addMediaGalleryComponents(
-                new MediaGalleryBuilder().addItems(
-                    new MediaGalleryItemBuilder().setURL(conf.panelBanner)
+            // ✨ Modèle Dashboard V2 Pro (Style Panel Statut)
+            const headerText =
+                `## ${titleText}\n` +
+                `🟢 **${isEn ? 'Support Online' : 'Support en ligne'}**  •  📂 **${conf.categories.length}** ${isEn ? 'categories' : 'catégories'}  •  🔒 **${isEn ? 'Private & Archived' : 'Privé & Archivé'}**`;
+            if (thumbUrl) {
+                container.addSectionComponents(
+                    new SectionBuilder()
+                        .addTextDisplayComponents(new TextDisplayBuilder().setContent(headerText))
+                        .setThumbnailAccessory(new ThumbnailBuilder({ media: { url: thumbUrl } }))
+                );
+            } else {
+                container.addTextDisplayComponents(new TextDisplayBuilder().setContent(headerText));
+            }
+            container
+                .addSeparatorComponents(new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Small))
+                .addTextDisplayComponents(new TextDisplayBuilder().setContent(rawDesc.slice(0, 1200)));
+            if (conf.panelBanner && isValidUrl(conf.panelBanner)) {
+                container.addMediaGalleryComponents(new MediaGalleryBuilder().addItems(new MediaGalleryItemBuilder().setURL(conf.panelBanner)));
+            }
+            container
+                .addSeparatorComponents(new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Small))
+                .addTextDisplayComponents(
+                    new TextDisplayBuilder().setContent(
+                        `### ${isEn ? '📂 Available Categories' : '📂 Catégories Disponibles'}\n` +
+                        `${categoryLines.slice(0, 1800)}\n\n` +
+                        `${guideBlock}`
+                    )
                 )
-            );
+                .addSeparatorComponents(new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Small));
+            for (const row of components) container.addActionRowComponents(row);
+            container.addTextDisplayComponents(new TextDisplayBuilder().setContent(`-# 🛡️ ${footerText} • ${guild.name}`));
         }
-
-        container
-            .addSeparatorComponents(new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Small))
-            .addTextDisplayComponents(
-                new TextDisplayBuilder().setContent(
-                    `### ${isEn ? '📂 Available Categories' : '📂 Catégories Disponibles'}\n` +
-                    `${categoryLines.slice(0, 1800)}\n\n` +
-                    `${guideBlock}`
-                )
-            )
-            .addSeparatorComponents(new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Small));
-
-        for (const row of components) {
-            container.addActionRowComponents(row);
-        }
-
-        container.addTextDisplayComponents(
-            new TextDisplayBuilder().setContent(`-# 🛡️ ${footerText} • ${guild.name}`)
-        );
 
         return {
             components: [container],
