@@ -1386,6 +1386,42 @@ async function applyGuildPatch(guild, section, body, client, actor = null) {
             const c = getConfig(guildId) || {};
             const wl = (Array.isArray(c.protectWhitelist) ? c.protectWhitelist : []).filter(id => id !== uid);
             updateConfig(guildId, 'protectWhitelist', wl);
+        } else if (body.action === 'channel_quick_action' && body.channelId && body.op) {
+            const ch = guild.channels.cache.get(body.channelId) || await guild.channels.fetch(body.channelId).catch(() => null);
+            if (!ch || !ch.isTextBased?.()) throw new Error('Salon textuel introuvable.');
+            const op = String(body.op);
+            if (op === 'lock') {
+                await ch.permissionOverwrites.edit(guild.roles.everyone, { SendMessages: false }, { reason: `Web Lock par ${actor || 'Admin'}` }).catch(() => {});
+                await ch.send(`🔒 **Salon verrouillé** depuis le Dashboard Web par **${actor || 'Staff'}**.`).catch(() => {});
+            } else if (op === 'unlock') {
+                await ch.permissionOverwrites.edit(guild.roles.everyone, { SendMessages: null }, { reason: `Web Unlock par ${actor || 'Admin'}` }).catch(() => {});
+                await ch.send(`🔓 **Salon déverrouillé** depuis le Dashboard Web par **${actor || 'Staff'}**.`).catch(() => {});
+            } else if (op === 'slowmode') {
+                const sec = Math.max(0, Math.min(21600, parseInt(body.seconds, 10) || 0));
+                await ch.setRateLimitPerUser(sec, `Web Slowmode par ${actor || 'Admin'}`).catch(() => {});
+                await ch.send(sec > 0 ? `🐢 **Slowmode réglé à ${sec}s** par **${actor || 'Staff'}**.` : `⚡ **Slowmode désactivé** par **${actor || 'Staff'}**.`).catch(() => {});
+            } else if (op === 'clear') {
+                const count = Math.max(1, Math.min(100, parseInt(body.amount, 10) || 25));
+                await ch.bulkDelete(count, true).catch(() => {});
+            } else if (op === 'nuke') {
+                const pos = ch.position;
+                const parentId = ch.parentId;
+                const cloned = await ch.clone({ reason: `Web /nuke par ${actor || 'Admin'}` });
+                if (parentId) await cloned.setParent(parentId, { lockPermissions: false }).catch(() => {});
+                await cloned.setPosition(pos).catch(() => {});
+                await ch.delete(`Web /nuke par ${actor || 'Admin'}`).catch(() => {});
+                await cloned.send(`☢️ **Salon réinitialisé (/nuke)** depuis le Dashboard Web par **${actor || 'Staff'}**.`).catch(() => {});
+            }
+        } else if (body.action === 'server_stats_setup') {
+            const serverStats = require('./serverStats');
+            if (typeof serverStats.setupStatsChannels === 'function') {
+                await serverStats.setupStatsChannels(guild).catch(() => {});
+            }
+        } else if (body.action === 'server_stats_disable') {
+            const serverStats = require('./serverStats');
+            if (typeof serverStats.disableStatsChannels === 'function') {
+                await serverStats.disableStatsChannels(guild).catch(() => {});
+            }
         } else if (body.action === 'redeem_license_key' && body.key) {
             const res = subManager.redeemLicenseKey(guildId, body.key, actor || 'Web Dashboard');
             if (!res.ok) throw new Error(res.error);
