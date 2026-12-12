@@ -177,20 +177,33 @@ function getGuildSubscription(guildId, ownerUserId = null) {
     const rank = { starter: 0, premium: 1, vip: 2 };
     let best = { tier: 'starter', plan: PLANS.starter, active: true, expiresAt: null, source: 'default' };
 
-    // 0. Abonnement Compte Utilisateur du Propriétaire du serveur (automatique sur tous ses serveurs !)
+    // 0. Abonnement Compte Utilisateur (respecte la limite stricte : 3 serveurs pour Premium, 10 serveurs pour VIP Elite)
     if (ownerUserId) {
         const ownerSub = getUserSubscription(ownerUserId);
         if (ownerSub && ownerSub.tier !== 'starter' && rank[ownerSub.tier] > rank[best.tier]) {
-            best = {
-                tier: ownerSub.tier,
-                plan: PLANS[ownerSub.tier],
-                active: true,
-                expiresAt: ownerSub.expiresAt || null,
-                activatedAt: ownerSub.activatedAt || null,
-                activatedBy: `Compte ${ownerUserId}`,
-                ownerUserId: String(ownerUserId),
-                source: 'account_owner'
-            };
+            const assigned = Array.isArray(ownerSub.assignedGuilds) ? ownerSub.assignedGuilds : [];
+            // Auto-assigne automatiquement le 1er serveur si aucun slot n'est encore utilisé
+            let isAssigned = assigned.includes(String(guildId));
+            if (!isAssigned && assigned.length === 0 && ownerSub.maxServers > 0) {
+                try {
+                    assignGuildToUser(ownerUserId, guildId, true);
+                    isAssigned = true;
+                } catch {}
+            }
+            if (isAssigned) {
+                best = {
+                    tier: ownerSub.tier,
+                    plan: PLANS[ownerSub.tier],
+                    active: true,
+                    expiresAt: ownerSub.expiresAt || null,
+                    activatedAt: ownerSub.activatedAt || null,
+                    activatedBy: `Compte ${ownerUserId}`,
+                    ownerUserId: String(ownerUserId),
+                    maxServers: ownerSub.maxServers,
+                    assignedCount: Math.max(1, assigned.length),
+                    source: 'account_slot'
+                };
+            }
         }
     }
 
@@ -237,12 +250,8 @@ function getGuildSubscription(guildId, ownerUserId = null) {
 }
 
 function hasFeature(guildId, featureName, userId = null) {
-    if (userId) {
-        const uSub = getUserSubscription(userId);
-        if (uSub?.plan?.features?.includes(featureName)) return true;
-    }
     const sub = getGuildSubscription(guildId, userId);
-    return sub.plan.features.includes(featureName);
+    return Boolean(sub?.plan?.features?.includes(featureName));
 }
 
 function setGuildPlan(guildId, tier, durationDays = 30, meta = {}) {
