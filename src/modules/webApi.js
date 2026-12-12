@@ -569,6 +569,7 @@ function buildGuildDashboardPayload(guild, client) {
         quarantine: quarantined,
         backups: backups.slice(0, 10),
         giveaways: typeof giveawayManager.listGuildGiveaways === 'function' ? giveawayManager.listGuildGiveaways(guild.id).slice(0, 12) : [],
+        polls: typeof pollManager.listGuildPolls === 'function' ? pollManager.listGuildPolls(guild.id).slice(0, 12) : [],
         verification: verificationEngine.getConfigSync(guild.id),
         suggestions: typeof suggestManager.listGuildSuggestions === 'function' ? suggestManager.listGuildSuggestions(guild.id).slice(0, 20) : [],
         birthdays: typeof birthdayManager.getUpcomingBirthdays === 'function'
@@ -778,12 +779,47 @@ async function applyGuildPatch(guild, section, body, client, actor = null) {
             allowedMentions = { roles: [body.mentionRoleId] };
         }
 
-        await channel.send({ content, embeds: [embed], components, allowedMentions });
+        // Mode Discord Components V2 Pro (Modern Container Card)
+        if (body.useComponentsV2 === true) {
+            const { ContainerBuilder, TextDisplayBuilder, SeparatorBuilder, SeparatorSpacingSize, MediaGalleryBuilder, MediaGalleryItemBuilder, MessageFlags, ActionRowBuilder, ButtonBuilder, ButtonStyle } = require('discord.js');
+            const accent = ticketConfig.parseHexColor(body.color, 0x38BDF8);
+            const container = new ContainerBuilder().setAccentColor(accent);
+            const headerLines = [];
+            if (content) headerLines.push(content);
+            if (body.authorName && String(body.authorName).trim()) headerLines.push(`-# ${String(body.authorName).trim().slice(0, 128)}`);
+            if (title) headerLines.push(`## ${body.titleUrl && /^https?:\/\//i.test(String(body.titleUrl).trim()) ? `[${title}](${String(body.titleUrl).trim()})` : title}`);
+            if (headerLines.length) {
+                container.addTextDisplayComponents(new TextDisplayBuilder().setContent(headerLines.join('\n')));
+            }
+            if (message) {
+                container.addSeparatorComponents(new SeparatorBuilder().setSpacing(SeparatorSpacingSize.Small).setDivider(true));
+                container.addTextDisplayComponents(new TextDisplayBuilder().setContent(message.replace(/\\n/g, '\n')));
+            }
+            if (fields.length) {
+                container.addSeparatorComponents(new SeparatorBuilder().setSpacing(SeparatorSpacingSize.Small).setDivider(true));
+                container.addTextDisplayComponents(new TextDisplayBuilder().setContent(fields.map(f => `**${f.name}**\n${f.value}`).join('\n\n')));
+            }
+            if (body.image && /^https?:\/\//i.test(String(body.image).trim())) {
+                container.addMediaGalleryComponents(new MediaGalleryBuilder().addItems(new MediaGalleryItemBuilder().setURL(String(body.image).trim())));
+            }
+            const footStr = String(body.footerText || '').trim().slice(0, 120) || `ShieldGuard • ${actor || 'Web Dashboard'}`;
+            container.addSeparatorComponents(new SeparatorBuilder().setSpacing(SeparatorSpacingSize.Small).setDivider(true));
+            container.addTextDisplayComponents(new TextDisplayBuilder().setContent(`-# ${footStr}${body.showTimestamp !== false ? ` • <t:${Math.floor(Date.now() / 1000)}:R>` : ''}`));
+            if (validButtons.length) {
+                const v2Row = new ActionRowBuilder().addComponents(
+                    validButtons.map(b => new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel(b.label).setURL(b.url))
+                );
+                container.addActionRowComponents(v2Row);
+            }
+            await channel.send({ components: [container], flags: MessageFlags.IsComponentsV2, allowedMentions });
+        } else {
+            await channel.send({ content, embeds: [embed], components, allowedMentions });
+        }
     } else if (section === 'actions' && body.action === 'create_poll') {
         const channel = guild.channels.cache.get(body.channelId);
         if (channel && channel.isTextBased() && channel.guildId === guildId) {
             const question = String(body.question || '').trim().slice(0, 250);
-            const options = (Array.isArray(body.options) ? body.options : []).map(o => String(o || '').trim().slice(0, 100)).filter(Boolean).slice(0, 4);
+            const options = (Array.isArray(body.options) ? body.options : []).map(o => String(o || '').trim().slice(0, 100)).filter(Boolean).slice(0, 6);
             const durationMins = Number(body.minutes) > 0 ? Math.min(10080, Number(body.minutes)) : null;
             if (question && options.length >= 2) {
                 await pollManager.createPoll({
@@ -792,7 +828,10 @@ async function applyGuildPatch(guild, section, body, client, actor = null) {
                     authorId: body.actorId || client.user.id,
                     question,
                     options,
-                    durationMs: durationMins ? durationMins * 60 * 1000 : null
+                    durationMs: durationMins ? durationMins * 60 * 1000 : null,
+                    description: String(body.description || '').trim().slice(0, 600),
+                    color: body.color || '#38BDF8',
+                    mentionRoleId: body.mentionRoleId || null
                 });
             }
         }
@@ -810,7 +849,12 @@ async function applyGuildPatch(guild, section, body, client, actor = null) {
                     prize,
                     winnerCount: winners,
                     durationMs: mins * 60 * 1000,
-                    requiredRoleId: body.requiredRoleId || null
+                    requiredRoleId: body.requiredRoleId || null,
+                    description: String(body.description || '').trim().slice(0, 600),
+                    color: body.color || '#F59E0B',
+                    image: String(body.image || '').trim(),
+                    boosterBonus: Boolean(body.boosterBonus),
+                    mentionRoleId: body.mentionRoleId || null
                 });
             }
         }
@@ -1204,6 +1248,8 @@ async function applyGuildPatch(guild, section, body, client, actor = null) {
             warnStore.clearWarns(guildId, body.userId);
         } else if (body.action === 'giveaway_end' && body.giveawayId) {
             await giveawayManager.endGiveaway(client, String(body.giveawayId)).catch(() => {});
+        } else if (body.action === 'poll_end' && body.pollId) {
+            await pollManager.endPoll(client, String(body.pollId)).catch(() => {});
         } else if (body.action === 'giveaway_reroll' && body.giveawayId) {
             await giveawayManager.rerollGiveaway(client, String(body.giveawayId)).catch(() => {});
         } else if (body.action === 'honeypot_auto_setup') {

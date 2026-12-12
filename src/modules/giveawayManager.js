@@ -65,12 +65,14 @@ function parseDurationMs(str) {
     return ms;
 }
 
-function pickRandomWinners(participants, count) {
-    const pool = [...new Set(participants)];
+function pickRandomWinners(weightedPool, count) {
+    let pool = [...weightedPool];
     const winners = [];
     while (winners.length < count && pool.length > 0) {
         const idx = crypto.randomInt(0, pool.length);
-        winners.push(pool.splice(idx, 1)[0]);
+        const picked = pool[idx];
+        winners.push(picked);
+        pool = pool.filter(id => id !== picked);
     }
     return winners;
 }
@@ -102,10 +104,13 @@ function buildGiveawayEmbed(gw, isEn = false) {
             .setTimestamp(gw.endsAt);
     }
 
-    return new EmbedBuilder()
-        .setColor(0xED4245)
+    const accentColor = Number.isInteger(gw.color) ? gw.color : 0xF59E0B;
+    const descBlock = gw.description ? `${gw.description}\n\n` : '';
+    const embed = new EmbedBuilder()
+        .setColor(accentColor)
         .setTitle(`🎉 ${gw.prize}`)
         .setDescription(
+            descBlock +
             (isEn
                 ? `Click the **🎉 Join Giveaway** button below to enter!\n\n` +
                   `⏳ **Ends :** <t:${endsStamp}:R> (<t:${endsStamp}:F>)\n` +
@@ -117,10 +122,13 @@ function buildGiveawayEmbed(gw, isEn = false) {
                   `🏆 **Gagnant(s) :** \`${gw.winnerCount}\`\n` +
                   `👥 **Participants :** \`${count}\`\n` +
                   `🎁 **Organisé par :** <@${gw.hostId}>`) +
-            (gw.requiredRoleId ? `\n🔒 **${isEn ? 'Required Role' : 'Rôle requis'} :** <@&${gw.requiredRoleId}>` : '')
+            (gw.requiredRoleId ? `\n🔒 **${isEn ? 'Required Role' : 'Rôle requis'} :** <@&${gw.requiredRoleId}>` : '') +
+            (gw.boosterBonus ? `\n💎 **${isEn ? 'Server Boosters' : 'Boosters Serveur'} :** \`×2 ${isEn ? 'Luck Bonus' : 'Chances Bonus'}\`` : '')
         )
         .setFooter({ text: `ShieldGuard Giveaways • ID: ${gw.id}` })
         .setTimestamp(gw.endsAt);
+    if (gw.image && /^https?:\/\//i.test(gw.image)) embed.setImage(gw.image);
+    return embed;
 }
 
 function buildGiveawayRow(gw, isEn = false) {
@@ -136,9 +144,12 @@ function buildGiveawayRow(gw, isEn = false) {
     );
 }
 
-async function startGiveaway({ guild, channel, hostId, prize, durationMs, winnerCount = 1, requiredRoleId = null }) {
+async function startGiveaway({ guild, channel, hostId, prize, durationMs, winnerCount = 1, requiredRoleId = null, description = '', color = null, image = '', boosterBonus = false, mentionRoleId = null }) {
     const id = `GW-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
     const isEn = getLanguage(guild.id) === 'en';
+    const parsedColor = typeof color === 'string' && /^#?[0-9A-Fa-f]{6}$/.test(color.trim())
+        ? parseInt(color.trim().replace('#', ''), 16)
+        : (Number.isInteger(color) ? color : 0xF59E0B);
     const gw = {
         id,
         guildId: guild.id,
@@ -146,6 +157,10 @@ async function startGiveaway({ guild, channel, hostId, prize, durationMs, winner
         messageId: null,
         hostId,
         prize,
+        description: String(description || '').trim().slice(0, 600),
+        color: parsedColor,
+        image: typeof image === 'string' && /^https?:\/\//i.test(image.trim()) ? image.trim().slice(0, 300) : '',
+        boosterBonus: Boolean(boosterBonus),
         winnerCount,
         requiredRoleId,
         endsAt: Date.now() + durationMs,
@@ -154,9 +169,21 @@ async function startGiveaway({ guild, channel, hostId, prize, durationMs, winner
         winners: []
     };
 
+    let content = undefined;
+    let allowedMentions = { parse: [] };
+    if (mentionRoleId === 'here') {
+        content = '@here';
+        allowedMentions = { parse: ['everyone'] };
+    } else if (mentionRoleId && guild.roles.cache.has(mentionRoleId)) {
+        content = `<@&${mentionRoleId}>`;
+        allowedMentions = { roles: [mentionRoleId] };
+    }
+
     const msg = await channel.send({
+        content,
         embeds: [buildGiveawayEmbed(gw, isEn)],
-        components: [buildGiveawayRow(gw, isEn)]
+        components: [buildGiveawayRow(gw, isEn)],
+        allowedMentions
     });
     gw.messageId = msg.id;
 
@@ -224,6 +251,7 @@ async function filterEligibleParticipants(client, gw, excludeIds = []) {
         if (!member) continue;
         if (gw.requiredRoleId && !member.roles.cache.has(gw.requiredRoleId)) continue;
         eligible.push(userId);
+        if (gw.boosterBonus && member.premiumSince) eligible.push(userId); // ×2 chances pour les Server Boosters
     }
     return eligible;
 }

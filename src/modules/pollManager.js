@@ -11,7 +11,7 @@ const { atomicWriteJson } = require('./guildConfig');
 const { getLanguage } = require('./i18n');
 
 const STORAGE_PATH = path.join(process.cwd(), 'data', 'polls.json');
-const OPTION_EMOJIS = ['1️⃣', '2️⃣', '3️⃣', '4️⃣'];
+const OPTION_EMOJIS = ['1️⃣', '2️⃣', '3️⃣', '4️⃣', '5️⃣', '6️⃣'];
 let cache = null;
 
 function loadAll() {
@@ -65,11 +65,14 @@ function buildPollEmbed(poll, isEn = false) {
             : `${isEn ? '⏳ Closes' : '⏳ Fin'} <t:${Math.floor(poll.endsAt / 1000)}:R>`)
         : (poll.ended ? (isEn ? '🔒 Poll Closed' : '🔒 Sondage Clôturé') : (isEn ? '🟢 Open Poll' : '🟢 Sondage Ouvert'));
 
+    const accentColor = poll.ended ? 0x2ecc71 : (Number.isInteger(poll.color) ? poll.color : 0x38BDF8);
+    const descIntro = poll.description ? `${poll.description}\n\n` : '';
+
     return new EmbedBuilder()
-        .setColor(poll.ended ? 0x2ecc71 : 0xED4245)
+        .setColor(accentColor)
         .setTitle(`📊 ${poll.question}`)
         .setDescription(
-            `${lines.join('\n\n')}\n\n` +
+            `${descIntro}${lines.join('\n\n')}\n\n` +
             `━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n` +
             `🗳️ **${isEn ? 'Total Votes' : 'Total des votes'} :** \`${totalVotes}\` • ${footerEnd}\n` +
             `👤 **${isEn ? 'Created by' : 'Créé par'} :** <@${poll.authorId}>`
@@ -78,24 +81,33 @@ function buildPollEmbed(poll, isEn = false) {
         .setTimestamp();
 }
 
-function buildPollRow(poll) {
-    const row = new ActionRowBuilder();
-    poll.options.forEach((opt, idx) => {
-        row.addComponents(
-            new ButtonBuilder()
-                .setCustomId(`poll_vote_${poll.id}_${idx}`)
-                .setLabel(opt.slice(0, 60))
-                .setEmoji(OPTION_EMOJIS[idx])
-                .setStyle(poll.ended ? ButtonStyle.Secondary : ButtonStyle.Primary)
-                .setDisabled(Boolean(poll.ended))
-        );
-    });
-    return row;
+function buildPollRows(poll) {
+    const rows = [];
+    const perRow = poll.options.length > 4 ? 3 : 4;
+    for (let i = 0; i < poll.options.length; i += perRow) {
+        const row = new ActionRowBuilder();
+        poll.options.slice(i, i + perRow).forEach((opt, offset) => {
+            const idx = i + offset;
+            row.addComponents(
+                new ButtonBuilder()
+                    .setCustomId(`poll_vote_${poll.id}_${idx}`)
+                    .setLabel(opt.slice(0, 60))
+                    .setEmoji(OPTION_EMOJIS[idx] || '🔹')
+                    .setStyle(poll.ended ? ButtonStyle.Secondary : ButtonStyle.Primary)
+                    .setDisabled(Boolean(poll.ended))
+            );
+        });
+        rows.push(row);
+    }
+    return rows;
 }
 
-async function createPoll({ guild, channel, authorId, question, options, durationMs = null }) {
+async function createPoll({ guild, channel, authorId, question, options, durationMs = null, description = '', color = null, mentionRoleId = null }) {
     const id = `PL-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
     const isEn = getLanguage(guild.id) === 'en';
+    const parsedColor = typeof color === 'string' && /^#?[0-9A-Fa-f]{6}$/.test(color.trim())
+        ? parseInt(color.trim().replace('#', ''), 16)
+        : (Number.isInteger(color) ? color : 0x38BDF8);
     const poll = {
         id,
         guildId: guild.id,
@@ -103,16 +115,30 @@ async function createPoll({ guild, channel, authorId, question, options, duratio
         messageId: null,
         authorId,
         question,
-        options,
+        description: String(description || '').trim().slice(0, 600),
+        color: parsedColor,
+        options: options.slice(0, 6),
         votes: {},
         endsAt: durationMs ? Date.now() + durationMs : null,
         ended: false,
         createdAt: Date.now()
     };
 
+    let content = undefined;
+    let allowedMentions = { parse: [] };
+    if (mentionRoleId === 'here') {
+        content = '@here';
+        allowedMentions = { parse: ['everyone'] };
+    } else if (mentionRoleId && guild.roles.cache.has(mentionRoleId)) {
+        content = `<@&${mentionRoleId}>`;
+        allowedMentions = { roles: [mentionRoleId] };
+    }
+
     const msg = await channel.send({
+        content,
         embeds: [buildPollEmbed(poll, isEn)],
-        components: [buildPollRow(poll)]
+        components: buildPollRows(poll),
+        allowedMentions
     });
     poll.messageId = msg.id;
 
@@ -154,7 +180,7 @@ async function handleVoteButton(interaction) {
 
     await interaction.message.edit({
         embeds: [buildPollEmbed(poll, isEn)],
-        components: [buildPollRow(poll)]
+        components: buildPollRows(poll)
     }).catch(() => {});
 
     return interaction.reply({ content: feedback, flags: 64 });
@@ -175,7 +201,7 @@ async function endPoll(client, pollId) {
         if (msg) {
             await msg.edit({
                 embeds: [buildPollEmbed(poll, isEn)],
-                components: [buildPollRow(poll)]
+                components: buildPollRows(poll)
             }).catch(() => {});
         }
     }
