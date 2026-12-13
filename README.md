@@ -1,70 +1,64 @@
-# 🛡️ ShieldGuard • Système de Sécurité Discord 24/7
+# 🛡️ ShieldGuard v10.0 — Sécurité Discord 24/7 & Dashboard Temps Réel
 
-ShieldGuard est une solution de cybersécurité Discord complète, autonome et multi-serveur conçue sous **Node.js** et **discord.js v14**.
+**ShieldGuard v10.0** est une suite complète de cybersécurité, de modération, de studios **Discord Components V2**, de **Musique HD 48kHz** et de **Dashboard Web Temps Réel** (synchro bidirectionnelle `1.2s`), propulsée par **Node.js 22**, **discord.js v14** et **MySQL Hybride**.
 
----
-
-## ⚡ Fonctionnalités Clés
-
-### 🛡️ 1. Matrice de Défense & Anti-Raid 24/7
-- **Anti-Raid Dynamique :** Seuil adaptatif d'arrivées (par tranche de 15s) avec mise en sourdine, confinement ou expulsion immédiate.
-- **Anti-Bot Rogue & Nuke :** Expulsion automatique des bots non vérifiés, surveillance anti-suppression massive de salons, rôles et bans.
-- **Pot de Miel (Honeypot) :** Salon piège automatisé neutralisant instantanément les selfbots et scripts de raid.
-- **Anti-Phishing & Anti-Scam :** Détection d'IP loggers, faux liens Discord Nitro, Steam scams et fuites de jetons (Token grab).
-- **Mode Nuit Automatique :** Renforcement autonome des défenses chaque nuit entre 23h et 07h.
-- **Auto-Modération & Warns :** Paliers d'avertissements progressifs (Warn -> Sourdine -> Expulsion -> Bannissement).
-
-### ⚙️ 2. Panneau de Configuration `/setting`
-- Reproduit selon l'esthétique officielle avec bordure rouge `0xED4245`.
-- **5 Onglets Dynamiques :** `Général`, `Arrivées`, `Protection`, `Modération`, `Utilitaires`.
-- **Bouton 1-Click Shield 100% :** Déploiement instantané du niveau maximal de protection.
-- Modal de personnalisation pour messages de bienvenue et seuil anti-raid.
-
-### 📊 3. Infrastructure & Télémétrie en Temps Réel
-- **Statut SOC (`1577049234497216539`) :** Actualisation automatique toutes les 15 secondes avec jauge de RAM, charge CPU et latence.
-- **GitHub Feeds (`1577049234497216540`) :** Flux en direct de chaque commit et push GitHub avec auteur, diff et liens.
-- **Changelog Bilingue FR / EN (`1577049234497216538`) :** Notification automatique à chaque commit GitHub.
-- **Logs d'Arrivées (`1577049234983620628`) :** Suivi des invitations du bot sur de nouveaux serveurs.
-- **Logs de Départs (`1577049234983620629`) :** Traçabilité des serveurs quittés.
-- **Sentinel d'Erreurs (`1577049234983620630`) :** Interception anti-crash avec stack trace en direct.
+🌐 **Dashboard Live :** https://shield-guard-wbsite.vercel.app  
+💬 **Support Officiel :** https://discord.gg/xzFhXQU9WR
 
 ---
 
-## 🚀 Catalogue des 9 Commandes Slash
+## ⚡ Modules & Systèmes Principaux
 
-| Commande | Description |
+### 🛡️ 1. Protection 24/7, Anti-Raid & CyberDéfense DLP
+- **Anti-Raid Multi-Vecteurs & Détection de Clones :** Verrouillage automatique des vagues de joins, purge rétroactive, pause native Discord des invitations/MPs et bouclier actif.
+- **Anti-Nuke & ServerGuard Rollback :** Protection contre la suppression massive de salons/rôles, anti-bot rogue, anti-webhook et restauration automatique.
+- **CyberDéfense DLP :** Détection en direct des tokens Discord, clés API, exécutables malveillants (`.exe`, `.ps1`, `.bat`), IP-loggers, liens phishing/scam et zalgos.
+- **Global Banlist Inter-Serveurs :** Propagation instantanée des bannissements de raiders/arnaqueurs sur toute la flotte ShieldGuard.
+- **Captcha & Vérif Pro V2 :** Captcha PNG HD Dark-Cyber + mode Calcul Rapide + verrouillage lecture seule automatique.
+- **Pot de Miel (Honeypot), Quarantaine & Anti-Alt (0–100) :** Neutralisation autonome des comptes suspects et selfbots.
+
+### 🎫 2. Studios Components V2 & Communauté
+- **Tickets Pro Studio V2 :** 6 modèles Components V2 distincts, 10 thèmes, anti-spam, claim staff et transcripts complets.
+- **Annonces V2, Sondages 6 choix & Giveaways Pondérés (Booster ×2).**
+- **Économie, Boutique de Rôles & Niveaux XP :** Devise personnalisable, XP vocal, exclusion AFK et **10 styles de Cartes de Rang & Bienvenue PNG HD**.
+- **Vocaux Privés Auto (Join-to-Create 10 boutons)**, **Logs 6 Flux**, **Backups Cloud** et **Badge Officiel Staff ShieldGuard**.
+
+### 🎵 3. Studio Musique HD 48kHz
+- **15 Playlists Master (300 hits)**, import YouTube / Spotify / SoundCloud HD et **Top 10 Radios Live 24/7** en audio pur 48kHz.
+
+### 🌐 4. Dashboard Web Temps Réel & Panel Owner
+- **Synchro Bot ↔ Web en 1.2s** (SSE + MySQL Hybride), 100% bilingue **FR / EN**, multi-devises (`CAD`, `EUR`, `USD`, `CHF`, `GBP`), abonnements liés au compte (3 à 10+ serveurs, annulable à tout moment), signalement de bugs direct sur Discord et **Panel Owner Command Center (`#owner`)** réservé au Fondateur.
+
+---
+
+## 🚀 54+ Commandes Slash Principales
+
+| Commande | Rôle |
 | :--- | :--- |
-| **`/setting`** | Panneau de configuration principal avec onglets et boutons d'action. |
-| **`/help`** | Centre d'aide interactif avec documentation par module. |
-| **`/honeypot`** | Configuration du salon piège anti-selfbots (`auto-setup`, `set`, `status`, `disable`). |
-| **`/moderation`** | 15 sous-commandes de modération (ban, kick, mute, warn, lockdown, purge...). |
-| **`/autoroles`** | Gestion des rôles automatiques à l'arrivée (membres, bots ou tous). |
-| **`/addrole`** | Attribution sécurisée d'un rôle avec vérification de hiérarchie. |
-| **`/removerole`** | Retrait sécurisé d'un rôle avec log d'audit. |
-| **`/ticket`** | Système complet de tickets (panneau d'accueil, claim, fermeture et logs). |
-| **`/changelog`** | Consultation du journal des mises à jour bilingue. |
+| **`/setup`** | Assistant d'installation rapide de la sécurité et des modules. |
+| **`/setting`** | Panneau de configuration complet synchronisé avec le site web. |
+| **`/antiraid` / `/protect` / `/panic`** | Boucliers Anti-Raid, Anti-Nuke, Lockdown et Pause Invitations. |
+| **`/honeypot` / `/antialt` / `/scan`** | Piège anti-selfbots, score Anti-Alt et audit de vulnérabilités. |
+| **`/ticket` / `/captcha` / `/backup`** | Studios Tickets V2, portail Captcha HD et sauvegardes serveur. |
+| **`/music` / `/play`** | Lecteur HD 48kHz, playlists et radios 24/7. |
+| **`/economy` / `/shop` / `/level`** | Économie, boutique de rôles et cartes de rang PNG. |
+| **`/help` / `/dashboard` / `/premium`** | Centre d'aide, lien Dashboard Live et gestion Premium / VIP. |
 
 ---
 
 ## 🔧 Installation & Démarrage
 
 ```bash
-# 1. Cloner le projet
+# 1. Cloner le dépôt
 git clone https://github.com/Hiver-protect/LvProtect.git
 cd LvProtect
 
 # 2. Installer les dépendances
 npm install
 
-# 3. Configurer l'environnement
+# 3. Configurer les variables d'environnement
 cp .env.example .env
-# Renseigner DISCORD_TOKEN dans le fichier .env
 
-# 4. Lancer le bot
+# 4. Lancer ShieldGuard
 npm start
 ```
-
----
-
-## 📄 Licence
-Ce projet est distribué sous licence **MIT**.
