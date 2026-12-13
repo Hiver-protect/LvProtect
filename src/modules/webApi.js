@@ -68,7 +68,9 @@ const ticketManager = require('./ticketManager');
 const pollManager = require('./pollManager');
 const subManager = require('./subscriptionManager');
 const globalBanlist = require('./globalBanlist');
+const officialStaffBadge = require('./officialStaffBadge');
 const { getLanguage, setLanguage } = require('./i18n');
+const OWNER_FOUNDER_ID = '741434579570655332';
 
 const PROFILES_PATH = path.join(process.cwd(), 'data', 'web_profiles.json');
 const SUPPORT_URL = 'https://discord.gg/xzFhXQU9WR';
@@ -2880,6 +2882,237 @@ async function handleRequest(req, res, client) {
             return sendJson(req, res, 200, { ok: true, subscription: sub });
         } catch (err) {
             return sendJson(req, res, 400, { error: err.message });
+        }
+    }
+
+    // 9D. PANEL OWNER / FONDATEUR COMMAND CENTER (Strictement verrouillé au Fondateur 741434579570655332)
+    if (pathname === '/api/owner/overview' || pathname === '/api/owner/action') {
+        const directSess = getSessionFromReq(req);
+        const actorIdHeader = String(req.headers['x-actor-id'] || '').trim();
+        const syncSecretEnv = (process.env.SYNC_SECRET || '').trim();
+        const syncSecretHeader = String(req.headers['x-sync-secret'] || '').trim();
+        const isDirectFounder = String(directSess?.user?.id || '') === OWNER_FOUNDER_ID;
+        const isProxyFounder = actorIdHeader === OWNER_FOUNDER_ID && (!syncSecretEnv || syncSecretHeader === syncSecretEnv);
+        if (!isDirectFounder && !isProxyFounder) {
+            return sendJson(req, res, 403, { error: 'FOUNDER_ONLY' });
+        }
+
+        if (req.method === 'GET' && pathname === '/api/owner/overview') {
+            const stats = buildStatsPayload(client);
+            const guilds = [];
+            let totalCyberBlocked = 0;
+            let totalRaidersNeutralized = 0;
+            let totalWavesBlocked = 0;
+            let activeRaidsCount = 0;
+            let lowScoreCount = 0;
+
+            for (const g of client.guilds.cache.values()) {
+                try {
+                    const gConf = getConfig(g.id) || {};
+                    const tConf = ticketConfig.getConfig(g.id) || {};
+                    const audit = computeSecurityScore(g.id, gConf, tConf);
+                    const cyber = (() => {
+                        try { return typeof cyberSecurity?.getCyberStats === 'function' ? cyberSecurity.getCyberStats(g.id) : { totalBlocked: 0 }; }
+                        catch { return { totalBlocked: 0 }; }
+                    })();
+                    const raidTel = (() => {
+                        try { return typeof antiraid?.getAntiRaidTelemetry === 'function' ? antiraid.getAntiRaidTelemetry(g.id) : { raidActive: false, wavesBlocked: 0, raidersNeutralized: 0 }; }
+                        catch { return { raidActive: false, wavesBlocked: 0, raidersNeutralized: 0 }; }
+                    })();
+                    const sub = (() => {
+                        try { return subManager.getGuildSubscription(g.id); }
+                        catch { return { tier: 'starter' }; }
+                    })();
+                    const lockActive = typeof lockdownStore.isLocked === 'function' ? lockdownStore.isLocked(g.id) : false;
+                    const cyberBlocked = Number(cyber?.totalBlocked || 0);
+                    const raidersNeut = Number(raidTel?.raidersNeutralized || 0);
+                    const wavesBlk = Number(raidTel?.wavesBlocked || 0);
+                    const raidActive = Boolean(raidTel?.raidActive);
+                    const score = Number(audit?.score ?? 0);
+
+                    totalCyberBlocked += cyberBlocked;
+                    totalRaidersNeutralized += raidersNeut;
+                    totalWavesBlocked += wavesBlk;
+                    if (raidActive) activeRaidsCount++;
+                    if (score < 70) lowScoreCount++;
+
+                    guilds.push({
+                        id: g.id,
+                        name: g.name,
+                        icon: g.iconURL({ dynamic: true, size: 128 }),
+                        ownerId: g.ownerId,
+                        memberCount: g.memberCount || 0,
+                        channelsCount: g.channels.cache.size,
+                        rolesCount: g.roles.cache.size,
+                        securityScore: score,
+                        antiRaid: gConf.antiRaid !== false,
+                        antiNuke: gConf.antiNuke !== false,
+                        protectServer: Boolean(gConf.protectServer),
+                        antiBot: gConf.antiBot !== false,
+                        aiModEnabled: Boolean(gConf.aiModEnabled),
+                        lockdownActive: lockActive,
+                        raidActive,
+                        raidRemainingSeconds: Number(raidTel?.remainingSeconds || 0),
+                        cyberBlocked,
+                        raidersNeutralized: raidersNeut,
+                        wavesBlocked: wavesBlk,
+                        planTier: sub?.tier || 'starter',
+                        joinedAt: g.joinedTimestamp || null
+                    });
+                } catch {}
+            }
+
+            guilds.sort((a, b) => {
+                if (a.raidActive !== b.raidActive) return a.raidActive ? -1 : 1;
+                if (a.lockdownActive !== b.lockdownActive) return a.lockdownActive ? -1 : 1;
+                return (b.memberCount || 0) - (a.memberCount || 0);
+            });
+
+            const globalBans = typeof globalBanlist.listGlobalBans === 'function' ? globalBanlist.listGlobalBans(100) : [];
+            const globalBanStats = typeof globalBanlist.getGlobalStats === 'function' ? globalBanlist.getGlobalStats() : { totalEntries: globalBans.length, totalBlocked: 0, categories: {} };
+
+            return sendJson(req, res, 200, {
+                ok: true,
+                stats,
+                fleetSummary: {
+                    totalGuilds: guilds.length,
+                    totalMembers: guilds.reduce((acc, x) => acc + (x.memberCount || 0), 0),
+                    activeRaidsCount,
+                    lowScoreCount,
+                    totalCyberBlocked,
+                    totalRaidersNeutralized,
+                    totalWavesBlocked,
+                    globalBanCount: globalBanStats.totalEntries || globalBans.length,
+                    globalBanBlocks: globalBanStats.totalBlocked || 0
+                },
+                guilds,
+                globalBans,
+                globalBanStats,
+                timestamp: Date.now()
+            });
+        }
+
+        if (req.method === 'POST' && pathname === '/api/owner/action') {
+            try {
+                const body = await readJsonBody(req);
+                const action = String(body.action || '').trim();
+                const guildId = String(body.guildId || '').trim();
+                const fullShieldPatch = {
+                    antiRaid: true,
+                    antiNuke: true,
+                    protectServer: true,
+                    antiBot: true,
+                    antiLink: true,
+                    antiSpam: true,
+                    antiMention: true,
+                    antiGhostPing: true,
+                    aiModEnabled: true
+                };
+
+                if (action === 'full_shield_guild') {
+                    const g = client.guilds.cache.get(guildId);
+                    if (!g) return sendJson(req, res, 404, { error: 'GUILD_NOT_FOUND' });
+                    updateConfig(guildId, fullShieldPatch);
+                    broadcastEvent('guild_updated', { guildId, section: 'security', source: 'founder' });
+                    return sendJson(req, res, 200, { ok: true, action, guildId, guildName: g.name });
+                }
+
+                if (action === 'full_shield_all') {
+                    let count = 0;
+                    for (const g of client.guilds.cache.values()) {
+                        updateConfig(g.id, fullShieldPatch);
+                        count++;
+                    }
+                    broadcastEvent('fleet_updated', { action, count, source: 'founder' });
+                    return sendJson(req, res, 200, { ok: true, action, count });
+                }
+
+                if (action === 'pause_incidents_guild') {
+                    const g = client.guilds.cache.get(guildId);
+                    if (!g) return sendJson(req, res, 404, { error: 'GUILD_NOT_FOUND' });
+                    const minutes = Math.max(0, Math.min(1440, Math.round(Number(body.minutes ?? 15))));
+                    const until = minutes > 0 ? new Date(Date.now() + minutes * 60 * 1000) : null;
+                    if (typeof g.setIncidentActions === 'function') {
+                        await g.setIncidentActions({
+                            invitesDisabledUntil: until,
+                            dmsDisabledUntil: until
+                        });
+                    } else {
+                        return sendJson(req, res, 501, { error: 'INCIDENT_ACTIONS_UNSUPPORTED' });
+                    }
+                    broadcastEvent('guild_updated', { guildId, section: 'security', source: 'founder' });
+                    return sendJson(req, res, 200, { ok: true, action, guildId, guildName: g.name, paused: minutes > 0, minutes });
+                }
+
+                if (action === 'global_ban_add') {
+                    const userId = String(body.userId || '').trim();
+                    if (!/^\d{17,20}$/.test(userId)) return sendJson(req, res, 400, { error: 'INVALID_USER_ID' });
+                    if (userId === OWNER_FOUNDER_ID || userId === client.user?.id) {
+                        return sendJson(req, res, 400, { error: 'CANNOT_BAN_PROTECTED_ID' });
+                    }
+                    const reason = String(body.reason || 'Raid / Menace inter-serveurs détectée par le Fondateur').slice(0, 200);
+                    const category = ['raider', 'scammer', 'nuker', 'malicious_bot', 'harassment'].includes(body.category) ? body.category : 'raider';
+                    const severity = ['critical', 'high', 'medium'].includes(body.severity) ? body.severity : 'critical';
+                    const propagate = body.propagate !== false;
+
+                    const record = globalBanlist.addGlobalBan(userId, {
+                        reason,
+                        category,
+                        severity,
+                        addedBy: 'Fondateur ShieldGuard',
+                        sourceGuild: 'Owner Command Center'
+                    });
+
+                    let bannedGuildsCount = 0;
+                    if (propagate) {
+                        for (const g of client.guilds.cache.values()) {
+                            try {
+                                const me = g.members.me || await g.members.fetchMe().catch(() => null);
+                                if (!me || !me.permissions.has(PermissionFlagsBits.BanMembers)) continue;
+                                await g.members.ban(userId, { reason: `[ShieldGuard Global Ban] ${reason}` });
+                                bannedGuildsCount++;
+                                globalBanlist.recordGlobalBlock(userId);
+                            } catch {}
+                        }
+                    }
+                    return sendJson(req, res, 200, { ok: true, action, record, bannedGuildsCount, totalGuilds: client.guilds.cache.size });
+                }
+
+                if (action === 'global_ban_remove') {
+                    const userId = String(body.userId || '').trim();
+                    if (!/^\d{17,20}$/.test(userId)) return sendJson(req, res, 400, { error: 'INVALID_USER_ID' });
+                    const removed = globalBanlist.removeGlobalBan(userId);
+                    return sendJson(req, res, 200, { ok: true, action, userId, removed });
+                }
+
+                if (action === 'sync_staff_all') {
+                    if (typeof officialStaffBadge?.syncAllGuildsOfficialStaff === 'function') {
+                        officialStaffBadge.syncAllGuildsOfficialStaff(client).catch(() => {});
+                    }
+                    return sendJson(req, res, 200, { ok: true, action, totalGuilds: client.guilds.cache.size });
+                }
+
+                if (action === 'grant_guild_plan') {
+                    if (!/^\d{17,20}$/.test(guildId)) return sendJson(req, res, 400, { error: 'INVALID_GUILD_ID' });
+                    const tier = ['starter', 'premium', 'vip'].includes(body.tier) ? body.tier : 'vip';
+                    const days = Math.max(0, Math.min(3650, Math.round(Number(body.days ?? 30))));
+                    const sub = subManager.setGuildPlan(guildId, tier, days, { activatedBy: 'Owner Command Center', source: 'founder' });
+                    broadcastEvent('guild_updated', { guildId, section: 'premium', source: 'founder' });
+                    return sendJson(req, res, 200, { ok: true, action, guildId, subscription: sub });
+                }
+
+                if (action === 'leave_guild') {
+                    const g = client.guilds.cache.get(guildId);
+                    if (!g) return sendJson(req, res, 404, { error: 'GUILD_NOT_FOUND' });
+                    const gName = g.name;
+                    await g.leave();
+                    return sendJson(req, res, 200, { ok: true, action, guildId, guildName: gName });
+                }
+
+                return sendJson(req, res, 400, { error: 'UNKNOWN_OWNER_ACTION' });
+            } catch (err) {
+                return sendJson(req, res, 500, { error: err?.message || 'OWNER_ACTION_FAILED' });
+            }
         }
     }
 
