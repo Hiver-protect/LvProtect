@@ -533,29 +533,45 @@ function buildGuildDashboardPayload(guild, client) {
     }
     members.sort((a, b) => Number(a.bot) - Number(b.bot) || (a.globalName || '').localeCompare(b.globalName || ''));
 
+    // Helper d'extraction texte Discord Components V2 (Container / Section / TextDisplay)
+    const extractComponentsV2Text = (comps, out = []) => {
+        if (!Array.isArray(comps)) return out;
+        for (const c of comps) {
+            if (!c) continue;
+            if (typeof c.content === 'string' && c.content.trim()) out.push(c.content.trim());
+            if (Array.isArray(c.components)) extractComponentsV2Text(c.components, out);
+            if (c.accessory && typeof c.accessory.content === 'string') out.push(c.accessory.content.trim());
+        }
+        return out;
+    };
+
     // Derniers messages réels en cache par salon textuel (pour la Vue Discord Virtuelle en temps réel)
     const channelMessages = {};
     let chMsgCount = 0;
     for (const ch of guild.channels.cache.values()) {
         if (!ch.isTextBased?.() || !ch.messages?.cache?.size) continue;
-        if (chMsgCount >= 25) break;
+        if (chMsgCount >= 30) break;
         const msgs = [...ch.messages.cache.values()]
             .sort((a, b) => a.createdTimestamp - b.createdTimestamp)
-            .slice(-12)
-            .map(m => ({
-                id: m.id,
-                author: m.member?.displayName || m.author?.globalName || m.author?.username || 'Membre',
-                avatar: m.author?.displayAvatarURL?.({ size: 64 }) || null,
-                bot: Boolean(m.author?.bot),
-                content: String(m.content || '').slice(0, 400),
-                timestamp: m.createdTimestamp,
-                embeds: (m.embeds || []).slice(0, 2).map(e => ({
-                    title: e.title ? String(e.title).slice(0, 120) : '',
-                    description: e.description ? String(e.description).slice(0, 240) : '',
-                    color: e.hexColor || '#ED4245'
-                })),
-                image: m.attachments?.first?.()?.url || m.embeds?.[0]?.image?.url || null
-            }));
+            .slice(-20)
+            .map(m => {
+                const v2Lines = extractComponentsV2Text(m.components || []);
+                return {
+                    id: m.id,
+                    author: m.member?.displayName || m.author?.globalName || m.author?.username || 'Membre',
+                    avatar: m.author?.displayAvatarURL?.({ size: 64 }) || null,
+                    bot: Boolean(m.author?.bot),
+                    content: String(m.content || '').slice(0, 600),
+                    v2Text: v2Lines.length ? v2Lines.join('\n').slice(0, 800) : '',
+                    timestamp: m.createdTimestamp,
+                    embeds: (m.embeds || []).slice(0, 2).map(e => ({
+                        title: e.title ? String(e.title).slice(0, 140) : '',
+                        description: e.description ? String(e.description).slice(0, 320) : '',
+                        color: e.hexColor || '#5865F2'
+                    })),
+                    image: m.attachments?.first?.()?.url || m.embeds?.[0]?.image?.url || null
+                };
+            });
         if (msgs.length > 0) {
             channelMessages[ch.id] = msgs;
             chMsgCount++;
@@ -1904,10 +1920,16 @@ async function applyGuildPatch(guild, section, body, client, actor = null) {
         } else if (body.action === 'fetch_channel_messages' && body.channelId) {
             const targetCh = guild.channels.cache.get(body.channelId);
             if (targetCh && targetCh.isTextBased?.()) {
-                await targetCh.messages.fetch({ limit: 20 }).catch(() => {});
+                await targetCh.messages.fetch({ limit: 25 }).catch(() => {});
             }
             if (guild.members.cache.size < Math.min(guild.memberCount || 0, 50)) {
                 await guild.members.fetch({ limit: 60 }).catch(() => {});
+            }
+        } else if (body.action === 'delete_channel_message' && body.channelId && body.messageId) {
+            const targetCh = guild.channels.cache.get(body.channelId);
+            if (targetCh && targetCh.isTextBased?.()) {
+                const msg = targetCh.messages.cache.get(body.messageId) || await targetCh.messages.fetch(body.messageId).catch(() => null);
+                if (msg) await msg.delete().catch(() => {});
             }
         } else if (body.action === 'shop_add_item') {
             let roleId = body.roleId || null;
