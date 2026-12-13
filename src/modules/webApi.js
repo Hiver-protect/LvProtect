@@ -11,7 +11,13 @@ const os = require('os');
 const zlib = require('zlib');
 const database = require('./database');
 const cyberSecurity = require('./cyberSecurity');
-const { ChannelType, PermissionsBitField, PermissionFlagsBits, EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle } = require('discord.js');
+const {
+    ChannelType, PermissionsBitField, PermissionFlagsBits,
+    EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle,
+    ContainerBuilder, TextDisplayBuilder, SeparatorBuilder, SeparatorSpacingSize,
+    MediaGalleryBuilder, MediaGalleryItemBuilder, MessageFlags
+} = require('discord.js');
+const BUG_REPORT_CHANNEL_ID = (process.env.BUG_REPORT_CHANNEL_ID || '1577049234677567693').trim();
 
 const DEFAULT_PUBLIC_WEB_URL = 'https://shield-guard-wbsite.vercel.app';
 function getWebBaseUrl() {
@@ -792,8 +798,97 @@ const SECTION_LABELS = {
 // ==========================================
 // 🔁 APPLICATION UNIFIÉE D'UN PATCH SERVEUR (Web HTTP direct OU Queue Sync Render)
 // ==========================================
+async function sendWebBugReportToDiscord(client, report) {
+    const chId = BUG_REPORT_CHANNEL_ID || '1577049234677567693';
+    const channel = client?.channels?.cache?.get(chId) || await client?.channels?.fetch?.(chId).catch(() => null);
+    if (!channel || !channel.isTextBased()) {
+        throw new Error(`Salon de signalement introuvable (${chId}).`);
+    }
+
+    const sevMap = {
+        critical: { label: '🔴 CRITIQUE', color: 0xEF4444 },
+        high:     { label: '🟠 IMPORTANT', color: 0xF97316 },
+        medium:   { label: '🟡 MOYEN', color: 0xF59E0B },
+        low:      { label: '🟢 MINEUR', color: 0x10B981 }
+    };
+    const catMap = {
+        website: '🌐 Site Web / Dashboard',
+        bot: '🤖 Bot Discord / Commandes',
+        security: '🛡️ Sécurité / Anti-Raid',
+        music: '🎵 Studio Musique HD',
+        tickets: '🎫 Tickets / Économie',
+        billing: '👑 Premium / Paiement',
+        other: '✨ Suggestion / Autre'
+    };
+
+    const sev = sevMap[String(report.severity || 'medium').toLowerCase()] || sevMap.medium;
+    const catLabel = catMap[String(report.category || 'website').toLowerCase()] || catMap.website;
+    const reportId = String(report.id || `BUG-${crypto.randomBytes(2).toString('hex').toUpperCase()}`).slice(0, 24);
+    const title = String(report.title || 'Sans titre').trim().slice(0, 120);
+    const description = String(report.description || 'Aucune description').trim().slice(0, 1600);
+    const contact = String(report.contact || '').trim().slice(0, 80);
+    const userId = /^\d{17,20}$/.test(String(report.userId || '')) ? String(report.userId) : null;
+    const userTag = String(report.userTag || '').trim().slice(0, 80);
+    const reporterLine = userId
+        ? `<@${userId}> (\`${userTag || userId}\`)`
+        : (contact ? `\`${contact}\` (Visiteur Web)` : 'Visiteur Web anonyme');
+    const pageUrl = String(report.pageUrl || '#home').trim().slice(0, 180);
+    const viewport = String(report.viewport || 'N/A').trim().slice(0, 40);
+    const theme = String(report.theme || 'carbon').trim().slice(0, 24);
+    const langCode = String(report.lang || 'fr').toUpperCase().slice(0, 5);
+    const guildId = /^\d{17,20}$/.test(String(report.guildId || '')) ? String(report.guildId) : null;
+    const screenshotUrl = /^https?:\/\/[^\s<>"]{6,500}$/i.test(String(report.screenshotUrl || '').trim())
+        ? String(report.screenshotUrl).trim()
+        : null;
+
+    const container = new ContainerBuilder()
+        .setAccentColor(sev.color)
+        .addTextDisplayComponents(
+            new TextDisplayBuilder().setContent(
+                `# 🐛 Nouveau Signalement de Bug • \`${reportId}\`\n` +
+                `**Priorité :** ${sev.label}  •  **Catégorie :** ${catLabel}\n` +
+                `**Signalé par :** ${reporterLine}  •  <t:${Math.floor(Date.now() / 1000)}:R>`
+            )
+        )
+        .addSeparatorComponents(new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Small))
+        .addTextDisplayComponents(
+            new TextDisplayBuilder().setContent(
+                `### 📌 ${title}\n${description}`
+            )
+        )
+        .addSeparatorComponents(new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Small))
+        .addTextDisplayComponents(
+            new TextDisplayBuilder().setContent(
+                `-# 🔍 **Contexte Web** • Page : \`${pageUrl}\` • Langue : \`${langCode}\` • Thème : \`${theme}\` • Écran : \`${viewport}\`${guildId ? ` • Serveur : \`${guildId}\`` : ''}`
+            )
+        );
+
+    if (screenshotUrl) {
+        try {
+            container.addMediaGalleryComponents(
+                new MediaGalleryBuilder().addItems(
+                    new MediaGalleryItemBuilder().setURL(screenshotUrl).setDescription(`Capture ${reportId}`)
+                )
+            );
+        } catch {}
+    }
+
+    await channel.send({
+        components: [container],
+        flags: MessageFlags.IsComponentsV2,
+        allowedMentions: { parse: [] }
+    });
+    log(`🐛 Signalement ${reportId} envoyé sur le salon ${chId} (${title})`);
+    return { ok: true, id: reportId, channelId: chId };
+}
+
 async function applyGuildPatch(guild, section, body, client, actor = null) {
     const guildId = guild.id;
+
+    if (section === 'actions' && body.action === 'web_bug_report' && body.report) {
+        await sendWebBugReportToDiscord(client, body.report);
+        return buildGuildDashboardPayload(guild, client);
+    }
 
     if (section === 'actions' && (body.action === 'send_announcement' || body.action === 'announce')) {
         const channel = guild.channels.cache.get(body.channelId);
@@ -2215,6 +2310,25 @@ async function handleRequest(req, res, client) {
     // 1. HEALTH & STATS PUBLICS
     if (req.method === 'GET' && (pathname === '/api/health' || pathname === '/api/stats')) {
         return sendJson(req, res, 200, buildStatsPayload(client));
+    }
+
+    // 1B. RÉCEPTION SIGNALEMENTS DE BUGS SITE WEB -> SALON DISCORD 1577049234677567693
+    if (req.method === 'POST' && pathname === '/api/bug-report') {
+        if (!checkRateLimit(`bugreport:${getClientIp(req)}`, 8, 10 * 60 * 1000)) {
+            return sendJson(req, res, 429, { error: 'RATE_LIMITED', message: 'Trop de signalements envoyés, patientez quelques minutes.' });
+        }
+        try {
+            const body = await readJsonBody(req);
+            const title = String(body?.title || '').trim();
+            const description = String(body?.description || '').trim();
+            if (title.length < 3 || description.length < 8) {
+                return sendJson(req, res, 400, { error: 'INVALID_REPORT', message: 'Veuillez renseigner un titre et une description détaillée.' });
+            }
+            const sent = await sendWebBugReportToDiscord(client, body);
+            return sendJson(req, res, 200, sent);
+        } catch (err) {
+            return sendJson(req, res, 500, { error: 'BUG_REPORT_FAILED', message: err.message });
+        }
     }
 
     // 2. CATALOGUE LIVE DES COMMANDES
