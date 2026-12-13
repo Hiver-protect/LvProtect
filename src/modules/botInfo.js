@@ -70,39 +70,39 @@ function buildBotInfoEmbed(client) {
     return new EmbedBuilder()
         .setColor(RED_ACCENT)
         .setAuthor({
-            name: 'SHIELDGUARD v10.0 • PROTECTION & DASHBOARD TEMPS RÉEL',
+            name: 'SHIELDGUARD v10.0 • SÉCURITÉ & DASHBOARD TEMPS RÉEL',
             iconURL: avatar
         })
         .setDescription(
-            `Sécurité **Anti-Raid / Anti-Nuke**, **Tickets Pro**, **Économie & Boutique**, **195+ Radios 24/7**, **Cartes PNG HD** & **Dashboard Web Temps Réel** — 100 % gratuit et bilingue **FR / EN**.\n\n` +
-            `🟢 <t:${uptimeStamp}:R>  •  📡 \`${ping} ms\`  •  🏰 \`${totalServers.toLocaleString()}\` serv.  •  👥 \`${totalMembers.toLocaleString()}\` membres  •  📦 \`${totalCommands}\` cmd`
+            `Le bouclier tout-en-un pour Discord : **Anti-Raid & Anti-Nuke 24/7**, **CyberDéfense DLP**, **Tickets V2**, **Musique HD 48kHz** & **Dashboard Web Temps Réel** (FR / EN).\n\n` +
+            `🟢 <t:${uptimeStamp}:R>  •  ⚡ \`${ping} ms\`  •  🏰 \`${totalServers.toLocaleString()}\` serv.  •  👥 \`${totalMembers.toLocaleString()}\` membres  •  📦 \`${totalCommands}\` cmd`
         )
         .addFields(
             {
-                name: '🛡️ Protection & Gestion',
+                name: '🛡️ Protection 24/7',
                 value:
-                    `• Anti-Raid, Anti-Nuke, Honeypot & Quarantaine\n` +
-                    `• ServerGuard Rollback, Backups & Logs 6 Flux\n` +
-                    `• Vocaux Privés Auto (10 boutons) & Modération`,
+                    `• Anti-Raid, Anti-Nuke, Anti-Alt & Honeypot\n` +
+                    `• CyberDéfense DLP, Captcha V2 & Quarantaine\n` +
+                    `• ServerGuard Rollback, Backups & Logs 6 Flux`,
                 inline: true
             },
             {
-                name: '✨ Studios & Communauté',
+                name: '✨ Studios & Audio',
                 value:
-                    `• Tickets Pro Studio V3 (6 thèmes + simulateur)\n` +
-                    `• Économie, Boutique Rôles, XP Vocal & AFK\n` +
-                    `• 195+ Radios 24/7, Cartes HD Bienvenue & Rang`,
+                    `• Tickets Pro V2 (6 modèles) & Annonces V2\n` +
+                    `• Économie, Boutique Rôles & Cartes PNG HD\n` +
+                    `• Musique HD 48kHz, 15 Playlists & 10 Radios`,
                 inline: true
             },
             {
                 name: '⚡ Démarrage Rapide',
-                value: `Invitez le bot, placez son rôle en haut, puis lancez \`/setup\`, \`/help\` ou gérez tout en direct sur le **Panel Web**.`,
+                value: `Placez le rôle **ShieldGuard** tout en haut de votre serveur, puis lancez \`/setup\` ou ouvrez le **Panel Web**.`,
                 inline: false
             }
         )
         .setThumbnail(avatar)
         .setFooter({
-            text: 'ShieldGuard v10.0 • Synchro Temps Réel',
+            text: 'ShieldGuard v10.0 • Synchro Temps Réel 1.2s',
             iconURL: avatar
         })
         .setTimestamp();
@@ -180,8 +180,8 @@ function buildBotInfoPayload(client) {
 
     const headerText =
         `## 🛡️ ShieldGuard v10.0\n` +
-        `-# Suite Tout-en-Un • Sécurité 24/7, Musique HD & Dashboard Temps Réel\n\n` +
-        `Protégez, automatisez et pilotez votre serveur Discord en direct depuis une interface moderne, rapide et 100 % bilingue **FR / EN**.`;
+        `-# Sécurité Discord 24/7 • Studios V2 • Musique HD • Dashboard Live\n\n` +
+        `Le bouclier tout-en-un pour protéger, animer et piloter votre serveur Discord en temps réel (FR / EN).`;
 
     const container = new ContainerBuilder().setAccentColor(0x38BDF8);
 
@@ -206,11 +206,11 @@ function buildBotInfoPayload(client) {
         .addSeparatorComponents(new SeparatorBuilder().setSpacing(SeparatorSpacingSize.Small).setDivider(true))
         .addTextDisplayComponents(
             new TextDisplayBuilder().setContent(
-                `### 🧩 Systèmes Intégrés\n` +
-                `🛡️ **Protection 24/7** — Anti-Raid rétroactif, Pause Invitations, Anti-Nuke, Anti-Webhook, Honeypot & Quarantaine\n` +
-                `🎫 **Studios & Communauté** — Tickets Pro V3, Économie & Boutique, Niveaux XP, Cartes HD & Reaction Roles\n` +
-                `🎵 **Audio & Utilitaires** — Musique HD 48kHz, Radios 24/7, Vocaux Privés Auto, Logs 6 Flux & \`/nuke\`\n\n` +
-                `-# 🚀 Démarrage rapide : placez le rôle **ShieldGuard** en haut de votre serveur puis lancez \`/setup\` ou ouvrez le **Panel Web**.`
+                `### 🧩 Systèmes Clés\n` +
+                `🛡️ **Protection 24/7** — Anti-Raid, Anti-Nuke, CyberDéfense DLP, Captcha V2, Honeypot & Rollback\n` +
+                `🎫 **Studios V2** — Tickets Pro (6 thèmes), Annonces V2, Économie, Boutique Rôles & Cartes PNG HD\n` +
+                `🎵 **Audio & Gestion** — Musique HD 48kHz, 15 Playlists, 10 Radios Live, Vocaux Privés & Logs 6 Flux\n\n` +
+                `-# ⚡ Placez le rôle **ShieldGuard** en haut du serveur puis lancez \`/setup\` ou ouvrez le **Panel Web**.`
             )
         )
         .addSeparatorComponents(new SeparatorBuilder().setSpacing(SeparatorSpacingSize.Small).setDivider(true))
