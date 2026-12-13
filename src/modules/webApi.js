@@ -890,6 +890,16 @@ async function applyGuildPatch(guild, section, body, client, actor = null) {
         return buildGuildDashboardPayload(guild, client);
     }
 
+    if (section === 'actions' && body.action === 'cancel_user_subscription' && body.userId) {
+        subscriptionManager.cancelUserSubscription(String(body.userId), Boolean(body.immediate), String(body.reason || ''));
+        return buildGuildDashboardPayload(guild, client);
+    }
+
+    if (section === 'actions' && body.action === 'resume_user_subscription' && body.userId) {
+        subscriptionManager.resumeUserSubscription(String(body.userId));
+        return buildGuildDashboardPayload(guild, client);
+    }
+
     if (section === 'actions' && (body.action === 'send_announcement' || body.action === 'announce')) {
         const channel = guild.channels.cache.get(body.channelId);
         if (!channel || !channel.isTextBased() || channel.guildId !== guildId) {

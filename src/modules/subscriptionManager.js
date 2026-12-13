@@ -119,6 +119,9 @@ function getAllActiveUserSubscriptions() {
             assignedGuilds: Array.isArray(rec.assignedGuilds) ? rec.assignedGuilds.slice(0, maxServers) : [],
             expiresAt: rec.expiresAt || null,
             activatedAt: rec.activatedAt || null,
+            cancelAtPeriodEnd: Boolean(rec.cancelAtPeriodEnd),
+            cancelledAt: rec.cancelledAt || null,
+            orderId: rec.orderId || null,
             source: rec.source || 'paypal'
         };
     }
@@ -165,6 +168,9 @@ function getUserSubscription(userId) {
         isLifetime,
         expiresAt: rec.expiresAt || null,
         activatedAt: rec.activatedAt || null,
+        cancelAtPeriodEnd: Boolean(rec.cancelAtPeriodEnd),
+        cancelledAt: rec.cancelledAt || null,
+        orderId: rec.orderId || null,
         maxServers,
         assignedGuilds: Array.isArray(rec.assignedGuilds) ? rec.assignedGuilds.slice(0, maxServers) : [],
         source: rec.source || 'paypal'
@@ -193,10 +199,48 @@ function setUserPlan(userId, tier, durationDays = 30, meta = {}) {
         tier,
         activatedAt: existing?.activatedAt || now,
         expiresAt,
+        cancelAtPeriodEnd: false,
+        cancelledAt: null,
         assignedGuilds: initialGuilds.slice(0, PLANS[tier].maxServers),
         source: meta.source || 'paypal',
         orderId: meta.orderId || null
     };
+    saveStore(store);
+    return getUserSubscription(uid);
+}
+
+function cancelUserSubscription(userId, immediate = false, reason = '') {
+    const uid = String(userId || '').trim();
+    if (!uid) throw new Error('Utilisateur invalide.');
+    if (isBotOwner(uid)) throw new Error('Le statut Fondateur Owner ne peut pas être annulé.');
+    const store = loadStore();
+    const rec = store.users[uid];
+    if (!rec || rec.tier === 'starter') {
+        return getUserSubscription(uid);
+    }
+    if (immediate || !rec.expiresAt) {
+        delete store.users[uid];
+    } else {
+        rec.cancelAtPeriodEnd = true;
+        rec.cancelledAt = Date.now();
+        if (reason) rec.cancelReason = String(reason).slice(0, 120);
+        store.users[uid] = rec;
+    }
+    saveStore(store);
+    return getUserSubscription(uid);
+}
+
+function resumeUserSubscription(userId) {
+    const uid = String(userId || '').trim();
+    if (!uid) throw new Error('Utilisateur invalide.');
+    const store = loadStore();
+    const rec = store.users[uid];
+    if (!rec || rec.tier === 'starter') {
+        throw new Error('Aucun abonnement actif à reprendre.');
+    }
+    rec.cancelAtPeriodEnd = false;
+    rec.cancelledAt = null;
+    store.users[uid] = rec;
     saveStore(store);
     return getUserSubscription(uid);
 }
@@ -444,6 +488,8 @@ module.exports = {
     getUserSubscription,
     getAllActiveUserSubscriptions,
     setUserPlan,
+    cancelUserSubscription,
+    resumeUserSubscription,
     assignGuildToUser,
     getGuildSubscription,
     hasFeature,
