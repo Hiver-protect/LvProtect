@@ -481,14 +481,19 @@ function buildGuildDashboardPayload(guild, client) {
     const categories = [];
 
     for (const ch of guild.channels.cache.values()) {
-        if (ch.type === ChannelType.GuildText || ch.type === ChannelType.GuildAnnouncement) {
-            textChannels.push({ id: ch.id, name: ch.name, parentId: ch.parentId });
-        } else if (ch.type === ChannelType.GuildVoice) {
-            voiceChannels.push({ id: ch.id, name: ch.name, parentId: ch.parentId });
+        const rawPos = Number(ch.rawPosition ?? 0);
+        if (ch.type === ChannelType.GuildText || ch.type === ChannelType.GuildAnnouncement || ch.type === ChannelType.GuildForum) {
+            textChannels.push({ id: ch.id, name: ch.name, parentId: ch.parentId, rawPosition: rawPos, type: ch.type });
+        } else if (ch.type === ChannelType.GuildVoice || ch.type === ChannelType.GuildStageVoice) {
+            voiceChannels.push({ id: ch.id, name: ch.name, parentId: ch.parentId, rawPosition: rawPos, type: ch.type });
         } else if (ch.type === ChannelType.GuildCategory) {
-            categories.push({ id: ch.id, name: ch.name });
+            categories.push({ id: ch.id, name: ch.name, rawPosition: rawPos });
         }
     }
+    const sortByPos = (a, b) => (a.rawPosition - b.rawPosition) || String(a.id).localeCompare(String(b.id));
+    textChannels.sort(sortByPos);
+    voiceChannels.sort(sortByPos);
+    categories.sort(sortByPos);
 
     const roles = [];
     for (const r of guild.roles.cache.values()) {
@@ -498,6 +503,7 @@ function buildGuildDashboardPayload(guild, client) {
             name: r.name,
             color: r.hexColor,
             position: r.position,
+            hoist: Boolean(r.hoist),
             dangerous: isDangerousRole(r)
         });
     }
@@ -506,18 +512,29 @@ function buildGuildDashboardPayload(guild, client) {
     const quarantinedSet = new Set((quarantined || []).map(q => q.userId));
     const members = [];
     for (const m of guild.members.cache.values()) {
-        if (members.length >= 60) break;
+        if (members.length >= 80) break;
         const u = m.user;
         if (!u) continue;
         const lvl = typeof levelManager.getUserProfile === 'function' ? levelManager.getUserProfile(guild.id, u.id) : { level: 0 };
         const ecoW = economyManager.getWallet(guild.id, u.id);
         const inv = typeof inviteTracker.getUserInvites === 'function' ? inviteTracker.getUserInvites(guild.id, u.id) : { total: 0 };
+        const hoistedRoles = m.roles?.cache
+            ? [...m.roles.cache.values()].filter(r => r.id !== guild.id && r.hoist).sort((a, b) => b.position - a.position)
+            : [];
+        const topHoist = hoistedRoles[0] || null;
+        const rawStatus = m.presence?.status || (u.bot ? 'online' : 'offline');
+        const dispColor = m.displayHexColor && m.displayHexColor !== '#000000' ? m.displayHexColor : null;
         members.push({
             id: u.id,
             username: u.username,
             globalName: m.displayName || u.globalName || u.username,
             avatar: u.displayAvatarURL({ size: 128 }),
             bot: Boolean(u.bot),
+            status: rawStatus,
+            displayColor: dispColor,
+            hoistRoleId: topHoist ? topHoist.id : null,
+            hoistRoleName: topHoist ? topHoist.name : null,
+            hoistRolePos: topHoist ? topHoist.position : -1,
             joinedAt: m.joinedTimestamp || null,
             createdAt: u.createdTimestamp || null,
             roles: m.roles?.cache ? m.roles.cache.filter(r => r.id !== guild.id).map(r => r.id).slice(0, 8) : [],
@@ -531,7 +548,12 @@ function buildGuildDashboardPayload(guild, client) {
             invites: inv.total || 0
         });
     }
-    members.sort((a, b) => Number(a.bot) - Number(b.bot) || (a.globalName || '').localeCompare(b.globalName || ''));
+    const statusWeight = (st) => (st === 'online' ? 0 : st === 'idle' ? 1 : st === 'dnd' ? 2 : 3);
+    members.sort((a, b) =>
+        (b.hoistRolePos - a.hoistRolePos) ||
+        (statusWeight(a.status) - statusWeight(b.status)) ||
+        (a.globalName || '').localeCompare(b.globalName || '')
+    );
 
     // Helper d'extraction texte Discord Components V2 (Container / Section / TextDisplay)
     const extractComponentsV2Text = (comps, out = []) => {
