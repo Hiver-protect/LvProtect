@@ -692,11 +692,14 @@ function buildGuildDashboardPayload(guild, client) {
             enabled: Boolean(gConf.notifications?.enabled),
             channelId: gConf.notifications?.channelId || gConf.logChannel || null,
             mentionRoleId: gConf.notifications?.mentionRoleId || null,
+            cooldownSeconds: Number(gConf.notifications?.cooldownSeconds || 0),
             raidAlerts: gConf.notifications?.raidAlerts !== false,
             nukeAlerts: gConf.notifications?.nukeAlerts !== false,
+            dlpAlerts: gConf.notifications?.dlpAlerts !== false,
             banKickAlerts: gConf.notifications?.banKickAlerts !== false,
             boostAlerts: gConf.notifications?.boostAlerts !== false,
             ticketAlerts: gConf.notifications?.ticketAlerts !== false,
+            memberJoinLeaveAlerts: Boolean(gConf.notifications?.memberJoinLeaveAlerts),
             levelUpAlerts: Boolean(gConf.notifications?.levelUpAlerts),
             socialFeeds: Array.isArray(gConf.notifications?.socialFeeds) ? gConf.notifications.socialFeeds : []
         },
@@ -1106,11 +1109,14 @@ async function applyGuildPatch(guild, section, body, client, actor = null) {
             enabled: typeof body.enabled === 'boolean' ? body.enabled : Boolean(cur.enabled),
             channelId: body.channelId !== undefined ? (body.channelId || null) : (cur.channelId || null),
             mentionRoleId: body.mentionRoleId !== undefined ? (body.mentionRoleId || null) : (cur.mentionRoleId || null),
+            cooldownSeconds: body.cooldownSeconds !== undefined ? Math.max(0, Math.min(300, Number(body.cooldownSeconds) || 0)) : Number(cur.cooldownSeconds || 0),
             raidAlerts: typeof body.raidAlerts === 'boolean' ? body.raidAlerts : (cur.raidAlerts !== false),
             nukeAlerts: typeof body.nukeAlerts === 'boolean' ? body.nukeAlerts : (cur.nukeAlerts !== false),
+            dlpAlerts: typeof body.dlpAlerts === 'boolean' ? body.dlpAlerts : (cur.dlpAlerts !== false),
             banKickAlerts: typeof body.banKickAlerts === 'boolean' ? body.banKickAlerts : (cur.banKickAlerts !== false),
             boostAlerts: typeof body.boostAlerts === 'boolean' ? body.boostAlerts : (cur.boostAlerts !== false),
             ticketAlerts: typeof body.ticketAlerts === 'boolean' ? body.ticketAlerts : (cur.ticketAlerts !== false),
+            memberJoinLeaveAlerts: typeof body.memberJoinLeaveAlerts === 'boolean' ? body.memberJoinLeaveAlerts : Boolean(cur.memberJoinLeaveAlerts),
             levelUpAlerts: typeof body.levelUpAlerts === 'boolean' ? body.levelUpAlerts : Boolean(cur.levelUpAlerts)
         });
     }
@@ -1853,6 +1859,12 @@ async function applyGuildPatch(guild, section, body, client, actor = null) {
                 const socialNotifier = require('./socialNotifier');
                 socialNotifier.runSocialPoll(client).catch(() => {});
             } catch {}
+        } else if (body.action === 'social_notif_toggle' && body.id) {
+            const cur = getConfig(guildId)?.notifications || {};
+            const feeds = (Array.isArray(cur.socialFeeds) ? cur.socialFeeds : []).map(f =>
+                f.id === body.id ? { ...f, paused: !Boolean(f.paused) } : f
+            );
+            updateConfig(guildId, 'notifications', { ...cur, socialFeeds: feeds });
         } else if (body.action === 'social_notif_remove' && body.id) {
             const cur = getConfig(guildId)?.notifications || {};
             const feeds = (Array.isArray(cur.socialFeeds) ? cur.socialFeeds : []).filter(f => f.id !== body.id);

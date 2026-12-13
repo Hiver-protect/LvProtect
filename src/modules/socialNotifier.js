@@ -243,6 +243,7 @@ async function runSocialPoll(client) {
             if (!feeds.length) continue;
 
             for (const feed of feeds) {
+                if (feed.paused) continue;
                 const res = await checkFeed(feed).catch(() => null);
                 if (!res) continue;
 
